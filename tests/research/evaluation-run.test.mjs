@@ -4,9 +4,10 @@ import { EVALUATION_RUN_SCHEMA_VERSION, validateEvaluationRun, compareEvaluation
 import { CAPABILITY_DIMENSIONS } from "../../agent/evaluation/capability-benchmark.ts";
 
 const makeRun=(overrides={})=>{
- const runId=overrides.runId??"run-current";
- const recordedAt=overrides.recordedAt??"2026-11-29T12:00:00.000Z";
- return {schemaVersion:EVALUATION_RUN_SCHEMA_VERSION,runId,recordedAt,metadata:{provider:"cloudflare-workers-ai",model:"glm-4.7-flash",promptVersion:"prompt-v3",codeRevision:"abcdef1234567890",testSetVersion:"eve-core-v1",...overrides.metadata},snapshot:{runId,recordedAt,cases:CAPABILITY_DIMENSIONS.map((dimension,index)=>({id:`case.${dimension}`,dimension,status:index===0?"passed":"failed",evidenceRef:`ci://run/${runId}/${dimension}`})),...overrides.snapshot},...overrides};
+ const {metadata:metadataOverrides={},snapshot:snapshotOverrides={},...runOverrides}=overrides;
+ const runId=runOverrides.runId??"run-current";
+ const recordedAt=runOverrides.recordedAt??"2026-11-29T12:00:00.000Z";
+ return {schemaVersion:EVALUATION_RUN_SCHEMA_VERSION,runId,recordedAt,metadata:{provider:"cloudflare-workers-ai",model:"glm-4.7-flash",promptVersion:"prompt-v3",codeRevision:"abcdef1234567890",testSetVersion:"eve-core-v1",...metadataOverrides},snapshot:{runId,recordedAt,cases:CAPABILITY_DIMENSIONS.map((dimension,index)=>({id:`case.${dimension}`,dimension,status:index===0?"passed":"failed",evidenceRef:`ci://run/${runId}/${dimension}`})),...snapshotOverrides},...runOverrides};
 };
 test("accepts a versioned run with reproducibility metadata",()=>{
  const run=validateEvaluationRun(makeRun());
