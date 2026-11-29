@@ -29,7 +29,7 @@ test("generate uses Gemini once only after the exact local safety-target reserva
   assert.equal(primaryReservations, 1);
   assert.equal(geminiCalls, 1);
   assert.equal(fallbackLogs, 1);
-  assert.deepEqual(decision, { kind: "fallback", result });
+  assert.deepEqual(decision, { kind: "fallback", provider: "gemini", result });
 });
 
 test("stream uses Gemini once only after the exact local safety-target reservation error", async () => {
