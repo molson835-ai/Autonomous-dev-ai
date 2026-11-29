@@ -36,5 +36,5 @@ test("compares only matching test-set versions and stable case identities",()=>{
  assert.equal(report.totalCases,CAPABILITY_DIMENSIONS.length);
  assert.throws(()=>compareEvaluationRuns(current,makeRun({runId:"future-baseline",recordedAt:"2026-11-30T12:00:00Z"})),/baseline must precede current/);
  assert.throws(()=>compareEvaluationRuns(current,makeRun({runId:"baseline",metadata:{testSetVersion:"eve-core-v2"}})),/testSetVersion/);
- assert.throws(()=>compareEvaluationRuns(current,makeRun({runId:"baseline",snapshot:{cases:[{id:"different.case",dimension:"research",status:"passed",evidenceRef:"ci://different"}]}})),/case IDs/);
+ assert.throws(()=>compareEvaluationRuns(current,makeRun({runId:"baseline",recordedAt:"2026-11-28T12:00:00Z",snapshot:{cases:[{id:"different.case",dimension:"research",status:"passed",evidenceRef:"ci://different"}]}})),/case IDs/);
 });
