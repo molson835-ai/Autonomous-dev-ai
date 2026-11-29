@@ -2,6 +2,13 @@ import { isLocalNeuronBudgetFallback } from "./gemini-fallback-policy.mjs";
 
 let groqCircuitOpenUntil = 0;
 
+export function createGeminiFallbackError(cause) {
+  const error = new Error("EVE's Gemini free-tier fallback failed. Model work is paused.");
+  error.name = "EVEGeminiFallbackError";
+  error.cause = cause;
+  return error;
+}
+
 function providerFailureClass(error) {
   const status = Number(error?.status ?? error?.statusCode ?? error?.cause?.status ?? 0);
   const code = String(error?.code ?? error?.cause?.code ?? "");
