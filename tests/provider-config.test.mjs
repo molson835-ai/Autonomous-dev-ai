@@ -16,7 +16,7 @@ test("Cloudflare Workers AI remains the primary provider; Gemini is separately g
   assert.match(agent, /env\.GEMINI_API_KEY/);
   assert.match(agent, /env\.GEMINI_FREE_TIER_ENABLED/);
   assert.match(agent, /env\.GEMINI_BILLING_ACCOUNT_ATTACHED/);
-  assert.match(agent, /createCloudflareNeuronGuard\(geminiFallbackModel\)/);
+  assert.match(agent, /createCloudflareNeuronGuard\(geminiFallbackModel, groqFallbackModel\)/);
   assert.doesNotMatch(agent, /createOpenAI\(|createAnthropic\(|gateway\.ai/i);
   assert.equal(packageJson.dependencies["@ai-sdk/openai-compatible"], "^3.0.87");
 });
@@ -59,4 +59,14 @@ test("session input budget clears the observed first-turn prompt and permits tas
   assert.ok(limit > 71_883, "session limit must exceed the observed 71,883-token startup turn");
   assert.ok(limit >= 400_000, "budget must allow several full-context tool turns before stopping");
   assert.ok(limit < 131_072 * 4, "budget must remain bounded relative to the model context");
+});
+
+test("Groq is optional, fixed-model and separately gated by explicit free-tier settings", () => {
+  assert.match(agent, /env\.GROQ_API_KEY/);
+  assert.match(agent, /env\.GROQ_FREE_TIER_ENABLED/);
+  assert.match(agent, /env\.GROQ_BILLING_ACCOUNT_ATTACHED/);
+  assert.match(agent, /createCloudflareNeuronGuard\(geminiFallbackModel, groqFallbackModel\)/);
+  const policy = readFileSync(new URL("../agent/lib/gemini-fallback-policy.mjs", import.meta.url), "utf8");
+  assert.match(policy, /GROQ_FREE_TIER_MODEL = "openai\/gpt-oss-120b"/);
+  assert.match(policy, /export function isGroqFreeTierFallbackEnabled/);
 });

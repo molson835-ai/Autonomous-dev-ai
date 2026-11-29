@@ -29,7 +29,7 @@ test("generate uses Gemini once only after the exact local safety-target reserva
   assert.equal(primaryReservations, 1);
   assert.equal(geminiCalls, 1);
   assert.equal(fallbackLogs, 1);
-  assert.deepEqual(decision, { kind: "fallback", result });
+  assert.deepEqual(decision, { kind: "fallback", provider: "gemini", result });
 });
 
 test("stream uses Gemini once only after the exact local safety-target reservation error", async () => {
@@ -46,7 +46,7 @@ test("stream uses Gemini once only after the exact local safety-target reservati
   });
 
   assert.equal(geminiCalls, 1);
-  assert.deepEqual(decision, { kind: "fallback", result });
+  assert.deepEqual(decision, { kind: "fallback", provider: "gemini", result });
 });
 
 test("successful Cloudflare reservation always remains primary", async () => {
@@ -124,4 +124,40 @@ test("missing Gemini model leaves local safety-target errors fail-closed", async
     }),
     thrown => thrown === error,
   );
+});
+
+test("Groq is called once after Gemini quota failure and never loops", async () => {
+  let geminiCalls = 0, groqCalls = 0;
+  const decision = await reserveOrRunWithGeminiFallback({
+    reserve: async () => { throw localBudgetError(); },
+    fallbackModel: {
+      doGenerate: async () => { geminiCalls++; throw Object.assign(new Error("429 rate limit"), { status: 429 }); },
+      doStream: async () => { throw new Error("unexpected stream"); },
+    },
+    secondaryFallbackModel: {
+      doGenerate: async () => { groqCalls++; return { text: "groq" }; },
+      doStream: async () => { throw new Error("unexpected stream"); },
+    },
+    params: {}, mode: "generate",
+  });
+  assert.equal(decision.provider, "groq");
+  assert.equal(geminiCalls, 1);
+  assert.equal(groqCalls, 1);
+});
+
+test("permanent Gemini authorization failures do not fall through to Groq", async () => {
+  let groqCalls = 0;
+  await assert.rejects(reserveOrRunWithGeminiFallback({
+    reserve: async () => { throw localBudgetError(); },
+    fallbackModel: {
+      doGenerate: async () => { throw Object.assign(new Error("unauthorized"), { status: 401 }); },
+      doStream: async () => { throw new Error("unexpected stream"); },
+    },
+    secondaryFallbackModel: {
+      doGenerate: async () => { groqCalls++; return {}; },
+      doStream: async () => { throw new Error("unexpected stream"); },
+    },
+    params: {}, mode: "generate",
+  }), /free model fallbacks are unavailable/);
+  assert.equal(groqCalls, 0);
 });

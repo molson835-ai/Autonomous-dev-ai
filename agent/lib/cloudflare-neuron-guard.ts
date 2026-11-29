@@ -4,8 +4,10 @@ import { buildQuotaSettlement } from "./neuron-budget.mjs";
 import { handleStreamReadFailure } from "./stream-quota-error.mjs";
 import { summarizeModelInput, summarizeModelUsage } from "./model-input-profile.mjs";
 import { createGeminiFallbackError, reserveOrRunWithGeminiFallback } from "./gemini-fallback-runner.mjs";
+import { GROQ_FREE_TIER_MODEL } from "./gemini-fallback-policy.mjs";
 const MODEL_ID = "@cf/zai-org/glm-4.7-flash";
 const GEMINI_MODEL_ID = "gemini-3.8-flash";
+const GROQ_MODEL_ID = GROQ_FREE_TIER_MODEL;
 const MAX_OUTPUT_TOKENS = 1024;
 const RESERVATION_NEURONS = 200;
 function stop(reason: string): never { throw new Error("EVE quota guard paused model work: " + reason); }
@@ -63,15 +65,19 @@ function isQuotaError(error: unknown) {
     .test([e?.code,e?.message,e?.cause?.code,e?.cause?.message].join(" "));
 }
 
-export function createCloudflareNeuronGuard(fallbackModel?: LanguageModelV4): LanguageModelV4Middleware {
+export function createCloudflareNeuronGuard(fallbackModel?: LanguageModelV4, secondaryFallbackModel?: LanguageModelV4): LanguageModelV4Middleware {
   const fallback = (mode: "generate" | "stream", params: Parameters<LanguageModelV4["doGenerate"]>[0]) =>
     reserveOrRunWithGeminiFallback({
       reserve,
       fallbackModel,
+      secondaryFallbackModel,
       params,
       mode,
       onFallback: () => console.warn("EVE_MODEL_FALLBACK", {
         from: MODEL_ID, to: GEMINI_MODEL_ID, reason: "local_neuron_budget_reached",
+      }),
+      onSecondaryFallback: ({ reason }) => console.warn("EVE_MODEL_FALLBACK", {
+        from: GEMINI_MODEL_ID, to: GROQ_MODEL_ID, reason,
       }),
     });
 
@@ -83,7 +89,7 @@ export function createCloudflareNeuronGuard(fallbackModel?: LanguageModelV4): La
     wrapGenerate: async ({ doGenerate, params }) => {
       const decision = await fallback("generate", params);
       if (decision.kind === "fallback") {
-        logInputProfile(params, decision.result.usage, GEMINI_MODEL_ID);
+        logInputProfile(params, decision.result.usage, decision.provider === "groq" ? GROQ_MODEL_ID : GEMINI_MODEL_ID);
         return decision.result;
       }
       const id = decision.reservationId;
@@ -97,7 +103,7 @@ export function createCloudflareNeuronGuard(fallbackModel?: LanguageModelV4): La
     wrapStream: async ({ doStream, params }) => {
       const decision = await fallback("stream", params);
       if (decision.kind === "fallback") {
-        logInputProfile(params, undefined, GEMINI_MODEL_ID);
+        logInputProfile(params, undefined, decision.provider === "groq" ? GROQ_MODEL_ID : GEMINI_MODEL_ID);
         const reader = decision.result.stream.getReader();
         const stream = new ReadableStream({
           async pull(controller) {

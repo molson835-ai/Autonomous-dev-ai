@@ -33,3 +33,12 @@ test("only the explicit local neuron target response may use Gemini", () => {
     assert.equal(isLocalNeuronBudgetFallback(error), false);
   }
 });
+
+test("Groq free-tier fallback requires explicit enablement, key and no-billing attestation", async () => {
+  const { GROQ_FREE_TIER_MODEL, isGroqFreeTierFallbackEnabled } = await import("../agent/lib/gemini-fallback-policy.mjs");
+  assert.equal(GROQ_FREE_TIER_MODEL, "openai/gpt-oss-120b");
+  assert.equal(isGroqFreeTierFallbackEnabled({ apiKey: "key", enabled: "true", billingAccountAttached: "false" }), true);
+  assert.equal(isGroqFreeTierFallbackEnabled({ apiKey: "key", enabled: "true", billingAccountAttached: "true" }), false);
+  assert.equal(isGroqFreeTierFallbackEnabled({ apiKey: "key", enabled: "true" }), false);
+  assert.equal(isGroqFreeTierFallbackEnabled({ apiKey: "", enabled: "true", billingAccountAttached: "false" }), false);
+});
