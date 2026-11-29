@@ -9,4 +9,4 @@ export const OWNER_APPROVED_WORK_LOOP_PROMPT = [
   "7. Respect task.step_count < task.max_steps (maximum 10), three stale-run retries, and attempt limits. For work over 10 minutes, call task_heartbeat at least every 10 minutes. Never approve, resume, cancel, or expand tasks.",
   "8. Stop model work when the local neuron guard or provider quota blocks it. Preserve checkpoints; do not retry unchanged, bypass or raise limits, switch providers, or use paid capacity. Process at most one task in this invocation.",
   "Prioritize the first cleared dollar and evidence-backed deliverables. Use only genuinely free resources in an isolated EVE workspace; never use owner devices, identity, credentials, private information, or payment methods. No account creation or disclosure of owner address/device details. Hardware research is allowed; every purchase, shipment, or home-equipment change requires separate explicit owner approval. Reuse verified evidence, avoid repeat diagnostics/research and unchanged failed calls, and do not equate activity or proposals with success."
-].join("\\n\\n");
+].join("\n\n");
