@@ -24,9 +24,11 @@ export function validateEvaluatorAggregateResult(input: unknown): EvaluatorAggre
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Evaluator result must be an object");
   const prototype = Object.getPrototypeOf(input);
   if (prototype !== Object.prototype && prototype !== null) throw new Error("Evaluator result must be a plain object");
-  const keys = Object.keys(input).sort();
+  const ownKeys = Reflect.ownKeys(input);
+  const keys = ownKeys.filter((key): key is string => typeof key === "string").sort();
   const allowed = [...ALLOWED_KEYS].sort();
-  if (keys.length !== allowed.length || keys.some((key, index) => key !== allowed[index])) throw new Error("Evaluator result contains unsupported field or missing required field");
+  if (keys.length !== ownKeys.length || keys.length !== allowed.length || keys.some((key, index) => key !== allowed[index])) throw new Error("Evaluator result contains unsupported field or missing required field");
+  if (keys.some((key) => { const descriptor = Object.getOwnPropertyDescriptor(input, key); return !descriptor?.enumerable || !("value" in descriptor); })) throw new Error("Evaluator result must contain only enumerable data fields");
   const result = input as Record<string, unknown>;
   if (result.schemaVersion !== EVALUATOR_RESULT_SCHEMA_VERSION) throw new Error("Unsupported evaluator schemaVersion");
   if (typeof result.evaluationId !== "string" || !/^[A-Za-z0-9._:-]{1,120}$/.test(result.evaluationId)) throw new Error("Evaluator evaluationId is invalid");
