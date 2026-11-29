@@ -360,9 +360,9 @@ function PendingActivity({
               <BrainIcon />
             </TraceIcon>
             <TraceTitle>{mayBeStalled ? "No recent activity event" : activityLabel(activity)}</TraceTitle>
-            <TraceDescription>
+            <p className="text-xs text-muted-foreground">
               Elapsed {formatElapsed(elapsedSeconds)} · Last event {formatElapsed(secondsSinceEvent)} ago
-            </TraceDescription>
+            </p>
           </TraceLine>
         </Trace>
         {mayBeStalled ? (
