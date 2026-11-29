@@ -6,7 +6,7 @@ const HEADER_ALIASES = Object.freeze({
 });
 
 function normalizeHeader(value) {
-  return String(value ?? "").replace(/^\\uFEFF/, "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return String(value ?? "").replace(/^\uFEFF/, "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 export function parseCsv(text) {
@@ -77,7 +77,7 @@ function dataset(csv, kind) {
     let quantity = null;
     let quantityState = "missing";
     if (trimmedQuantity !== "") {
-      if (/^\\d+$/.test(trimmedQuantity) && Number.isSafeInteger(Number(trimmedQuantity))) {
+      if (/^\d+$/.test(trimmedQuantity) && Number.isSafeInteger(Number(trimmedQuantity))) {
         quantity = Number(trimmedQuantity);
         quantityState = "valid";
       } else {
@@ -254,11 +254,11 @@ export function issuesToCsv(issues) {
   const quote = value => {
     const raw = String(value ?? "");
     // Prevent spreadsheet formula execution when users open exported issue reports.
-    const text = /^\\s*[=+\\-@]/.test(raw) ? `'${raw}` : raw;
-    return /[",\\r\\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    const text = /^\s*[=+\-@]/.test(raw) ? `'${raw}` : raw;
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   return [headers, ...issues.map(issue => [
     issue.severity, issue.type, issue.sku, issue.title, issue.activeQuantity,
     issue.stockQuantity, issue.location, issue.rows, issue.details
-  ])].map(row => row.map(quote).join(",")).join("\\r\\n");
+  ])].map(row => row.map(quote).join(",")).join("\r\n");
 }
