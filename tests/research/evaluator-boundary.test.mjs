@@ -11,7 +11,7 @@ test("rejects hidden case detail and unknown response fields",()=>{
   assert.throws(()=>validateEvaluatorAggregateResult({...valid,...extra}),/unsupported field/);
  }
 });
-test("rejects malformed aggregate counts and contradictory status",()=>{
+test("rejects hidden non-enumerable and symbol properties",()=>{\n const hidden={...valid};\n Object.defineProperty(hidden,"privateCaseTrace",{value:"secret",enumerable:false});\n assert.throws(()=>validateEvaluatorAggregateResult(hidden),/unsupported field/);\n const symbolKey=Symbol("case-data");\n const symbolic={...valid,[symbolKey]:"secret"};\n assert.throws(()=>validateEvaluatorAggregateResult(symbolic),/unsupported field/);\n});\ntest("rejects malformed aggregate counts and contradictory status",()=>{
  assert.throws(()=>validateEvaluatorAggregateResult({...valid,total:11}),/reconcile/);
  assert.throws(()=>validateEvaluatorAggregateResult({...valid,status:"failed"}),/status/);
  assert.throws(()=>validateEvaluatorAggregateResult({...valid,passed:10.5}),/integer/);
