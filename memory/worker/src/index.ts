@@ -594,7 +594,7 @@ export class MemoryStore extends DurableObject<Env> {
     if (request.method === "GET" && url.pathname === "/v1/owner/status") {
       const control = this.ctx.storage.sql.exec<{ queue_paused: number; reason: string | null; updated_at: string }>("SELECT queue_paused,reason,updated_at FROM task_control WHERE id=1").one();
       const running = this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM tasks WHERE status='running'").one().count;
-      const queued = this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM tasks WHERE status='queued' AND mission_authorized=0 AND (owner_approved=1 OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%'))").one().count;
+      const queued = this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM tasks WHERE status='queued' AND mission_authorized=0 AND (owner_approved=1 OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='first-100-revenue-development' AND scope_id='first_100_revenue_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/first-100-revenue/%'))").one().count;
       return json({ queue_paused: control.queue_paused === 1, reason: control.reason, updated_at: control.updated_at, running_tasks: running, queued_tasks: queued });
     }
 
