@@ -341,7 +341,16 @@ function ChatHeader({ canStartNewChat }: { readonly canStartNewChat: boolean }) 
   );
 }
 
-function PendingActivity({ activity }: { readonly activity: Activity }) {
+function PendingActivity({
+  activity,
+  elapsedSeconds,
+  secondsSinceEvent,
+}: {
+  readonly activity: Activity;
+  readonly elapsedSeconds: number;
+  readonly secondsSinceEvent: number;
+}) {
+  const mayBeStalled = secondsSinceEvent >= 60;
   return (
     <Message aria-live="polite" from="assistant">
       <MessageContent>
@@ -350,15 +359,29 @@ function PendingActivity({ activity }: { readonly activity: Activity }) {
             <TraceIcon>
               <BrainIcon />
             </TraceIcon>
-            <TraceTitle>{mayBeStalled ? "No recent activity event" : activityLabel(activity)}</TraceTitle>\n            <TraceDescription>\n              Elapsed {formatElapsed(elapsedSeconds)} · Last event {formatElapsed(secondsSinceEvent)} ago\n            </TraceDescription>
+            <TraceTitle>{mayBeStalled ? "No recent activity event" : activityLabel(activity)}</TraceTitle>
+            <TraceDescription>
+              Elapsed {formatElapsed(elapsedSeconds)} · Last event {formatElapsed(secondsSinceEvent)} ago
+            </TraceDescription>
           </TraceLine>
         </Trace>
+        {mayBeStalled ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Eve may still be waiting on a model or tool, or the stream may be stalled. This timer only tracks events received by this page; it cannot confirm server-side progress.
+          </p>
+        ) : null}
       </MessageContent>
     </Message>
   );
 }
 
-function formatElapsed(totalSeconds: number): string {\n  const minutes = Math.floor(totalSeconds / 60);\n  const seconds = totalSeconds % 60;\n  return minutes > 0 ? `${minutes}m ${seconds.toString().padStart(2, "0")}s` : `${seconds}s`;\n}\n\nfunction activityLabel(activity: Activity): string {
+function formatElapsed(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return minutes > 0 ? `${minutes}m ${seconds.toString().padStart(2, "0")}s` : `${seconds}s`;
+}
+
+function activityLabel(activity: Activity): string {
   switch (activity.kind) {
     case "calling":
       return activity.names.join(", ");
