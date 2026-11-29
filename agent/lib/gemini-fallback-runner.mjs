@@ -46,7 +46,8 @@ export async function reserveOrRunWithGeminiFallback({
       return { kind: "fallback", provider: "gemini", result };
     } catch (geminiError) {
       const failure = providerFailureClass(geminiError);
-      if (!secondaryFallbackModel || failure === "permanent" || Date.now() < groqCircuitOpenUntil) {
+      if (!secondaryFallbackModel) throw createGeminiFallbackError(geminiError);
+      if (failure === "permanent" || Date.now() < groqCircuitOpenUntil) {
         throw createPausedError("EVE's free model fallbacks are unavailable. Work is paused; no retry or paid provider will be attempted.", geminiError);
       }
       onSecondaryFallback?.({ reason: failure });
