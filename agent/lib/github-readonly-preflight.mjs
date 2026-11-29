@@ -7,9 +7,33 @@ const MAX_RESPONSE_BYTES = 64 * 1024;
 async function readJson(response) {
   const declaredLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > MAX_RESPONSE_BYTES) return null;
-  const body = await response.text();
-  if (body.length > MAX_RESPONSE_BYTES) return null;
-  try { return body ? JSON.parse(body) : {}; } catch { return null; }
+  if (!response.body) return {};
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try {
+    const text = new TextDecoder().decode(bytes);
+    return text ? JSON.parse(text) : {};
+  } catch {
+    return null;
+  }
 }
 
 async function getGithubJson(path, token, fetchImpl) {
