@@ -46,7 +46,7 @@ test("stream uses Gemini once only after the exact local safety-target reservati
   });
 
   assert.equal(geminiCalls, 1);
-  assert.deepEqual(decision, { kind: "fallback", result });
+  assert.deepEqual(decision, { kind: "fallback", provider: "gemini", result });
 });
 
 test("successful Cloudflare reservation always remains primary", async () => {
