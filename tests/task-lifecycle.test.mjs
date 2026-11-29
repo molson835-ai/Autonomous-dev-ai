@@ -242,3 +242,37 @@ test("goal ID alone cannot authorize another goal, scope, task type, or project 
     task_type: "development", approved_scope: "products/ebay-inventory-audit/", mission_authorized: true,
   }), false);
 });
+
+
+test("the exact first-$100 revenue goal authorizes only its dedicated product path", () => {
+  const task = createTaskRecord({
+    id: "first-100-001", idempotency_key: "first-100-request-001",
+    task_type: "research", title: "Find a first-sale opportunity",
+    goal: "Identify and build a no-upfront-cost offer capable of earning the first $100.",
+    approved_scope: "Research, build, and test deliverables only under products/first-100-revenue/.",
+    scope_id: "first_100_revenue_development",
+    goal_id: "first-100-revenue-development",
+  }, { now });
+  assert.equal(task.status, "queued");
+  assert.equal(task.owner_approved, false);
+  assert.equal(task.mission_authorized, false);
+  assert.equal(isGoalAuthorizedTask(task), true);
+  assert.equal(isTaskAuthorized(task), true);
+  assert.equal(selectNextTask([task], { now: Date.parse(now) }).id, task.id);
+
+  for (const override of [
+    { scope_id: "ebay_inventory_audit_development" },
+    { task_type: "outreach" },
+    { approved_scope: "modify the entire repository" },
+  ]) {
+    assert.throws(() => createTaskRecord({
+      id: "invalid-first-100", idempotency_key: "invalid-first-100-" + Object.keys(override)[0],
+      task_type: "development", title: "Invalid first-$100 task",
+      goal: "Attempt to exceed approved scope",
+      approved_scope: "products/first-100-revenue/",
+      scope_id: "first_100_revenue_development",
+      goal_id: "first-100-revenue-development",
+      ...override,
+    }, { now }), /Invalid approved-goal task scope/);
+  }
+});
