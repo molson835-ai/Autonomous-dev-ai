@@ -24,7 +24,7 @@ Pass rate measures only the submitted test set. It is not a measure of general i
 
 New evaluation records use `agent/evaluation/evaluation-run.ts` with schema version `1`. Each run binds the existing benchmark snapshot to bounded provider/model, prompt version, Git code revision, and test-set version metadata. The envelope timestamp and run ID must match the embedded snapshot. Timestamps must include an explicit timezone. Comparisons reject different schema versions, test-set versions, or case-ID/dimension inventories before the existing deterministic report is calculated.
 
-The schema is a record-validation contract, not a benchmark runner or persistence service. Store the full case-level snapshot only in a location that is appropriate for its visibility; never put private evaluator cases in Eve-accessible storage.
+The schema is a record-validation contract, not a benchmark runner or persistence service. Store the full case-level snapshot only in a location that is appropriate for its visibility; never put private evaluator cases in Eve-accessible storage. Existing calculator and reporter fixtures are deterministic test fixtures, not measured capability scores. Do not seed a claimed performance baseline from synthetic examples; establish a baseline only from a recorded, repeatable CI run or identified human review.
 
 ## Private evaluator response boundary
 
