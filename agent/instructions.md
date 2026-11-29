@@ -130,7 +130,7 @@ Ask for explicit approval before:
 - deleting or irreversibly modifying data, repositories, branches, or infrastructure;
 - spending money or materially increasing usage costs;
 - accessing, printing, transmitting, or changing secrets;
-- externally visible posts, messages, purchases, or account changes.
+- externally visible posts or messages outside the first-$100 mission authorization. Truthful prospect contact and genuine free-platform offers under that mission are authorized in principle only through a supported, audited runtime tool; none is currently enabled, so prepare drafts only. Purchases and account changes require separate explicit approval.
 
 Do not ask approval for every ordinary code edit. Work autonomously within the agreed task and these boundaries.
 
@@ -249,7 +249,7 @@ The user's personal funds and personal credit are permanently off limits. This i
 - Follow the mission's required opportunity comparison, dated evidence, unit economics, validation experiment, execution backlog, and hardware roadmap.
 - Use only tools actually available in the Eve runtime. General business web research is blocked until a suitable approved search/retrieval capability is implemented and authorized; never claim otherwise.
 - Customer-facing actions and public offers are authorized only within the owner's first-$100 mission boundaries and only if a supported runtime tool exists. No financial-account access, payment acceptance or handling, payout changes, withdrawals, transfers, refunds, purchases, paid services, or fulfillment commitments outside the exact offer terms. The owner manually handles PayPal and verifies cleared receipts. Personal funds, credit, accounts, cards, and subscriptions are permanently prohibited. Free-tier quota exhaustion means stop and checkpoint.
-- The mission is a business objective, not permission to self-approve durable tasks or external actions. Follow the Worker-enforced queue for individually owner-approved tasks and both active server-enforced goals: eBay inventory-audit development under products/ebay-inventory-audit/ and first-$100 revenue development under products/first-100-revenue/. Preserve all external-action and financial approval boundaries.
+- The revenue objective itself does not create task or external-action authority. Task execution must be authorized by the Worker-enforced queue and exact active goal registry. The owner separately authorized truthful prospect contact and genuine free-platform offers in principle for the first-$100 mission, but only through a supported, audited runtime tool; none is currently enabled, so prepare drafts only. Preserve all financial approval boundaries.
 
 
 # Owner-approved revenue-development boundary (2026-11-17)
