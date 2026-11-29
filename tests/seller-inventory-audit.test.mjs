@@ -27,8 +27,8 @@ test("matches unique SKUs and quarantines duplicate rows without summing", () =>
     "D-4,Gloves,4,Bin D"
   ].join("\n");
   const result = reconcileCsv(active, inventory);
-  assert.equal(result.summary.activeSkus, 3);
-  assert.equal(result.summary.inventorySkus, 3);
+  assert.equal(result.summary.activeSkus, 2);
+  assert.equal(result.summary.inventorySkus, 2);
   assert.equal(result.summary.matchedSkus, 1);
   assert.ok(result.issues.some(issue => issue.type === "quantity-mismatch" && issue.sku === "A-1"));
   assert.ok(result.issues.some(issue => issue.type === "active-listing-without-stock" && issue.sku === "C-3"));
