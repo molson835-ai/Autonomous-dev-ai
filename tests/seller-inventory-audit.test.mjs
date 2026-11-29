@@ -12,7 +12,7 @@ test("parses quoted commas, escaped quotes, BOM, and Windows newlines", () => {
   assert.equal(rows[1].quantity, "1");
 });
 
-test("matches SKUs, sums duplicate rows, and reports inventory discrepancies", () => {
+test("matches unique SKUs and quarantines duplicate rows without summing", () => {
   const active = [
     "SKU,Title,Quantity",
     "A-1,Lantern,3",
@@ -27,14 +27,16 @@ test("matches SKUs, sums duplicate rows, and reports inventory discrepancies", (
     "D-4,Gloves,4,Bin D"
   ].join("\n");
   const result = reconcileCsv(active, inventory);
-  assert.equal(result.summary.activeSkus, 3);
-  assert.equal(result.summary.inventorySkus, 3);
-  assert.equal(result.summary.matchedSkus, 2);
+  assert.equal(result.summary.activeSkus, 2);
+  assert.equal(result.summary.inventorySkus, 2);
+  assert.equal(result.summary.matchedSkus, 1);
   assert.ok(result.issues.some(issue => issue.type === "quantity-mismatch" && issue.sku === "A-1"));
   assert.ok(result.issues.some(issue => issue.type === "active-listing-without-stock" && issue.sku === "C-3"));
   assert.ok(result.issues.some(issue => issue.type === "stock-not-listed" && issue.sku === "D-4"));
   assert.ok(result.issues.some(issue => issue.type === "duplicate-listing-sku" && issue.sku === "B-2"));
-  assert.equal(result.issues.find(issue => issue.type === "duplicate-listing-sku").activeQuantity, 3);
+  const duplicate = result.issues.find(issue => issue.type === "duplicate-listing-sku");
+  assert.match(duplicate.rows, /active:3;4/);
+  assert.equal(result.issues.some(issue => issue.sku === "B-2" && ["active-listing-without-stock", "stock-not-listed"].includes(issue.type)), false);
 });
 
 test("flags blank SKUs and invalid quantities without silently matching them", () => {
