@@ -113,3 +113,20 @@ test("a goal task cannot use provider preflight outside the approved project sco
   const task = transitionTask(proposed, "running", { now });
   assert.equal(evaluateTaskProviderPreflight(input({ task: { ...task, approved_scope: "Whole repository access" } })).status, "blocked");
 });
+
+
+test("the exact first-$100 revenue goal can enter bounded provider preflight but gains no execution authority", () => {
+  const proposed = createTaskRecord({
+    id: "task-provider-revenue-001", idempotency_key: "provider-revenue-preflight-001",
+    task_type: "development", title: "Build first-sale deliverable",
+    goal: "Build and test a legitimate zero-upfront-cost customer deliverable.",
+    approved_scope: "Internal research, development, and testing only under products/first-100-revenue/.",
+    scope_id: "first_100_revenue_development",
+    goal_id: "first-100-revenue-development",
+  }, { now });
+  const task = transitionTask(proposed, "running", { now });
+  const result = evaluateTaskProviderPreflight(input({ task }));
+  assert.equal(result.valid, true);
+  assert.equal(result.activationAllowed, false);
+  assert.equal(result.executionAllowed, false);
+});

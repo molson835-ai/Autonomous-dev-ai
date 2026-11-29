@@ -8,6 +8,7 @@ const PROVIDER_ELIGIBLE_SCOPES = new Set([
   "documentation",
   "market_research",
   "ebay_inventory_audit_development",
+  "first_100_revenue_development",
 ]);
 
 /**

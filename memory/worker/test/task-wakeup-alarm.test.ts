@@ -154,4 +154,63 @@ describe("Durable Object task wake-up alarm", () => {
     expect(paused.status).toBe(200);
   });
 
+
+  it("claims, heartbeats, and schedules a first-$100 goal task without individual owner approval", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2042-07-20T12:00:00.000Z"));
+    const created = await request("/v1/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: `TASK-FIRST-100-ALARM-${crypto.randomUUID()}`,
+        task_type: "development",
+        title: "Build a first-$100 revenue deliverable",
+        goal: "Build and test a legitimate zero-upfront-cost customer deliverable",
+        approved_scope: "Internal research, development, and testing only under products/first-100-revenue/.",
+        goal_id: "first-100-revenue-development",
+      }),
+    });
+    expect(created.status).toBe(201);
+    const { task } = await created.json<{ task: { id: string; status: string; owner_approved: boolean; mission_authorized: boolean } }>();
+    expect(task).toMatchObject({ status: "queued", owner_approved: false, mission_authorized: false });
+
+    const claimed = await request("/v1/tasks/claim-next", { method: "POST" });
+    expect(claimed.status).toBe(200);
+    expect((await claimed.json<{ task: { id: string; owner_approved: boolean } }>()).task)
+      .toMatchObject({ id: task.id, owner_approved: false });
+
+    const heartbeat = await request(`/v1/tasks/${task.id}/heartbeat`, { method: "POST", body: "{}" });
+    expect(heartbeat.status).toBe(200);
+
+    const dueAt = new Date(Date.now() - 1000).toISOString();
+    const checkpoint = await request(`/v1/tasks/${task.id}/transition`, {
+      method: "POST",
+      body: JSON.stringify({ status: "waiting", checkpoint_summary: "First-$100 goal-scoped checkpoint", next_run_at: dueAt }),
+    });
+    expect(checkpoint.status).toBe(200);
+
+    const stub = env.MEMORY.get(env.MEMORY.idFromName("single-owner-memory"));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe("https://autonomous-dev-ai.vercel.app/api/internal/task-wakeup");
+      expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${token}`);
+      const body = JSON.parse(String(init?.body));
+      expect(body).toEqual({
+        task_id: task.id,
+        next_run_at: dueAt,
+        operation_id: `eve-task-${task.id}-${Date.parse(dueAt)}`,
+      });
+      return Response.json({ accepted: true, session_id: "wrun_first_100_test" }, { status: 202 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const fired = await runDurableObjectAlarm(stub);
+    expect(fired).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const paused = await request(`/v1/tasks/${task.id}/transition`, {
+      method: "POST",
+      body: JSON.stringify({ status: "paused", checkpoint_summary: "Test cleanup" }),
+    });
+    expect(paused.status).toBe(200);
+  });
+
 });
