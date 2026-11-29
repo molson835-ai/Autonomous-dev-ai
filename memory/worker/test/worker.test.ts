@@ -232,7 +232,7 @@ describe("shared daily neuron quota coordinator", () => {
     vi.useFakeTimers();
     // Keep this simulated circuit date away from the runner's real UTC date,
     // because the task-claim preflight reads the same daily quota ledger.
-    vi.setSystemTime(new Date("2026-11-29T12:00:00.000Z"));
+    vi.setSystemTime(new Date("2036-11-29T12:00:00.000Z"));
     const reserved = await quotaRequest();
     const { reservation_id } = await reserved.json<{ reservation_id: string }>();
     expect((await quotaControlRequest("/v1/quota/circuit", {
