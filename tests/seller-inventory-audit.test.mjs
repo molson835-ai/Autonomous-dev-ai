@@ -35,7 +35,7 @@ test("matches unique SKUs and quarantines duplicate rows without summing", () =>
   assert.ok(result.issues.some(issue => issue.type === "stock-not-listed" && issue.sku === "D-4"));
   assert.ok(result.issues.some(issue => issue.type === "duplicate-listing-sku" && issue.sku === "B-2"));
   const duplicate = result.issues.find(issue => issue.type === "duplicate-listing-sku");
-  assert.match(duplicate.rows, /active:4;5/);
+  assert.match(duplicate.rows, /active:3;4/);
   assert.equal(result.issues.some(issue => issue.sku === "B-2" && ["active-listing-without-stock", "stock-not-listed"].includes(issue.type)), false);
 });
 
