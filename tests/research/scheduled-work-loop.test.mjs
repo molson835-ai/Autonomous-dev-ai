@@ -47,7 +47,8 @@ test("task claiming is restricted to individual approval or the exact approved g
   const taskList = await readFile(new URL("../../agent/tools/task_list.ts", import.meta.url), "utf8");
   assert.match(tool, /server-enforced approved goal/);
   assert.match(tool, /ebay-inventory-audit-development/);
-  assert.match(tool, /first-100-revenue-development/);\n  assert.match(tool, /draft-only until a dedicated audited runtime tool is implemented and enabled/);
+  assert.match(tool, /first-100-revenue-development/);
+  assert.match(tool, /draft-only until a dedicated audited runtime tool is implemented and enabled/);
   assert.match(tool, /separate explicit owner approval/);
   assert.match(worker, /goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development'/);
   assert.match(worker, /owner_approved=1 OR \(t\.goal_id='ebay-inventory-audit-development'/);
