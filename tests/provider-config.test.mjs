@@ -16,7 +16,7 @@ test("Cloudflare Workers AI remains the primary provider; Gemini is separately g
   assert.match(agent, /env\.GEMINI_API_KEY/);
   assert.match(agent, /env\.GEMINI_FREE_TIER_ENABLED/);
   assert.match(agent, /env\.GEMINI_BILLING_ACCOUNT_ATTACHED/);
-  assert.match(agent, /createCloudflareNeuronGuard\(geminiFallbackModel\)/);
+  assert.match(agent, /createCloudflareNeuronGuard\(geminiFallbackModel, groqFallbackModel\)/);
   assert.doesNotMatch(agent, /createOpenAI\(|createAnthropic\(|gateway\.ai/i);
   assert.equal(packageJson.dependencies["@ai-sdk/openai-compatible"], "^3.0.87");
 });
