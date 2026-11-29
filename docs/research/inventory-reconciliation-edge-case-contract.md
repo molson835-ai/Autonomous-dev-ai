@@ -25,6 +25,8 @@ Make a spreadsheet reconciliation safe against silent identifier coercion, ambig
 4. Never select a “first”, “last”, or otherwise preferred duplicate row.
 5. A duplicate on one side must not be misreported as a normal missing-from-other-source result.
 
+**MVP implementation boundary:** the current browser utility compares SKU and integer quantity only. Unit-cost/decimal comparisons below remain a future contract and are not implemented or claimed by this PR.
+
 ## Numeric and missing-value behavior
 
 1. Distinguish a missing value from numeric zero. Blank quantity or unit cost is not zero.
