@@ -72,7 +72,7 @@ Memory recording is not the same as approval. Eve cannot approve its own learnin
 ## Delivery sequence
 
 1. **Phase 1 — source registry and threat model:** this document and the typed catalog; no runtime capability expansion.
-2. **Phase 2 — measurement foundation:** inventory existing benchmark fixtures/reporting, add deterministic Eve-specific baselines, define versioned result schema and evaluator boundary.
+2. **Phase 2 — measurement foundation:** extend the existing deterministic capability reporter with versioned run metadata and an aggregate-only evaluator response contract. This PR implements the schema/validation boundary only; no hidden test service or private storage is created.
 3. **Phase 3 — hidden-test isolation:** implement evaluator service/storage outside Eve's access domain and adversarial isolation tests.
 4. **Phase 4 — read-only adapters:** implement the smallest useful free public-source adapters with provenance, quotas, and prompt-injection isolation.
 5. **Phase 5 — experiment ledger and sandbox:** only after threat model and test coverage are accepted.
