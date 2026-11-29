@@ -33,6 +33,12 @@ const gemini = geminiEnabled
   : undefined;
 const geminiFallbackModel = gemini?.chatModel(GEMINI_FREE_TIER_MODEL);
 
+// Production Agent Run telemetry recorded 71,883 uncached input tokens in a
+// fresh first turn. Eve checks this cap before each subsequent model call, so
+// a lower limit can stop the tool loop before task_transition closes the task.
+// Allow several full-context tool turns, while keeping the cumulative session
+// budget bounded relative to the 131,072-token per-call context window.
+
 // Groq is optional and disabled unless the owner explicitly enables it after
 // verifying the account remains on the Free plan. Never configure billing.
 const groqEnabled = isGroqFreeTierFallbackEnabled({
