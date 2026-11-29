@@ -12,7 +12,7 @@ import {
 } from "eve/events";
 import { useEveAgent } from "eve/react";
 import { AlertCircleIcon, BrainIcon, PlusIcon, SquareIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Conversation,
   ConversationContent,
@@ -46,6 +46,9 @@ export function AgentChat({
 }) {
   const [cancellationError, setCancellationError] = useState<string>();
   const [hasInputText, setHasInputText] = useState(false);
+  const [activityStartedAt, setActivityStartedAt] = useState<number>();
+  const [lastActivityAt, setLastActivityAt] = useState<number>();
+  const [activityClock, setActivityClock] = useState(() => Date.now());
   const hasSubmittedMessage = useRef(false);
   const replaceSessionRoute = (nextSessionId: string) => {
     if (sessionId !== undefined) return;
@@ -77,6 +80,24 @@ export function AgentChat({
   });
 
   const isBusy = agent.status === "busy";
+
+  // These timestamps describe observable client events only; they are not server heartbeats.
+  useEffect(() => {
+    if (!isBusy) {
+      setActivityStartedAt(undefined);
+      setLastActivityAt(undefined);
+      return;
+    }
+    const now = Date.now();
+    setActivityStartedAt((current) => current ?? now);
+    setLastActivityAt(now);
+    const interval = window.setInterval(() => setActivityClock(Date.now()), 1_000);
+    return () => window.clearInterval(interval);
+  }, [isBusy]);
+
+  useEffect(() => {
+    if (isBusy) setLastActivityAt(Date.now());
+  }, [agent.view, isBusy]);
   // A turn waiting on a person is open while the store is idle; it still takes steering and Stop.
   const turnOpen = activeTurn(agent.view) !== undefined;
   const isResuming = agent.status === "resuming";
@@ -205,7 +226,13 @@ export function AgentChat({
                 />
               ),
             )}
-            {showPendingThinking ? <PendingActivity activity={now} /> : null}
+            {showPendingThinking ? (
+              <PendingActivity
+                activity={now}
+                elapsedSeconds={activityStartedAt === undefined ? 0 : Math.floor((activityClock - activityStartedAt) / 1_000)}
+                secondsSinceEvent={lastActivityAt === undefined ? 0 : Math.max(0, Math.floor((activityClock - lastActivityAt) / 1_000))}
+              />
+            ) : null}
             {errorMessage ? <ErrorMessage message={errorMessage} /> : null}
           </ConversationContent>
           <ConversationScrollButton />
@@ -314,7 +341,16 @@ function ChatHeader({ canStartNewChat }: { readonly canStartNewChat: boolean }) 
   );
 }
 
-function PendingActivity({ activity }: { readonly activity: Activity }) {
+function PendingActivity({
+  activity,
+  elapsedSeconds,
+  secondsSinceEvent,
+}: {
+  readonly activity: Activity;
+  readonly elapsedSeconds: number;
+  readonly secondsSinceEvent: number;
+}) {
+  const mayBeStalled = secondsSinceEvent >= 60;
   return (
     <Message aria-live="polite" from="assistant">
       <MessageContent>
@@ -323,12 +359,26 @@ function PendingActivity({ activity }: { readonly activity: Activity }) {
             <TraceIcon>
               <BrainIcon />
             </TraceIcon>
-            <TraceTitle>{activityLabel(activity)}</TraceTitle>
+            <TraceTitle>{mayBeStalled ? "No recent activity event" : activityLabel(activity)}</TraceTitle>
+            <p className="text-xs text-muted-foreground">
+              Elapsed {formatElapsed(elapsedSeconds)} · Last event {formatElapsed(secondsSinceEvent)} ago
+            </p>
           </TraceLine>
         </Trace>
+        {mayBeStalled ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Eve may still be waiting on a model or tool, or the stream may be stalled. This timer only tracks events received by this page; it cannot confirm server-side progress.
+          </p>
+        ) : null}
       </MessageContent>
     </Message>
   );
+}
+
+function formatElapsed(totalSeconds: number): string {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return minutes > 0 ? `${minutes}m ${seconds.toString().padStart(2, "0")}s` : `${seconds}s`;
 }
 
 function activityLabel(activity: Activity): string {
