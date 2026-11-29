@@ -50,6 +50,7 @@ export function compareEvaluationRuns(current: EvaluationRun, baseline: Evaluati
   validateEvaluationRun(baseline);
   if (current.schemaVersion !== baseline.schemaVersion) throw new Error("Evaluation schemaVersion mismatch");
   if (current.metadata.testSetVersion !== baseline.metadata.testSetVersion) throw new Error("Evaluation testSetVersion mismatch");
+  if (Date.parse(baseline.recordedAt) >= Date.parse(current.recordedAt)) throw new Error("Evaluation baseline must precede current run");
   const identity = (run: EvaluationRun) => new Map(run.snapshot.cases.map((item) => [item.id, item.dimension]));
   const currentCases = identity(current);
   const baselineCases = identity(baseline);
