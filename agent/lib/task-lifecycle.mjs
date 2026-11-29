@@ -23,6 +23,12 @@ export const APPROVED_GOALS = Object.freeze({
     scope_id: "ebay_inventory_audit_development",
     project_path: "products/ebay-inventory-audit/",
     allowed_task_types: Object.freeze(["research", "planning", "development", "testing", "documentation", "maintenance"])
+  }),
+  "first-100-revenue-development": Object.freeze({
+    id: "first-100-revenue-development",
+    scope_id: "first_100_revenue_development",
+    project_path: "products/first-100-revenue/",
+    allowed_task_types: Object.freeze(["research", "planning", "development", "testing", "documentation", "maintenance"])
   })
 });
 export function getApprovedGoal(goalId) {
