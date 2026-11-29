@@ -24,5 +24,5 @@ test("rejects invalid timestamps, versions, and unbounded identifiers",()=>{
 test("returns a blocked status only when no cases failed and some were blocked",()=>{
  const blocked={...valid,status:"blocked",total:10,passed:8,failed:0,blocked:2};
  assert.deepEqual(validateEvaluatorAggregateResult(blocked),blocked);
- assert.throws(()=>validateEvaluatorAggregateResult({...blocked,status:"failed",failed:1,passed:8,blocked:1}),/status/);
+ assert.throws(()=>validateEvaluatorAggregateResult({...blocked,status:"blocked",failed:1,passed:8,blocked:1}),/status/);
 });
