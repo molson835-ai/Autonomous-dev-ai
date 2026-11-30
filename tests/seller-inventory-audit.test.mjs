@@ -166,8 +166,8 @@ test("sample CSV downloads use same-origin static files for mobile reliability",
 });
 
 test("falls back to matching eBay item numbers only when SKU is blank on both sides", () => {
-  const active = "Item number,Title,Custom label,Available quantity\\n123456789012,Widget,,4";
-  const inventory = "Item number,Title,SKU,Quantity,Location\\n123456789012,Widget,,4,Shelf A";
+  const active = "Item number,Title,Custom label,Available quantity\n123456789012,Widget,,4";
+  const inventory = "Item number,Title,SKU,Quantity,Location\n123456789012,Widget,,4,Shelf A";
   const result = reconcileCsv(active, inventory);
   assert.equal(result.summary.matchedSkus, 1);
   assert.equal(result.summary.matchedByItemNumber, 1);
@@ -177,8 +177,8 @@ test("falls back to matching eBay item numbers only when SKU is blank on both si
 });
 
 test("does not compare an SKU on one side with an item number on the other", () => {
-  const active = "Item number,Title,SKU,Quantity\\n123456789012,Widget,SKU-1,4";
-  const inventory = "Item number,Title,SKU,Quantity\\n123456789012,Widget,,4";
+  const active = "Item number,Title,SKU,Quantity\n123456789012,Widget,SKU-1,4";
+  const inventory = "Item number,Title,SKU,Quantity\n123456789012,Widget,,4";
   const result = reconcileCsv(active, inventory);
   assert.equal(result.summary.matchedSkus, 0);
   assert.ok(result.issues.some(issue => issue.type === "active-listing-without-stock"));
@@ -186,8 +186,8 @@ test("does not compare an SKU on one side with an item number on the other", () 
 });
 
 test("quarantines duplicate item-number fallback identifiers", () => {
-  const active = "Item number,Title,SKU,Quantity\\n123456789012,Widget A,,1\\n123456789012,Widget B,,1";
-  const inventory = "Item number,Title,SKU,Quantity\\n123456789012,Widget,,2";
+  const active = "Item number,Title,SKU,Quantity\n123456789012,Widget A,,1\n123456789012,Widget B,,1";
+  const inventory = "Item number,Title,SKU,Quantity\n123456789012,Widget,,2";
   const result = reconcileCsv(active, inventory);
   assert.equal(result.summary.matchedSkus, 0);
   assert.ok(result.issues.some(issue => issue.type === "duplicate-listing-sku" && issue.identifierType === "Item number"));
