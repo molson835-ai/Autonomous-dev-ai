@@ -122,8 +122,8 @@ export async function GET(request: Request) {
       model: GROQ_MODEL_ID,
       status: "inference_succeeded",
       fallback_path: "synthetic_local_budget_to_gemini_429_to_groq",
-      prompt_tokens: Number.isSafeInteger(usage?.prompt_tokens) ? usage?.prompt_tokens : null,
-      completion_tokens: Number.isSafeInteger(usage?.completion_tokens) ? usage?.completion_tokens : null,
+      prompt_tokens: typeof usage?.prompt_tokens === "number" && Number.isSafeInteger(usage.prompt_tokens) ? usage.prompt_tokens : null,
+      completion_tokens: typeof usage?.completion_tokens === "number" && Number.isSafeInteger(usage.completion_tokens) ? usage.completion_tokens : null,
       checked_at: new Date().toISOString(),
     });
   } catch (error) {
