@@ -20,11 +20,10 @@ function respond(body: Record<string, unknown>, status = 200) {
 }
 
 export async function GET(request: Request) {
-  const fetchSite = request.headers.get("sec-fetch-site");
-  if (
-    (request.headers.has("origin") && !isSameOriginRequest(request)) ||
-    (fetchSite !== null && fetchSite !== "same-origin" && fetchSite !== "none")
-  ) {
+  // This is a read-only GET. Reject an explicit mismatched Origin, but allow
+  // normal top-level navigations from another app/browser context (which may
+  // carry Sec-Fetch-Site: cross-site and no Origin header).
+  if (request.headers.has("origin") && !isSameOriginRequest(request)) {
     return respond({ provider: "groq", status: "origin_not_allowed" }, 403);
   }
 

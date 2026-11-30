@@ -5,14 +5,15 @@ import { readFileSync } from "node:fs";
 const route = readFileSync(new URL("../apps/web/app/api/owner/groq-diagnostic/route.ts", import.meta.url), "utf8");
 
 test("Groq connectivity diagnostic authenticates owner and enforces request, production and free-tier gates before network access", () => {
-  const originGate = route.indexOf('request.headers.get("sec-fetch-site")');
+  const originGate = route.indexOf('request.headers.has("origin") && !isSameOriginRequest(request)');
   const auth = route.indexOf("await getVerifiedOwnerLogin()");
   const productionGate = route.indexOf('process.env.VERCEL_ENV !== "production"');
   const keyGate = route.indexOf("const apiKey = process.env.GROQ_API_KEY");
   const providerCall = route.indexOf("await fetch(GROQ_MODELS_URL");
   assert.ok(originGate >= 0 && auth > originGate && productionGate > auth && keyGate > productionGate && providerCall > keyGate);
   assert.match(route, /isSameOriginRequest/);
-  assert.match(route, /fetchSite !== "same-origin" && fetchSite !== "none"/);
+  assert.doesNotMatch(route, /sec-fetch-site/);
+  assert.match(route, /read-only GET/);
   assert.match(route, /GROQ_FREE_TIER_ENABLED !== "true"/);
   assert.match(route, /GROQ_BILLING_ACCOUNT_ATTACHED !== "false"/);
 });
