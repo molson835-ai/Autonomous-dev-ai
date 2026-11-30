@@ -69,7 +69,7 @@ function dataset(csv, kind) {
   const hasField = field => parsed.some(row =>
     Object.keys(row).some(key => HEADER_ALIASES[field].some(alias => normalizeHeader(alias) === key))
   );
-  if (!hasField("sku") && !hasField("itemNumber")) throw new Error("Missing identifier column. Use SKU, Custom label, or Item number.");
+  if (!hasField("sku") && !hasField("itemNumber")) throw new Error("Missing SKU or Item number column. Use SKU, Custom label, or Item number.");
   if (!hasField("quantity")) throw new Error("Missing quantity column. Use Quantity or Available quantity.");
   return parsed.map(row => {
     const rawSku = findField(row, "sku");
