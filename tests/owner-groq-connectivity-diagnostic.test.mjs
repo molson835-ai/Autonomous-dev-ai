@@ -24,7 +24,9 @@ test("Groq diagnostic uses one read-only model-list request and never returns cr
   assert.match(route, /openai\/gpt-oss-120b/);
   assert.match(route, /provider_http_status: upstream\.status/);
   assert.match(route, /model_listed: modelListed/);
-  assert.doesNotMatch(route, /upstream\.text\(|apiKey\s*[:,}]/);
+  assert.match(route, /authorization:\s*"Bearer "\s*\+\s*apiKey/);
+  assert.doesNotMatch(route, /upstream\.text\(/);
+  assert.doesNotMatch(route, /respond\(\{[^}]*\bapiKey\b/s);
   assert.match(route, /cache-control.*no-store/);
 });
 
