@@ -20,7 +20,11 @@ function respond(body: Record<string, unknown>, status = 200) {
 }
 
 export async function GET(request: Request) {
-  if (request.headers.has("origin") && !isSameOriginRequest(request)) {
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (
+    (request.headers.has("origin") && !isSameOriginRequest(request)) ||
+    (fetchSite !== null && fetchSite !== "same-origin" && fetchSite !== "none")
+  ) {
     return respond({ provider: "groq", status: "origin_not_allowed" }, 403);
   }
 
