@@ -42,7 +42,7 @@ test("unknown API paths fail closed without reaching static assets", async () =>
   assert.deepEqual(await response.json(), { error: "not_found" });
 });
 
-test("non-API requests are served by the static asset binding", async () => {
+test("non-API requests use the static asset binding when configured", async () => {
   const response = await worker.fetch(
     new Request("https://prototype.invalid/"),
     { ASSETS: assets },
@@ -51,10 +51,20 @@ test("non-API requests are served by the static asset binding", async () => {
   assert.equal(await response.text(), "static:/");
 });
 
-test("missing static asset binding returns an explicit unavailable response", async () => {
+test("root page works without a static asset binding for direct Worker deployment", async () => {
   const response = await worker.fetch(
     new Request("https://prototype.invalid/"),
     {},
   );
-  assert.equal(response.status, 503);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /text\/html/);
+  assert.match(await response.text(), /First \$100 project/);
+});
+
+test("unknown non-API paths fail closed without a static asset binding", async () => {
+  const response = await worker.fetch(
+    new Request("https://prototype.invalid/private-path"),
+    {},
+  );
+  assert.equal(response.status, 404);
 });
