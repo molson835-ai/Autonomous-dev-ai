@@ -15,8 +15,11 @@ fallback runner and performs exactly one small Groq inference request.
 - Sends one fixed synthetic prompt to the fixed Groq model
   `openai/gpt-oss-120b`, with an eight-token output ceiling. No user prompt,
   conversation, tool data, or memory is sent.
-- Returns only the path status, numeric provider HTTP status, and token counts.
-  It never returns generated text, credentials, or upstream error bodies.
+- Returns only the path status, a sanitized failure category when inference
+  fails (timeout, network failure, provider HTTP rejection, quota/rate limit,
+  invalid response, or unknown), numeric provider HTTP status when available,
+  and token counts on success. It never returns generated text, credentials,
+  raw exception messages, or upstream error bodies.
 - Has an eight-second request timeout and a best-effort 60-second per-isolate
   cooldown. This is not a globally coordinated rate limiter.
 
