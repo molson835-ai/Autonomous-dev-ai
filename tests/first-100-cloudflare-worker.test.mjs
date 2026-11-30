@@ -91,12 +91,12 @@ test("optional static asset binding remains available for unrelated configured a
 });
 
 test("Cloudflare bundled assets remain byte-for-byte aligned with the canonical product", () => {
-  const canonicalHtml = readFileSync(new URL("../../../../ebay-inventory-audit/index.html", import.meta.url), "utf8")
+  const canonicalHtml = readFileSync(new URL("../products/ebay-inventory-audit/index.html", import.meta.url), "utf8")
     .replaceAll("/products/ebay-inventory-audit/samples/", "/inventory-audit/samples/")
     .replace('import { reconcileCsv, issuesToCsv } from "./reconcile.mjs";', 'import { reconcileCsv, issuesToCsv } from "/inventory-audit/reconcile.mjs";');
-  const canonicalModule = readFileSync(new URL("../../../../ebay-inventory-audit/reconcile.mjs", import.meta.url), "utf8");
-  const activeSample = readFileSync(new URL("../../../../ebay-inventory-audit/samples/sample-active-listings.csv", import.meta.url), "utf8");
-  const inventorySample = readFileSync(new URL("../../../../ebay-inventory-audit/samples/sample-physical-inventory.csv", import.meta.url), "utf8");
+  const canonicalModule = readFileSync(new URL("../products/ebay-inventory-audit/reconcile.mjs", import.meta.url), "utf8");
+  const activeSample = readFileSync(new URL("../products/ebay-inventory-audit/samples/sample-active-listings.csv", import.meta.url), "utf8");
+  const inventorySample = readFileSync(new URL("../products/ebay-inventory-audit/samples/sample-physical-inventory.csv", import.meta.url), "utf8");
   assert.equal(APP_HTML, canonicalHtml);
   assert.equal(RECONCILE_MODULE, canonicalModule);
   assert.equal(SAMPLE_ACTIVE, activeSample);
