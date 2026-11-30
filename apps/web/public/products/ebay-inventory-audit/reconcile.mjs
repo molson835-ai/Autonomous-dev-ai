@@ -1,5 +1,6 @@
 const HEADER_ALIASES = Object.freeze({
   sku: ["sku", "seller sku", "custom label", "custom label sku", "custom label (sku)"],
+  itemNumber: ["item number", "ebay item number", "eBay item number", "item id", "listing id"],
   title: ["title", "item title", "product title", "listing title"],
   quantity: ["quantity", "qty", "available quantity", "quantity available", "available qty"],
   location: ["location", "storage location", "bin", "bin location"]
@@ -68,7 +69,7 @@ function dataset(csv, kind) {
   const hasField = field => parsed.some(row =>
     Object.keys(row).some(key => HEADER_ALIASES[field].some(alias => normalizeHeader(alias) === key))
   );
-  if (!hasField("sku")) throw new Error("Missing SKU column. Use SKU or Custom label.");
+  if (!hasField("sku") && !hasField("itemNumber")) throw new Error("Missing identifier column. Use SKU, Custom label, or Item number.");
   if (!hasField("quantity")) throw new Error("Missing quantity column. Use Quantity or Available quantity.");
   return parsed.map(row => {
     const rawSku = findField(row, "sku");
@@ -88,6 +89,7 @@ function dataset(csv, kind) {
     return {
       row: row._row,
       sku: rawSku,
+      itemNumber: findField(row, "itemNumber"),
       title: findField(row, "title"),
       quantity,
       quantityState,
@@ -97,6 +99,22 @@ function dataset(csv, kind) {
 }
 
 function cleanIdentifier(row, kind, issues) {
+  if (row.sku.trim() === "" && row.itemNumber.trim() !== "") {
+    if (row.itemNumber !== row.itemNumber.trim()) {
+      issues.push({
+        type: "identifier-whitespace", severity: "warning", sku: row.sku, title: row.title,
+        activeQuantity: kind === "active" ? row.quantity ?? "" : "",
+        stockQuantity: kind === "inventory" ? row.quantity ?? "" : "",
+        location: row.location, rows: String(row.row),
+        details: `Row ${row.row} has leading or trailing Item number whitespace. It was not matched.`
+      });
+      return false;
+    }
+    row.matchKey = `item:${row.itemNumber}`;
+    row.matchIdentifier = row.itemNumber;
+    row.identifierType = "Item number";
+    return true;
+  }
   if (row.sku.trim() === "") {
     issues.push({
       type: kind === "active" ? "listing-missing-sku" : "inventory-missing-sku",
@@ -118,45 +136,54 @@ function cleanIdentifier(row, kind, issues) {
     });
     return false;
   }
+  row.matchKey = `sku:${row.sku}`;
+  row.matchIdentifier = row.sku;
+  row.identifierType = "SKU";
   return true;
+}
+
+function rowMatchKey(row) {
+  if (row.sku.trim() !== "" && row.sku === row.sku.trim()) return `sku:${row.sku}`;
+  if (row.sku.trim() === "" && row.itemNumber.trim() !== "" && row.itemNumber === row.itemNumber.trim()) return `item:${row.itemNumber}`;
+  return "";
 }
 
 function groupBySku(rows, kind, issues, counterpartRows) {
   const candidates = new Map();
   for (const row of rows) {
     if (!cleanIdentifier(row, kind, issues)) continue;
-    const group = candidates.get(row.sku) ?? [];
+    const group = candidates.get(row.matchKey) ?? [];
     group.push(row);
-    candidates.set(row.sku, group);
+    candidates.set(row.matchKey, group);
   }
 
   const groups = new Map();
   const quarantined = new Set();
-  for (const [sku, members] of candidates) {
+  for (const [matchKey, members] of candidates) {
     if (members.length > 1) {
-      quarantined.add(sku);
-      const otherRows = counterpartRows.filter(row => row.sku === sku && row.sku.trim() === sku);
+      quarantined.add(matchKey);
+      const otherRows = counterpartRows.filter(row => rowMatchKey(row) === matchKey);
       const ownLabel = kind === "active" ? "active" : "inventory";
       const otherLabel = kind === "active" ? "inventory" : "active";
       const activeMembers = kind === "active" ? members : otherRows;
       const inventoryMembers = kind === "inventory" ? members : otherRows;
       issues.push({
         type: kind === "active" ? "duplicate-listing-sku" : "duplicate-inventory-sku",
-        severity: "warning", sku, title: members.find(row => row.title)?.title ?? "",
+        severity: "warning", sku: members[0].sku, matchIdentifier: members[0].matchIdentifier, identifierType: members[0].identifierType, title: members.find(row => row.title)?.title ?? "",
         activeQuantity: kind === "active" ? "" : "",
         stockQuantity: kind === "inventory" ? "" : "",
         location: members.map(row => row.location).filter(Boolean).join("; "),
         rows: `active:${activeMembers.map(row => row.row).join(";")}; inventory:${inventoryMembers.map(row => row.row).join(";")}`,
-        details: `SKU is duplicated in the ${ownLabel} file (${members.length} rows); ${otherLabel} file has ${otherRows.length} row(s). Every row for this SKU is quarantined; no quantities were summed or matched.`
+        details: `${members[0].identifierType} is duplicated in the ${ownLabel} file (${members.length} rows); ${otherLabel} file has ${otherRows.length} row(s). Every row for this identifier is quarantined; no quantities were summed or matched.`
       });
       continue;
     }
     const row = members[0];
     if (row.quantityState === "invalid") {
-      quarantined.add(sku);
+      quarantined.add(matchKey);
       issues.push({
         type: kind === "active" ? "invalid-listing-quantity" : "invalid-inventory-quantity",
-        severity: "warning", sku, title: row.title,
+        severity: "warning", sku: row.sku, matchIdentifier: row.matchIdentifier, identifierType: row.identifierType, title: row.title,
         activeQuantity: kind === "active" ? row.quantity : "",
         stockQuantity: kind === "inventory" ? row.quantity : "",
         location: row.location, rows: String(row.row),
@@ -164,8 +191,8 @@ function groupBySku(rows, kind, issues, counterpartRows) {
       });
       continue;
     }
-    groups.set(sku, {
-      sku, title: row.title, quantity: row.quantity,
+    groups.set(matchKey, {
+      sku: row.sku, matchIdentifier: row.matchIdentifier, identifierType: row.identifierType, title: row.title, quantity: row.quantity,
       locations: new Set(row.location ? [row.location] : []),
       rowNumbers: [row.row]
     });
@@ -191,21 +218,21 @@ export function reconcileCsv(activeCsv, inventoryCsv) {
     const stock = inventory.get(sku);
     if (!stock) {
       issues.push({
-        type: "active-listing-without-stock", severity: "error", sku, title: listing.title,
+        type: "active-listing-without-stock", severity: "error", sku: listing.sku, matchIdentifier: listing.matchIdentifier, identifierType: listing.identifierType, title: listing.title,
         activeQuantity: listing.quantity ?? "", stockQuantity: "", location: "",
         rows: `active:${listing.rowNumbers.join(";")}; inventory:`,
-        details: "An active listing has no matching unique, clean SKU in the inventory file."
+        details: `An active listing has no matching unique, clean ${listing.identifierType} in the inventory file.`
       });
     } else if (listing.quantity === null && stock.quantity === null) {
       issues.push({
-        type: "missing-quantity-both-sides", severity: "warning", sku, title: listing.title || stock.title,
+        type: "missing-quantity-both-sides", severity: "warning", sku: listing.sku, matchIdentifier: listing.matchIdentifier, identifierType: listing.identifierType, title: listing.title || stock.title,
         activeQuantity: "", stockQuantity: "", location: [...stock.locations].join("; "),
         rows: `active:${listing.rowNumbers.join(";")}; inventory:${stock.rowNumbers.join(";")}`,
         details: "Quantity is blank in both source files; blank is not treated as zero."
       });
     } else if (listing.quantity === null || stock.quantity === null) {
       issues.push({
-        type: "missing-quantity-one-side", severity: "warning", sku, title: listing.title || stock.title,
+        type: "missing-quantity-one-side", severity: "warning", sku: listing.sku, matchIdentifier: listing.matchIdentifier, identifierType: listing.identifierType, title: listing.title || stock.title,
         activeQuantity: listing.quantity ?? "", stockQuantity: stock.quantity ?? "",
         location: [...stock.locations].join("; "),
         rows: `active:${listing.rowNumbers.join(";")}; inventory:${stock.rowNumbers.join(";")}`,
@@ -213,22 +240,22 @@ export function reconcileCsv(activeCsv, inventoryCsv) {
       });
     } else if (listing.quantity !== stock.quantity) {
       issues.push({
-        type: "quantity-mismatch", severity: "error", sku, title: listing.title || stock.title,
+        type: "quantity-mismatch", severity: "error", sku: listing.sku, matchIdentifier: listing.matchIdentifier, identifierType: listing.identifierType, title: listing.title || stock.title,
         activeQuantity: listing.quantity, stockQuantity: stock.quantity,
         location: [...stock.locations].join("; "),
         rows: `active:${listing.rowNumbers.join(";")}; inventory:${stock.rowNumbers.join(";")}`,
-        details: "The active listing quantity differs from the recorded physical stock."
+        details: `The active listing quantity differs from the recorded physical stock. Matched by ${listing.identifierType}.`
       });
     }
   }
   for (const [sku, stock] of inventory) {
     if (!active.has(sku)) {
       issues.push({
-        type: "stock-not-listed", severity: "warning", sku, title: stock.title,
+        type: "stock-not-listed", severity: "warning", sku: stock.sku, matchIdentifier: stock.matchIdentifier, identifierType: stock.identifierType, title: stock.title,
         activeQuantity: "", stockQuantity: stock.quantity ?? "",
         location: [...stock.locations].join("; "),
         rows: `active:; inventory:${stock.rowNumbers.join(";")}`,
-        details: "Inventory exists but no matching unique, clean SKU was found in the active listings file."
+        details: `Inventory exists but no matching unique, clean ${stock.identifierType} was found in the active listings file.`
       });
     }
   }
@@ -242,7 +269,8 @@ export function reconcileCsv(activeCsv, inventoryCsv) {
       activeSkus: active.size,
       inventorySkus: inventory.size,
       errors, warnings,
-      matchedSkus: [...active.keys()].filter(sku => inventory.has(sku)).length,
+      matchedSkus: [...active.keys()].filter(key => inventory.has(key)).length,
+      matchedByItemNumber: [...active.entries()].filter(([key, listing]) => key.startsWith("item:") && inventory.has(key)).length,
       quarantinedSkus: quarantined.size
     },
     issues: issues.sort((a, b) => a.severity.localeCompare(b.severity) || a.sku.localeCompare(b.sku) || a.type.localeCompare(b.type))
@@ -250,7 +278,7 @@ export function reconcileCsv(activeCsv, inventoryCsv) {
 }
 
 export function issuesToCsv(issues) {
-  const headers = ["severity", "issue", "sku", "title", "active_quantity", "stock_quantity", "location", "source_rows", "details"];
+  const headers = ["severity", "issue", "sku", "match_identifier", "identifier_type", "title", "active_quantity", "stock_quantity", "location", "source_rows", "details"];
   const quote = value => {
     const raw = String(value ?? "");
     // Prevent spreadsheet formula execution when users open exported issue reports.
@@ -258,7 +286,7 @@ export function issuesToCsv(issues) {
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   return [headers, ...issues.map(issue => [
-    issue.severity, issue.type, issue.sku, issue.title, issue.activeQuantity,
+    issue.severity, issue.type, issue.sku, issue.matchIdentifier, issue.identifierType, issue.title,
     issue.stockQuantity, issue.location, issue.rows, issue.details
   ])].map(row => row.map(quote).join(",")).join("\r\n");
 }
