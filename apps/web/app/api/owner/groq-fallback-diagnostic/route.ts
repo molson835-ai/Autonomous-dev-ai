@@ -105,7 +105,7 @@ export async function GET(request: Request) {
       fallbackModel: {
         async doGenerate() { throw syntheticGeminiQuotaError; },
         async doStream() { throw syntheticGeminiQuotaError; },
-      },
+      } as never,
       secondaryFallbackModel: groqModel as never,
       params: {} as never,
       mode: "generate",
