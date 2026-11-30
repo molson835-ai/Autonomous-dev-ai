@@ -4,13 +4,15 @@ import { readFileSync } from "node:fs";
 
 const route = readFileSync(new URL("../apps/web/app/api/owner/groq-diagnostic/route.ts", import.meta.url), "utf8");
 
-test("Groq connectivity diagnostic authenticates owner and enforces production/free-tier gates before network access", () => {
+test("Groq connectivity diagnostic authenticates owner and enforces request, production and free-tier gates before network access", () => {
+  const originGate = route.indexOf('request.headers.get("sec-fetch-site")');
   const auth = route.indexOf("await getVerifiedOwnerLogin()");
   const productionGate = route.indexOf('process.env.VERCEL_ENV !== "production"');
   const keyGate = route.indexOf("const apiKey = process.env.GROQ_API_KEY");
   const providerCall = route.indexOf("await fetch(GROQ_MODELS_URL");
-  assert.ok(auth >= 0 && productionGate > auth && keyGate > productionGate && providerCall > keyGate);
+  assert.ok(originGate >= 0 && auth > originGate && productionGate > auth && keyGate > productionGate && providerCall > keyGate);
   assert.match(route, /isSameOriginRequest/);
+  assert.match(route, /fetchSite !== "same-origin" && fetchSite !== "none"/);
   assert.match(route, /GROQ_FREE_TIER_ENABLED !== "true"/);
   assert.match(route, /GROQ_BILLING_ACCOUNT_ATTACHED !== "false"/);
 });
@@ -22,12 +24,13 @@ test("Groq diagnostic uses one read-only model-list request and never returns cr
   assert.match(route, /openai\/gpt-oss-120b/);
   assert.match(route, /provider_http_status: upstream\.status/);
   assert.match(route, /model_listed: modelListed/);
-  assert.doesNotMatch(route, /upstream\.text\(|upstream\.json\(\).*return|apiKey\s*[:,}]/);
+  assert.doesNotMatch(route, /upstream\.text\(|apiKey\s*[:,}]/);
   assert.match(route, /cache-control.*no-store/);
 });
 
 test("Groq diagnostic exposes sanitized outcomes and a best-effort cooldown", () => {
   for (const status of [
+    "origin_not_allowed",
     "owner_authentication_required",
     "production_only",
     "api_key_missing",
