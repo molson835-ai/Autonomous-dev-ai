@@ -34,8 +34,13 @@ test("diagnostic returns sanitized results and never exposes generated text or p
     "origin_not_allowed", "owner_authentication_required", "production_only",
     "api_key_missing", "provider_disabled", "free_tier_safety_guard_blocked",
     "diagnostic_rate_limited", "fallback_path_not_selected", "inference_succeeded",
-    "provider_quota_or_rate_limited", "provider_http_error", "inference_failed",
+    "provider_quota_or_rate_limited", "provider_http_error", "timeout",
+    "network_failure", "invalid_provider_response", "unknown",
   ]) assert.ok(route.includes(status), status);
+  assert.match(route, /diagnosticCategory: timedOut \? "timeout" : "network_failure"/);
+  assert.match(route, /diagnosticCategory: upstream\.status === 429 \? "provider_quota_or_rate_limited" : "provider_http_error"/);
+  assert.match(route, /diagnosticCategory: "invalid_provider_response"/);
+  assert.match(route, /failure_category: failureCategory/);
   assert.doesNotMatch(route, /content:\s*content/);
   assert.doesNotMatch(route, /upstream\.text\(/);
   assert.match(route, /cache-control.*no-store/);
