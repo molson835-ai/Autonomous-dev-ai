@@ -22,7 +22,9 @@ test("diagnostic exercises the shared fallback runner with a synthetic Gemini 42
   assert.match(route, /status: 429/);
   assert.match(route, /syntheticGeminiQuotaError/);
   assert.match(route, /Reply with the single word OK\./);
-  assert.match(route, /max_completion_tokens: 8/);
+  assert.match(route, /max_completion_tokens: 256/);
+  assert.match(route, /reasoning_effort: "low"/);
+  assert.match(route, /include_reasoning: false/);
   assert.match(route, /fallback_path: "synthetic_local_budget_to_gemini_429_to_groq"/);
   assert.match(route, /status: "inference_succeeded"/);
   assert.doesNotMatch(route, /request\.json\(|request\.text\(/);
