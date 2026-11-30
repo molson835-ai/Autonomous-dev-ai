@@ -165,6 +165,18 @@ test("sample CSV downloads use same-origin static files for mobile reliability",
   assert.equal(result.summary.warnings, 1);
 });
 
+test("shows listed quantity as reference only and never treats it as physical stock", () => {
+  const active = "Item number,Title,Custom label,Available quantity\\n123456789012,Widget,,4";
+  const inventory = "Item number,Title,SKU,Quantity,Location,Listed Quantity (reference only)\\n123456789012,Widget,, ,Shelf A,4";
+  const result = reconcileCsv(active, inventory);
+  assert.equal(result.summary.matchedByItemNumber, 1);
+  assert.equal(result.summary.inventoryRowsWithReferenceQuantity, 1);
+  assert.equal(result.issues[0].type, "missing-quantity-one-side");
+  assert.equal(result.issues[0].stockQuantity, "");
+  assert.equal(result.issues[0].referenceQuantity, "4");
+  assert.match(issuesToCsv(result.issues), /listed_quantity_reference_only/);
+});
+
 test("falls back to matching eBay item numbers only when SKU is blank on both sides", () => {
   const active = "Item number,Title,Custom label,Available quantity\n123456789012,Widget,,4";
   const inventory = "Item number,Title,SKU,Quantity,Location\n123456789012,Widget,,4,Shelf A";
