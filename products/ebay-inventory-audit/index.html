@@ -64,7 +64,7 @@
   <p class="muted">MVP limitation: export complete files from your seller account and prepare the inventory CSV with matching SKU values. Header aliases are supported, but column names and marketplace export formats can change. This tool does not edit or upload listings.</p>
 </main>
 <script type="module">
-  import { reconcileCsv, issuesToCsv } from "./reconcile.mjs";
+  import { reconcileCsv, issuesToCsv } from "/products/ebay-inventory-audit/reconcile.mjs";
   const activeInput = document.querySelector("#active");
   const inventoryInput = document.querySelector("#inventory");
   const runButton = document.querySelector("#run");
