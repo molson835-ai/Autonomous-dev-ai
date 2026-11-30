@@ -63,7 +63,9 @@ export async function GET(request: Request) {
           body: JSON.stringify({
             model: GROQ_MODEL_ID,
             messages: [{ role: "user", content: "Reply with the single word OK." }],
-            max_completion_tokens: 8,
+            max_completion_tokens: 256,
+            reasoning_effort: "low",
+            include_reasoning: false,
             temperature: 0,
             stream: false,
           }),
