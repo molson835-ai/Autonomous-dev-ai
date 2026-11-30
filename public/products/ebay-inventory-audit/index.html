@@ -45,8 +45,8 @@
   <section>
     <h2>1. Choose your CSV files</h2>
     <div class="files">
-      <div><label for="active">Active listings CSV</label><input id="active" type="file" accept=".csv,text/csv"><p class="muted">Required columns: SKU (or Custom label) and Quantity. Title is optional. Maximum file size: 10 MB.</p></div>
-      <div><label for="inventory">Physical inventory CSV</label><input id="inventory" type="file" accept=".csv,text/csv"><p class="muted">Required columns: SKU and Quantity. Title and Location are optional. Maximum file size: 10 MB.</p></div>
+      <div><label for="active">Active listings CSV</label><input id="active" type="file" accept=".csv,text/csv"><p class="muted">Required columns: SKU (or Custom label) or Item number, plus Quantity. Title is optional. Maximum file size: 10 MB.</p></div>
+      <div><label for="inventory">Physical inventory CSV</label><input id="inventory" type="file" accept=".csv,text/csv"><p class="muted">Required columns: SKU or Item number, plus Quantity. Title and Location are optional. Maximum file size: 10 MB. If SKU is blank, both files must contain the same Item number.</p></div>
     </div>
     <button id="run" disabled>Run reconciliation</button>
     <a class="button secondary" href="/products/ebay-inventory-audit/samples/sample-active-listings.csv" download="sample-active-listings.csv">Download active listings sample</a>
@@ -58,10 +58,10 @@
     <div id="stats" class="stats"></div>
     <p class="muted">This is a comparison of the two files you supplied, not a live check of your marketplace account. Review each flag before changing inventory or listings.</p>
     <button id="export" disabled>Export issue report CSV</button>
-    <div class="table-wrap"><table><thead><tr><th>Severity</th><th>Issue</th><th>SKU</th><th>Title</th><th>Listing qty</th><th>Stock qty</th><th>Location</th><th>Details</th></tr></thead><tbody id="issues"></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Severity</th><th>Issue</th><th>SKU / Match ID</th><th>Title</th><th>Listing qty</th><th>Stock qty</th><th>Location</th><th>Details</th></tr></thead><tbody id="issues"></tbody></table></div>
     <p id="empty" hidden>No discrepancies or data-quality warnings were found in these files.</p>
   </section>
-  <p class="muted">MVP limitation: export complete files from your seller account and prepare the inventory CSV with matching SKU values. Header aliases are supported, but column names and marketplace export formats can change. This tool does not edit or upload listings.</p>
+  <p class="muted">Matching uses SKU when available. When SKU is blank on both sides, the tool can fall back to the same eBay Item number if that column exists in both files. Item numbers are never compared against SKUs. Header aliases are supported, but marketplace export formats can change. This tool does not edit or upload listings.</p>
 </main>
 <script type="module">
   import { reconcileCsv, issuesToCsv } from "/products/ebay-inventory-audit/reconcile.mjs";
@@ -112,13 +112,13 @@
       const { summary, issues } = latest;
       document.querySelector("#stats").innerHTML = [
         ["Active rows", summary.activeRows], ["Inventory rows", summary.inventoryRows],
-        ["Matched SKUs", summary.matchedSkus], ["Errors", summary.errors], ["Warnings", summary.warnings]
+        ["Matched SKUs", summary.matchedSkus], ["Matched by item number", summary.matchedByItemNumber], ["Errors", summary.errors], ["Warnings", summary.warnings]
       ].map(([label, value]) => `<div class="stat"><strong>${value}</strong><span>${label}</span></div>`).join("");
       const body = document.querySelector("#issues");
       body.replaceChildren();
       for (const issue of issues) {
         const tr = document.createElement("tr");
-        const values = [issue.severity, issue.type, issue.sku, issue.title, issue.activeQuantity, issue.stockQuantity, issue.location, issue.details];
+        const values = [issue.severity, issue.type, issue.sku || (issue.matchIdentifier ? `${issue.identifierType}: ${issue.matchIdentifier}` : ""), issue.title, issue.activeQuantity, issue.stockQuantity, issue.location, issue.details];
         values.forEach((value, index) => {
           const td = document.createElement("td");
           td.textContent = String(value ?? "");
