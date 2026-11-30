@@ -166,8 +166,8 @@ test("sample CSV downloads use same-origin static files for mobile reliability",
 });
 
 test("shows listed quantity as reference only and never treats it as physical stock", () => {
-  const active = "Item number,Title,Custom label,Available quantity\\n123456789012,Widget,,4";
-  const inventory = "Item number,Title,SKU,Quantity,Location,Listed Quantity (reference only)\\n123456789012,Widget,, ,Shelf A,4";
+  const active = "Item number,Title,Custom label,Available quantity\n123456789012,Widget,,4";
+  const inventory = "Item number,Title,SKU,Quantity,Location,Listed Quantity (reference only)\n123456789012,Widget,, ,Shelf A,4";
   const result = reconcileCsv(active, inventory);
   assert.equal(result.summary.matchedByItemNumber, 1);
   assert.equal(result.summary.inventoryRowsWithReferenceQuantity, 1);
