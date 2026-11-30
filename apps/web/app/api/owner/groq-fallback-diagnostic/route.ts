@@ -51,27 +51,46 @@ export async function GET(request: Request) {
   );
   const groqModel = {
     async doGenerate() {
-      const upstream = await fetch(GROQ_CHAT_URL, {
-        method: "POST",
-        headers: {
-          authorization: "Bearer " + apiKey,
-          "content-type": "application/json",
-          accept: "application/json",
-        },
-        body: JSON.stringify({
-          model: GROQ_MODEL_ID,
-          messages: [{ role: "user", content: "Reply with the single word OK." }],
-          max_completion_tokens: 8,
-          temperature: 0,
-          stream: false,
-        }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
-      if (!upstream.ok) {
-        throw Object.assign(new Error("Groq inference request failed."), { status: upstream.status });
+      let upstream: Response;
+      try {
+        upstream = await fetch(GROQ_CHAT_URL, {
+          method: "POST",
+          headers: {
+            authorization: "Bearer " + apiKey,
+            "content-type": "application/json",
+            accept: "application/json",
+          },
+          body: JSON.stringify({
+            model: GROQ_MODEL_ID,
+            messages: [{ role: "user", content: "Reply with the single word OK." }],
+            max_completion_tokens: 8,
+            temperature: 0,
+            stream: false,
+          }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+      } catch (error) {
+        const timedOut = error instanceof Error
+          && (error.name === "TimeoutError" || error.name === "AbortError");
+        throw Object.assign(new Error("Groq inference transport failed."), {
+          diagnosticCategory: timedOut ? "timeout" : "network_failure",
+        });
       }
-      const payload: unknown = await upstream.json();
+      if (!upstream.ok) {
+        throw Object.assign(new Error("Groq inference request failed."), {
+          status: upstream.status,
+          diagnosticCategory: upstream.status === 429 ? "provider_quota_or_rate_limited" : "provider_http_error",
+        });
+      }
+      let payload: unknown;
+      try {
+        payload = await upstream.json();
+      } catch {
+        throw Object.assign(new Error("Groq returned an invalid response."), {
+          diagnosticCategory: "invalid_provider_response",
+        });
+      }
       const choices = payload && typeof payload === "object" && "choices" in payload && Array.isArray(payload.choices)
         ? payload.choices
         : [];
@@ -81,7 +100,9 @@ export async function GET(request: Request) {
         ? first.message.content
         : null;
       if (typeof content !== "string" || !content.trim()) {
-        throw new Error("Groq returned no text content.");
+        throw Object.assign(new Error("Groq returned no text content."), {
+          diagnosticCategory: "invalid_provider_response",
+        });
       }
       const usage = payload && typeof payload === "object" && "usage" in payload
         && payload.usage && typeof payload.usage === "object"
@@ -133,11 +154,18 @@ export async function GET(request: Request) {
     const providerStatus = cause && typeof cause === "object" && "status" in cause
       ? (cause as { status?: unknown }).status
       : undefined;
+    const diagnosticCategory = cause && typeof cause === "object" && "diagnosticCategory" in cause
+      ? (cause as { diagnosticCategory?: unknown }).diagnosticCategory
+      : undefined;
+    const failureCategory = typeof diagnosticCategory === "string"
+      ? diagnosticCategory
+      : providerStatus === 429 ? "provider_quota_or_rate_limited"
+        : typeof providerStatus === "number" ? "provider_http_error" : "unknown";
     return respond({
       provider: "groq",
       model: GROQ_MODEL_ID,
-      status: providerStatus === 429 ? "provider_quota_or_rate_limited"
-        : typeof providerStatus === "number" ? "provider_http_error" : "inference_failed",
+      status: failureCategory,
+      failure_category: failureCategory,
       provider_http_status: typeof providerStatus === "number" ? providerStatus : null,
       checked_at: new Date().toISOString(),
     }, 502);
