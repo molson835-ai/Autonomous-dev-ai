@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getVerifiedOwnerLogin, isSameOriginRequest } from "@/lib/owner-github";
-import { reserveOrRunWithGeminiFallback } from "../../../../../agent/lib/gemini-fallback-runner.mjs";
+import { reserveOrRunWithGeminiFallback } from "../../../../../../agent/lib/gemini-fallback-runner.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
