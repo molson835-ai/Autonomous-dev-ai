@@ -356,7 +356,7 @@ export default function OwnerConsole() {
     setQuotaStatus(null);
     setTavilyCreditStatus(null);
     setLoaded(false);
-    setMessage("Signed out of the owner console.");
+    setMessage("Signed out of Eve. Owner-only capabilities are no longer available to new requests.");
     setBusy(null);
   }
 
