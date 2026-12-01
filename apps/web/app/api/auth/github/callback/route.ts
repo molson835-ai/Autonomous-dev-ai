@@ -45,11 +45,10 @@ export async function GET(request: NextRequest) {
       return response;
     }
 
-    const returnTo = request.cookies.get(OWNER_OAUTH_RETURN_COOKIE)?.value === "/" ? "/" : "/";
-    const response = NextResponse.redirect(new URL(returnTo, request.url));
+    const response = NextResponse.redirect(new URL("/", request.url));
     response.cookies.set(OWNER_SESSION_COOKIE, accessToken, {
       httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax",
-      path: "/", maxAge: 8 * 60 * 60,
+      path: "/", maxAge: 30 * 24 * 60 * 60,
     });
     // One HttpOnly owner session is shared by the chat channel and owner APIs.
     // Clear the old path-scoped cookies during migration.
