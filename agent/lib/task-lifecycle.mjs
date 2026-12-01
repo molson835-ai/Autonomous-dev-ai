@@ -28,7 +28,11 @@ export const APPROVED_GOALS = Object.freeze({
     id: "first-100-revenue-development",
     scope_id: "first_100_revenue_development",
     project_path: "products/first-100-revenue/",
-    allowed_task_types: Object.freeze(["research", "planning", "development", "testing", "documentation", "maintenance"])
+    allowed_task_types: Object.freeze([
+      "research", "planning", "development", "testing", "documentation", "maintenance",
+      "market_validation", "pricing", "marketing", "prospecting", "outreach",
+      "sales", "customer_support", "fulfillment", "operations"
+    ])
   })
 });
 export function getApprovedGoal(goalId) {

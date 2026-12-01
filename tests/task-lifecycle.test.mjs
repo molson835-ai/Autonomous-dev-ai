@@ -260,9 +260,25 @@ test("the exact first-$100 revenue goal authorizes only its dedicated product pa
   assert.equal(isTaskAuthorized(task), true);
   assert.equal(selectNextTask([task], { now: Date.parse(now) }).id, task.id);
 
+  for (const taskType of [
+    "market_validation", "pricing", "marketing", "prospecting", "outreach",
+    "sales", "customer_support", "fulfillment", "operations",
+  ]) {
+    const revenueTask = createTaskRecord({
+      id: "revenue-" + taskType, idempotency_key: "revenue-request-" + taskType,
+      task_type: taskType, title: "Execute " + taskType + " phase",
+      goal: "Advance the first-$100 revenue mission within its dedicated product path.",
+      approved_scope: "Work only under products/first-100-revenue/.",
+      scope_id: "first_100_revenue_development",
+      goal_id: "first-100-revenue-development",
+    }, { now });
+    assert.equal(isGoalAuthorizedTask(revenueTask), true, taskType);
+    assert.equal(isTaskAuthorized(revenueTask), true, taskType);
+  }
+
   for (const override of [
     { scope_id: "ebay_inventory_audit_development" },
-    { task_type: "outreach" },
+    { task_type: "owner_admin" },
     { approved_scope: "modify the entire repository" },
   ]) {
     assert.throws(() => createTaskRecord({
