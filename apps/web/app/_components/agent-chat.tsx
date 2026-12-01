@@ -47,6 +47,15 @@ export function AgentChat({
 }) {
   const [cancellationError, setCancellationError] = useState<string>();
   const [showOwnerWorkspace, setShowOwnerWorkspace] = useState(false);
+
+  // OAuth callbacks return to the chat route with a result query. Reopen the
+  // owner workspace so its session check can display the success or failure.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("owner_auth") || params.has("owner_auth_error")) {
+      setShowOwnerWorkspace(true);
+    }
+  }, []);
   const [hasInputText, setHasInputText] = useState(false);
   const [activityStartedAt, setActivityStartedAt] = useState<number>();
   const [lastActivityAt, setLastActivityAt] = useState<number>();
