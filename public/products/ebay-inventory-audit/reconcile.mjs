@@ -3,6 +3,7 @@ const HEADER_ALIASES = Object.freeze({
   itemNumber: ["item number", "ebay item number", "eBay item number", "item id", "listing id"],
   title: ["title", "item title", "product title", "listing title"],
   quantity: ["quantity", "qty", "available quantity", "quantity available", "available qty"],
+  referenceQuantity: ["listed quantity reference only", "listed quantity (reference only)", "listed quantity reference", "listing quantity reference"],
   location: ["location", "storage location", "bin", "bin location"]
 });
 
@@ -90,6 +91,7 @@ function dataset(csv, kind) {
       row: row._row,
       sku: rawSku,
       itemNumber: findField(row, "itemNumber"),
+      referenceQuantity: findField(row, "referenceQuantity").trim(),
       title: findField(row, "title"),
       quantity,
       quantityState,
@@ -193,6 +195,7 @@ function groupBySku(rows, kind, issues, counterpartRows) {
     }
     groups.set(matchKey, {
       sku: row.sku, matchIdentifier: row.matchIdentifier, identifierType: row.identifierType, title: row.title, quantity: row.quantity,
+      referenceQuantity: row.referenceQuantity,
       locations: new Set(row.location ? [row.location] : []),
       rowNumbers: [row.row]
     });
@@ -226,14 +229,14 @@ export function reconcileCsv(activeCsv, inventoryCsv) {
     } else if (listing.quantity === null && stock.quantity === null) {
       issues.push({
         type: "missing-quantity-both-sides", severity: "warning", sku: listing.sku, matchIdentifier: listing.matchIdentifier, identifierType: listing.identifierType, title: listing.title || stock.title,
-        activeQuantity: "", stockQuantity: "", location: [...stock.locations].join("; "),
+        activeQuantity: "", stockQuantity: "", referenceQuantity: stock.referenceQuantity, location: [...stock.locations].join("; "),
         rows: `active:${listing.rowNumbers.join(";")}; inventory:${stock.rowNumbers.join(";")}`,
         details: "Quantity is blank in both source files; blank is not treated as zero."
       });
     } else if (listing.quantity === null || stock.quantity === null) {
       issues.push({
         type: "missing-quantity-one-side", severity: "warning", sku: listing.sku, matchIdentifier: listing.matchIdentifier, identifierType: listing.identifierType, title: listing.title || stock.title,
-        activeQuantity: listing.quantity ?? "", stockQuantity: stock.quantity ?? "",
+        activeQuantity: listing.quantity ?? "", stockQuantity: stock.quantity ?? "", referenceQuantity: stock.referenceQuantity,
         location: [...stock.locations].join("; "),
         rows: `active:${listing.rowNumbers.join(";")}; inventory:${stock.rowNumbers.join(";")}`,
         details: `Quantity is missing from the ${listing.quantity === null ? "active listing" : "inventory"} source; blank is not treated as zero.`
@@ -241,7 +244,7 @@ export function reconcileCsv(activeCsv, inventoryCsv) {
     } else if (listing.quantity !== stock.quantity) {
       issues.push({
         type: "quantity-mismatch", severity: "error", sku: listing.sku, matchIdentifier: listing.matchIdentifier, identifierType: listing.identifierType, title: listing.title || stock.title,
-        activeQuantity: listing.quantity, stockQuantity: stock.quantity,
+        activeQuantity: listing.quantity, stockQuantity: stock.quantity, referenceQuantity: stock.referenceQuantity,
         location: [...stock.locations].join("; "),
         rows: `active:${listing.rowNumbers.join(";")}; inventory:${stock.rowNumbers.join(";")}`,
         details: `The active listing quantity differs from the recorded physical stock. Matched by ${listing.identifierType}.`
@@ -252,7 +255,7 @@ export function reconcileCsv(activeCsv, inventoryCsv) {
     if (!active.has(sku)) {
       issues.push({
         type: "stock-not-listed", severity: "warning", sku: stock.sku, matchIdentifier: stock.matchIdentifier, identifierType: stock.identifierType, title: stock.title,
-        activeQuantity: "", stockQuantity: stock.quantity ?? "",
+        activeQuantity: "", stockQuantity: stock.quantity ?? "", referenceQuantity: stock.referenceQuantity,
         location: [...stock.locations].join("; "),
         rows: `active:; inventory:${stock.rowNumbers.join(";")}`,
         details: `Inventory exists but no matching unique, clean ${stock.identifierType} was found in the active listings file.`
@@ -266,6 +269,7 @@ export function reconcileCsv(activeCsv, inventoryCsv) {
     summary: {
       activeRows: activeRows.length,
       inventoryRows: inventoryRows.length,
+      inventoryRowsWithReferenceQuantity: inventoryRows.filter(row => row.referenceQuantity !== "").length,
       activeSkus: active.size,
       inventorySkus: inventory.size,
       errors, warnings,
@@ -278,7 +282,7 @@ export function reconcileCsv(activeCsv, inventoryCsv) {
 }
 
 export function issuesToCsv(issues) {
-  const headers = ["severity", "issue", "sku", "match_identifier", "identifier_type", "title", "active_quantity", "stock_quantity", "location", "source_rows", "details"];
+  const headers = ["severity", "issue", "sku", "match_identifier", "identifier_type", "title", "active_quantity", "stock_quantity", "listed_quantity_reference_only", "location", "source_rows", "details"];
   const quote = value => {
     const raw = String(value ?? "");
     // Prevent spreadsheet formula execution when users open exported issue reports.
@@ -287,6 +291,6 @@ export function issuesToCsv(issues) {
   };
   return [headers, ...issues.map(issue => [
     issue.severity, issue.type, issue.sku, issue.matchIdentifier, issue.identifierType, issue.title,
-    issue.stockQuantity, issue.location, issue.rows, issue.details
+    issue.activeQuantity, issue.stockQuantity, issue.referenceQuantity, issue.location, issue.rows, issue.details
   ])].map(row => row.map(quote).join(",")).join("\r\n");
 }

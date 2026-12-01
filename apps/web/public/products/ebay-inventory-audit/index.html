@@ -57,8 +57,9 @@
     <h2>2. Reconciliation results</h2>
     <div id="stats" class="stats"></div>
     <p class="muted">This is a comparison of the two files you supplied, not a live check of your marketplace account. Review each flag before changing inventory or listings.</p>
+    <p id="quantity-note" class="privacy" hidden></p>
     <button id="export" disabled>Export issue report CSV</button>
-    <div class="table-wrap"><table><thead><tr><th>Severity</th><th>Issue</th><th>SKU / Match ID</th><th>Title</th><th>Listing qty</th><th>Stock qty</th><th>Location</th><th>Details</th></tr></thead><tbody id="issues"></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Severity</th><th>Issue</th><th>SKU / Match ID</th><th>Title</th><th>Listing qty</th><th>Physical stock qty</th><th>eBay listed qty (reference only)</th><th>Location</th><th>Details</th></tr></thead><tbody id="issues"></tbody></table></div>
     <p id="empty" hidden>No discrepancies or data-quality warnings were found in these files.</p>
   </section>
   <p class="muted">Matching uses SKU when available. When SKU is blank on both sides, the tool can fall back to the same eBay Item number if that column exists in both files. Item numbers are never compared against SKUs. Header aliases are supported, but marketplace export formats can change. This tool does not edit or upload listings.</p>
@@ -112,13 +113,17 @@
       const { summary, issues } = latest;
       document.querySelector("#stats").innerHTML = [
         ["Active rows", summary.activeRows], ["Inventory rows", summary.inventoryRows],
-        ["Matched SKUs", summary.matchedSkus], ["Matched by item number", summary.matchedByItemNumber], ["Errors", summary.errors], ["Warnings", summary.warnings]
+        ["Matched SKUs", summary.matchedSkus], ["Matched by item number", summary.matchedByItemNumber],
+        ["Rows with listed reference qty", summary.inventoryRowsWithReferenceQuantity], ["Errors", summary.errors], ["Warnings", summary.warnings]
       ].map(([label, value]) => `<div class="stat"><strong>${value}</strong><span>${label}</span></div>`).join("");
+      const quantityNote = document.querySelector("#quantity-note");
+      quantityNote.hidden = summary.inventoryRowsWithReferenceQuantity === 0;
+      quantityNote.textContent = "Important: “Physical stock qty” comes only from the inventory file’s Quantity column. “eBay listed qty (reference only)” is copied from the listing export for context; it is not treated as a physical count and is never used to clear a missing-stock warning or calculate a quantity match.";
       const body = document.querySelector("#issues");
       body.replaceChildren();
       for (const issue of issues) {
         const tr = document.createElement("tr");
-        const values = [issue.severity, issue.type, issue.sku || (issue.matchIdentifier ? `${issue.identifierType}: ${issue.matchIdentifier}` : ""), issue.title, issue.activeQuantity, issue.stockQuantity, issue.location, issue.details];
+        const values = [issue.severity, issue.type, issue.sku || (issue.matchIdentifier ? `${issue.identifierType}: ${issue.matchIdentifier}` : ""), issue.title, issue.activeQuantity, issue.stockQuantity, issue.referenceQuantity, issue.location, issue.details];
         values.forEach((value, index) => {
           const td = document.createElement("td");
           td.textContent = String(value ?? "");
