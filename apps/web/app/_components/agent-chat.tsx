@@ -33,6 +33,7 @@ import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import { cn } from "@/lib/utils";
 import { AgentMessage } from "./agent-message";
 import { WEB_CHAT_AGENT } from "@/app/eve-agent";
+import OwnerConsole from "@/app/owner/owner-console";
 
 const DEFAULT_AGENT_NAME = "eve-agent";
 const AGENT_NAME = WEB_CHAT_AGENT ?? DEFAULT_AGENT_NAME;
@@ -45,6 +46,7 @@ export function AgentChat({
   readonly sessionless?: boolean;
 }) {
   const [cancellationError, setCancellationError] = useState<string>();
+  const [showOwnerWorkspace, setShowOwnerWorkspace] = useState(false);
   const [hasInputText, setHasInputText] = useState(false);
   const [activityStartedAt, setActivityStartedAt] = useState<number>();
   const [lastActivityAt, setLastActivityAt] = useState<number>();
@@ -190,7 +192,15 @@ export function AgentChat({
 
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
-      <ChatHeader canStartNewChat={activeSessionId !== undefined} />
+      <ChatHeader canStartNewChat={activeSessionId !== undefined} onOwnerWorkspace={() => setShowOwnerWorkspace(value => !value)} />
+      {showOwnerWorkspace ? (
+        <section className="fixed inset-0 z-30 overflow-y-auto bg-background pt-14" aria-label="Eve owner workspace">
+          <div className="sticky top-0 z-10 flex justify-end border-b bg-background px-4 py-2">
+            <Button size="sm" variant="outline" onClick={() => setShowOwnerWorkspace(false)}>Back to Eve chat</Button>
+          </div>
+          <OwnerConsole />
+        </section>
+      ) : null}
 
       {showConversationLayout ? (
         <Conversation
@@ -310,18 +320,13 @@ function ErrorMessage({ message }: { readonly message: string }) {
   );
 }
 
-function ChatHeader({ canStartNewChat }: { readonly canStartNewChat: boolean }) {
+function ChatHeader({ canStartNewChat, onOwnerWorkspace }: { readonly canStartNewChat: boolean; readonly onOwnerWorkspace: () => void }) {
   return (
     <header className="pointer-events-none fixed top-0 right-0 left-0 z-20 h-14">
       <div className="relative mx-auto flex h-full w-full max-w-3xl items-center justify-center bg-background px-24">
         <span className="truncate text-muted-foreground text-sm">{AGENT_NAME}</span>
         <div className="pointer-events-auto fixed top-3 right-4 flex items-center gap-1">
-          <a
-            className="rounded-lg border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted"
-            href="/api/auth/github?return_to=%2F"
-          >
-            Owner sign-in
-          </a>
+          <Button size="sm" variant="outline" onClick={onOwnerWorkspace}>Owner workspace</Button>
           {canStartNewChat ? (
             <Button
               aria-label="Start a new chat"
