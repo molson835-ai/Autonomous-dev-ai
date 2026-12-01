@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   const clientId = process.env.GITHUB_CLIENT_ID;
   if (!clientId) return NextResponse.json({ error: "GitHub sign-in is not configured." }, { status: 503 });
   const state = randomBytes(32).toString("hex");
-  const callback = new URL("/api/auth/github/callback", request.url).toString();
+  // Always use the stable Production hostname. Building this from request.url\n  // breaks GitHub OAuth when sign-in starts on a deployment-specific Vercel URL.\n  const callback = "https://autonomous-dev-ai.vercel.app/api/auth/github/callback";
   const authorize = new URL("https://github.com/login/oauth/authorize");
   authorize.searchParams.set("client_id", clientId);
   authorize.searchParams.set("redirect_uri", callback);
