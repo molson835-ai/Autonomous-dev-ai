@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { EVE_AGENT_OWNER_COOKIE, OWNER_SESSION_COOKIE, getVerifiedOwnerLogin, isSameOriginRequest } from "@/lib/owner-github";
+import { OWNER_SESSION_COOKIE, getVerifiedOwnerLogin, isSameOriginRequest } from "@/lib/owner-github";
 import { buildOwnerChannelCookieHeader } from "@/lib/owner-run-auth.mjs";
 import { OWNER_APPROVED_MANUAL_RUN_PROMPT } from "../../../../../../agent/prompts/owner-approved-manual-run";
 
@@ -56,11 +56,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "There are no queued owner-approved tasks to run." }, { status: 409, headers: { "cache-control": "no-store" } });
     }
 
-    // The browser's eve_agent_owner cookie is scoped to /eve and is therefore
-    // not sent to this /api/owner route. Reuse the already-verified owner
-    // session token for this same-origin server-to-server request. The Eve
-    // channel independently revalidates the OAuth app and immutable owner ID.
-    const channelCookie = buildOwnerChannelCookieHeader(EVE_AGENT_OWNER_COOKIE, token);
+    // Forward the single owner session cookie to the Eve channel. The channel
+    // independently revalidates the OAuth app and immutable owner ID.
+    const channelCookie = buildOwnerChannelCookieHeader(OWNER_SESSION_COOKIE, token);
     if (!channelCookie) {
       return NextResponse.json({ error: "Owner session cannot be forwarded securely to Eve. No run was started." }, { status: 401, headers: { "cache-control": "no-store" } });
     }

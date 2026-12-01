@@ -42,19 +42,19 @@ test("Worker queues only exact server-approved goal tasks and schedules durable 
   assert.match(worker, /await this\.scheduleTaskWakeup\(\)/);
 });
 
-test("Eve chat exposes owner sign-in without routing task submission through Owner Hub", () => {
-  assert.match(chat, /href="\/api\/auth\/github\?return_to=%2F"/);
+test("Eve chat includes owner controls in the same workspace", () => {
+  assert.match(chat, /import OwnerConsole from "@\/app\/owner\/owner-console"/);
+  assert.match(chat, /Owner workspace/);
+  assert.match(chat, /Back to Eve chat/);
+  assert.match(chat, /onOwnerWorkspace/);
   assert.match(chat, /Talk directly with Eve/);
-  assert.match(chat, /<ChatHeader canStartNewChat=\{activeSessionId !== undefined\} \/>/);
   assert.doesNotMatch(chat, /href="\/owner"/);
 });
 
-test("OAuth return target is restricted to Eve chat or the Owner Console", () => {
-  assert.match(authStart, /searchParams\.get\("return_to"\) === "\/" \? "\/" : "\/owner"/);
-  assert.match(authStart, /OWNER_OAUTH_RETURN_COOKIE/);
-  assert.match(authCallback, /request\.cookies\.get\(OWNER_OAUTH_RETURN_COOKIE\)/);
+test("GitHub OAuth always returns to the single Eve workspace", () => {
+  assert.doesNotMatch(authStart, /return_to|OWNER_OAUTH_RETURN_COOKIE/);
+  assert.doesNotMatch(authCallback, /return_to|OWNER_OAUTH_RETURN_COOKIE|new URL\(returnTo/);
+  assert.match(authCallback, /new URL\("\/", request\.url\)/);
   assert.match(authCallback, /isConfiguredOwnerId\(user\.id\)/);
-  assert.match(authCallback, /new URL\(returnTo, request\.url\)/);
-  assert.equal((authCallback.match(/set\(OWNER_OAUTH_RETURN_COOKIE/g) ?? []).length, 4);
-  assert.doesNotMatch(authCallback, /searchParams\.get\("return_to"\)/);
+  assert.match(authCallback, /OWNER_SESSION_COOKIE/);
 });

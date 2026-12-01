@@ -7,7 +7,7 @@ Keep Eve's useful state-changing capabilities while preventing an anonymous or e
 ## Enforcement
 
 - The public chat channel remains available through the explicit anonymous fallback.
-- The channel first attempts to authenticate the owner using a separate HttpOnly cookie scoped to `/eve`. The token is verified against the configured GitHub OAuth App and the immutable `OWNER_GITHUB_ID`, using the same verifier as the Owner Console's Worker.
+- The chat channel and owner APIs share one HttpOnly `eve_owner_github` session cookie scoped to the application. The token is independently verified against the configured GitHub OAuth App and immutable `OWNER_GITHUB_ID`; it is never exposed to browser JavaScript or model context.
 - The channel also accepts Vercel OIDC for trusted internal service calls. The OIDC helper validates tokens for the current Vercel project.
 - Stateful tools are dynamic. They are offered only in Vercel Production, and only to a verified owner, a trusted service principal, or the exact `owner-approved-work-loop` schedule running under Eve's framework app identity (`authenticator: app`, `principalId: eve:app`, `principalType: runtime`). Schedule metadata alone is not authorization. Other schedule definitions and mismatched principals are denied. Preview and local deployments remain read-only even when the caller is authenticated.
 - The latest turn's input is checked for an explicit read-only/no-write instruction. That instruction takes precedence over owner, service, and schedule permissions.
@@ -22,10 +22,10 @@ The scheduled work loop retains the task claim/checkpoint and memory/resource ca
 
 ## Owner sign-in
 
-1. Sign in at `/owner` using the configured GitHub OAuth App.
-2. The OAuth callback sets the existing Owner Console cookie at `/api/owner` and a separate HttpOnly Eve cookie at `/eve`.
-3. The Eve channel verifies the Eve cookie on each new inbound request. It does not expose the token to browser JavaScript or to the model.
-4. Owner logout clears both cookies.
+1. Open the single Eve workspace at `/` and sign in once with the configured owner GitHub account.
+2. The OAuth callback sets one Secure, HttpOnly, SameSite=Lax `eve_owner_github` cookie scoped to `/`, shared by the chat channel and owner APIs, with a 30-day browser-session lifetime. GitHub token revocation or expiry can still require signing in again.
+3. The Eve channel and owner APIs independently verify the same token against the configured OAuth App and immutable owner ID. The token is never exposed to browser JavaScript or model context.
+4. Sign-out clears the unified session and all legacy path-scoped cookies.
 
 If owner verification fails or configuration is missing, the request falls through to anonymous access; stateful tools remain unavailable.
 

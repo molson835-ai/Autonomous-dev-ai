@@ -356,7 +356,7 @@ export default function OwnerConsole() {
     setQuotaStatus(null);
     setTavilyCreditStatus(null);
     setLoaded(false);
-    setMessage("Signed out of the owner console.");
+    setMessage("Signed out of Eve. Owner-only capabilities are no longer available to new requests.");
     setBusy(null);
   }
 
@@ -364,10 +364,10 @@ export default function OwnerConsole() {
     <main className="mx-auto flex min-h-screen w-full max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6">
       <header className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Owner-only controls</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Eve Owner Console</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Eve owner workspace</h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Review proposed tasks and learning proposals. This console is separate from Eve's model tools.
-          Owner access is verified by GitHub and the session credential stays in an HttpOnly cookie.
+          Review tasks, approvals, memory, artifacts, and runtime status without leaving this Eve workspace.
+          Your owner session is shared with Eve chat and stays in an HttpOnly cookie.
         </p>
       </header>
 
