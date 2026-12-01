@@ -23,7 +23,7 @@ The scheduled work loop retains the task claim/checkpoint and memory/resource ca
 ## Owner sign-in
 
 1. Open the single Eve workspace at `/` and sign in once with the configured owner GitHub account.
-2. The OAuth callback sets one HttpOnly `eve_owner_github` cookie scoped to `/`, shared by the chat channel and owner APIs.
+2. The OAuth callback sets one Secure, HttpOnly, SameSite=Lax `eve_owner_github` cookie scoped to `/`, shared by the chat channel and owner APIs, with a 30-day browser-session lifetime. GitHub token revocation or expiry can still require signing in again.
 3. The Eve channel and owner APIs independently verify the same token against the configured OAuth App and immutable owner ID. The token is never exposed to browser JavaScript or model context.
 4. Sign-out clears the unified session and all legacy path-scoped cookies.
 
