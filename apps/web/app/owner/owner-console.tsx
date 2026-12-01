@@ -216,7 +216,27 @@ export default function OwnerConsole() {
       .then(session => {
         if (!active) return;
         setAuthenticated(session.authenticated === true);
-        if (session.authenticated !== true) setMessage("Sign in with the owner GitHub account to review pending approvals.");
+        const params = new URLSearchParams(window.location.search);
+        const authError = params.get("owner_auth_error");
+        const authSucceeded = params.get("owner_auth") === "success";
+        const messages: Record<string, string> = {
+          github_authorization_denied: "GitHub authorization was cancelled or denied. Try again and approve the request.",
+          oauth_state_invalid: "Sign-in could not be verified because the OAuth state cookie was missing or did not match. Start sign-in again from this site.",
+          oauth_code_missing: "GitHub returned without an authorization code. Start sign-in again.",
+          oauth_not_configured: "GitHub sign-in is not configured on the Production deployment.",
+          token_exchange_failed: "GitHub rejected the authorization-code exchange. Check the OAuth app callback configuration and credentials.",
+          github_token_missing: "GitHub did not return an access token. Start sign-in again.",
+          github_identity_unverified: "GitHub returned an identity that the server could not verify.",
+          owner_account_mismatch: "You signed in with a GitHub account that is not the configured owner account (molson835-ai).",
+          oauth_callback_failed: "The sign-in callback encountered an unexpected error. Check the server's safe owner-OAuth diagnostic log.",
+        };
+        if (session.authenticated === true) {
+          if (authSucceeded) setMessage("Signed in with the owner GitHub account. Server-side session verification succeeded.");
+        } else if (authError) {
+          setMessage(messages[authError] ?? "GitHub sign-in failed with an unrecognized diagnostic code: " + authError);
+        } else {
+          setMessage("Sign in with the owner GitHub account to review pending approvals.");
+        }
       })
       .catch(() => { if (active) setMessage("Could not verify the owner session."); });
     return () => { active = false; };
