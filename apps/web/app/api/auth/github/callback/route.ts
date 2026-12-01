@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isConfiguredOwnerId, OWNER_OAUTH_STATE_COOKIE, OWNER_SESSION_COOKIE } from "@/lib/owner-github";
+import { appendExpiredCookie, isConfiguredOwnerId, OWNER_OAUTH_STATE_COOKIE, OWNER_SESSION_COOKIE } from "@/lib/owner-github";
 
 export const runtime = "nodejs";
 
@@ -89,10 +89,12 @@ export async function GET(request: NextRequest) {
       path: "/",
       maxAge: 30 * 24 * 60 * 60,
     });
-    // One HttpOnly owner session is shared by the chat channel and owner APIs.
-    // Clear the old path-scoped cookies during migration.
-    response.cookies.set("eve_owner_github", "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/api/owner", maxAge: 0 });
-    response.cookies.set("eve_agent_owner", "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/eve", maxAge: 0 });
+    // Keep the new session name distinct from legacy cookies. Next.js keys
+    // response.cookies by name, so setting the same name at two paths can
+    // overwrite the live cookie with its legacy expiry.
+    appendExpiredCookie(response, "eve_owner_github", "/");
+    appendExpiredCookie(response, "eve_owner_github", "/api/owner");
+    appendExpiredCookie(response, "eve_agent_owner", "/eve");
     return clearStateCookie(response);
   } catch {
     return redirectWithFailure(request, "oauth_callback_failed");
