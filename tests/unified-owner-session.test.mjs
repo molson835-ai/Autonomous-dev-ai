@@ -13,7 +13,10 @@ const ownerPage = read("../apps/web/app/owner/page.tsx");
 test("chat and owner APIs share one long-lived HttpOnly owner cookie", () => {
   assert.match(ownerAuth, /OWNER_SESSION_COOKIE = "eve_owner_github"/);
   assert.match(callback, /response\.cookies\.set\(OWNER_SESSION_COOKIE, accessToken/);
-  assert.match(callback, /path: "\/", maxAge: 30 \* 24 \* 60 \* 60/);
+  assert.match(callback, /path: "\/"/);
+  assert.match(callback, /maxAge: 30 \* 24 \* 60 \* 60/);
+  assert.match(callback, /httpOnly: true/);
+  assert.match(callback, /sameSite: "lax"/);
   assert.match(channel, /OWNER_COOKIE = "eve_owner_github"/);
   assert.doesNotMatch(callback, /cookies\.set\(EVE_AGENT_OWNER_COOKIE/);
 });
