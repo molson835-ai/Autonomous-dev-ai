@@ -92,10 +92,11 @@ export async function GET(request: NextRequest) {
     // Keep the new session name distinct from legacy cookies. Next.js keys
     // response.cookies by name, so setting the same name at two paths can
     // overwrite the live cookie with its legacy expiry.
+    clearStateCookie(response);
     appendExpiredCookie(response, "eve_owner_github", "/");
     appendExpiredCookie(response, "eve_owner_github", "/api/owner");
     appendExpiredCookie(response, "eve_agent_owner", "/eve");
-    return clearStateCookie(response);
+    return response;
   } catch {
     return redirectWithFailure(request, "oauth_callback_failed");
   }
