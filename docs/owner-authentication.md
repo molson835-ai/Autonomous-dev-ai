@@ -2,6 +2,17 @@
 
 Owner-only Worker routes must not trust a GitHub login name alone or accept any valid GitHub token from the owner account. The Worker verifies both the OAuth application that issued the token and the immutable numeric GitHub user ID.
 
+## GitHub OAuth App callback URL
+
+The owner sign-in route always sends GitHub to the stable Production callback, even when the sign-in page was opened from a deployment-specific Vercel URL.
+
+Configure the GitHub OAuth App used by Vercel with:
+
+- Homepage URL: `https://autonomous-dev-ai.vercel.app`
+- Authorization callback URL: `https://autonomous-dev-ai.vercel.app/api/auth/github/callback`
+
+The callback URL must match exactly, including HTTPS, hostname, path, and absence of a trailing slash. Do not register a deployment-specific `*.vercel.app` preview or deployment URL. The OAuth App's Client ID and Client Secret must remain the same values configured in Vercel Production and the Cloudflare Worker.
+
 ## Required configuration
 
 Configure the following in the Vercel Production environment for the owner console:
