@@ -11,19 +11,22 @@ const chat = read("../apps/web/app/_components/agent-chat.tsx");
 const ownerPage = read("../apps/web/app/owner/page.tsx");
 
 test("chat and owner APIs share one long-lived HttpOnly owner cookie", () => {
-  assert.match(ownerAuth, /OWNER_SESSION_COOKIE = "eve_owner_github"/);
+  assert.match(ownerAuth, /OWNER_SESSION_COOKIE = "eve_owner_session"/);
   assert.match(callback, /response\.cookies\.set\(OWNER_SESSION_COOKIE, accessToken/);
+  assert.match(callback, /appendExpiredCookie\(response, "eve_owner_github", "\/api\/owner"\)/);
+  assert.doesNotMatch(callback, /cookies\.set\("eve_owner_github"/);
   assert.match(callback, /path: "\/"/);
   assert.match(callback, /maxAge: 30 \* 24 \* 60 \* 60/);
   assert.match(callback, /httpOnly: true/);
   assert.match(callback, /sameSite: "lax"/);
-  assert.match(channel, /OWNER_COOKIE = "eve_owner_github"/);
+  assert.match(channel, /OWNER_COOKIE = "eve_owner_session"/);
   assert.doesNotMatch(callback, /cookies\.set\(EVE_AGENT_OWNER_COOKIE/);
 });
 
 test("owner sign-out clears the unified and legacy sessions", () => {
   assert.match(logout, /path: "\/", maxAge: 0/);
-  assert.match(logout, /path: "\/api\/owner", maxAge: 0/);
+  assert.match(logout, /appendExpiredCookie\(response, "eve_owner_github", "\/api\/owner"\)/);
+  assert.match(logout, /path: "\/", maxAge: 0/);
   assert.match(logout, /"eve_agent_owner"/);
 });
 

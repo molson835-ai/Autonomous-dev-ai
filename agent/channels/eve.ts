@@ -2,7 +2,7 @@ import { none, vercelOidc, type AuthFn } from "eve/channels/auth";
 import { eveChannel } from "eve/channels/eve";
 import { verifyOwnerGithubToken } from "../../memory/worker/src/owner-auth";
 
-const OWNER_COOKIE = "eve_owner_github";
+const OWNER_COOKIE = "eve_owner_session";
 
 function cookieValue(request: Request, name: string): string | null {
   const cookieHeader = request.headers.get("cookie") ?? "";
