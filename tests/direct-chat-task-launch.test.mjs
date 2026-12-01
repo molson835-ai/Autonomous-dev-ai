@@ -24,9 +24,14 @@ test("verified owner can start approved-goal work directly from Eve chat", () =>
     "`mission_authorized=false`",
     "let the Durable Object wake-up own claiming and execution",
     "Report that the task was queued, not that work has started",
+    "Product-first revenue mission",
+    "create_csv_artifact",
+    "The owner decides whether to publish",
   ]) assert.ok(instructions.includes(required), `missing direct-chat rule: ${required}`);
   assert.match(taskTool, /verified owner requests work inside the exact active goal/);
   assert.match(taskTool, /schedules its Durable Object wake-up/);
+  assert.match(taskTool, /market validation, pricing, product\/service development/);
+  assert.match(taskTool, /standalone HTML and CSV only/);
   assert.match(taskTool, /canUseWriteTools\(ctx\)/);
 });
 
