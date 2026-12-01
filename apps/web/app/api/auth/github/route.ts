@@ -21,7 +21,7 @@ export async function GET(request: Request) {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax",
     path: "/api/auth/github/callback", maxAge: 600,
   });
-  const returnTo = new URL(request.url).searchParams.get("return_to") === "/" ? "/" : "/owner";
+  const returnTo = new URL(request.url).searchParams.get("return_to") === "/" ? "/" : "/";
   response.cookies.set(OWNER_OAUTH_RETURN_COOKIE, returnTo, {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax",
     path: "/api/auth/github/callback", maxAge: 600,
