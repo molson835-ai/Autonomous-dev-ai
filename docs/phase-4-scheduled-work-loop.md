@@ -1,5 +1,14 @@
 # Phase 4 — scheduled owner-approved work loop
 
+## Current mission filter — digital product pipeline (2026-12-02)
+
+The scheduled loop must follow the current owner-approved product-pipeline mission, which supersedes the legacy first-$100 revenue/customer-activity language in this historical design document. A scheduled task may research an opportunity, build a small digital product, verify it, and prepare/deliver the owner-ready package. It must not prospect, contact customers, publish offers, sell, negotiate, accept or handle payments, provide customer support, make customer commitments, or fulfill orders. The owner reviews and handles every downstream commercial action.
+
+Product order: XLSX spreadsheet tools first; then original PDF puzzles/activity books with independently machine-verified answer keys; PDF printables/planners; and existing single-file HTML tools. Package each result with dated evidence and confidence/unknowns, the product file or supported durable owner-only download, draft listing copy, platform-compliance checklist, verification report, and a cost log including actual Neurons used where measurable. Free resources only; pause on exhausted or unknown quotas. No paid services, paid dependencies, subscriptions, or spend.
+
+Before claiming or executing a task, the scheduled session must verify that the exact task type, goal ID, scope ID, and project path are authorized by the live Worker registry. This document and the new mission instructions do not change that registry. Do not select legacy customer-facing task types even if an older registry entry or queued task appears to permit them; pause such tasks for owner review. Do not create or widen a goal, self-approve, bypass task gates, access owner resources, or perform protected merges or Production deployments. If no exact authorized scope supports the product-pipeline step, prepare a proposal and wait for owner approval.
+
+
 ## Design
 
 This adds one Eve-native schedule at agent/schedules/owner-approved-work-loop.ts:
