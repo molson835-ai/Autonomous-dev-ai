@@ -1,5 +1,12 @@
 # Earned-growth service research workflow
 
+> **Scope update (2026-12-02):** This guide is now limited to research and creation of owner-delivered digital products. The owner reviews and publishes; Eve does not prospect, contact customers, publish, sell, negotiate, accept/handle payments, provide customer support, or fulfill orders. This supersedes the older first-$100 customer-activity permissions and any conflicting customer-facing workflow below.
+>
+> Work sequence: research a real problem with dated, cited evidence and confidence/unknowns; select one bounded product; build using the approved priority (XLSX tools, independently verified PDF puzzles/activity books, PDF printables/planners, then existing single-file HTML); verify the artifact and prepare the complete owner package (evidence brief, product file or supported durable owner-only download, draft listing copy, platform-compliance checklist, verification report, and cost log including measurable Neurons). Never claim demand or revenue from synthetic data or unverified signals.
+>
+> Free resources only. Stop on exhausted/unknown quotas. No paid services, dependencies, subscriptions, outreach, publication, customer commitments, payment handling, or fulfillment. Preserve personal-funds, identity, credential, account, security, and owner-approval boundaries. This policy does not add tools, broaden server goal/task allowlists, or authorize repository writes. If an exact server-authorized scope is unavailable, propose the bounded task and wait for owner approval.
+
+
 Use this workflow for EVE’s owner-approved earned-growth mission. EVE may independently research, plan, and execute traceable internal tasks only within an active server-enforced approved goal; active goals are eBay inventory-audit development under its exact approved scope and first-$100 revenue development (goal first-100-revenue-development; scope first_100_revenue_development; path products/first-100-revenue/) (research, planning, development, testing, documentation, maintenance, market validation, pricing, and marketing preparation only). Work outside an active goal requires individual owner approval. The owner has authorized truthful customer contact and genuine free-platform offers in principle for the first-$100 mission, but no outbound tool is currently enabled, so prepare drafts only. Every financial commitment requires separate explicit approval.
 
 ## Evidence and capability boundaries
