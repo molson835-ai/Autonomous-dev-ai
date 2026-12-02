@@ -30,7 +30,7 @@ test("verified owner can start approved-goal work directly from Eve chat", () =>
   ]) assert.ok(instructions.includes(required), `missing direct-chat rule: ${required}`);
   assert.match(taskTool, /verified owner requests work inside the exact active goal/);
   assert.match(taskTool, /schedules its Durable Object wake-up/);
-  assert.match(taskTool, /internal research, market validation, pricing, product development, testing, documentation, and marketing preparation/);
+  assert.match(taskTool, /research, planning, development, testing, documentation, maintenance, market validation, pricing, and marketing preparation/);
   assert.match(taskTool, /current Worker allowlist and runtime tools do not enable those actions/);
   assert.match(taskTool, /prepare drafts only until audited capabilities are implemented and verified/);
   assert.doesNotMatch(taskTool, /authorized truthful prospect contact|outreach preparation|sales preparation|fulfillment planning/);
