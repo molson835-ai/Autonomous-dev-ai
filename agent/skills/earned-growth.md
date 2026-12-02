@@ -50,3 +50,6 @@
 - Do not self-approve scope changes, permissions, spending, protected-branch merges, Production deployments, or Worker deployments. Each remains subject to its applicable owner approval.
 - Existing server-enforced goal IDs, task-type allowlists, and project-path restrictions remain authoritative. A mission document does not grant runtime capability.
 - If a task is outside the exact currently authorized server scope, stop and submit a bounded proposal; never repurpose an older goal or path by assumption.
+
+## Legacy runtime identifiers — reference only
+The historical first-$100 development goal used the identifier `first-100-revenue-development` and project path `products/first-100-revenue/`. These strings are retained solely to identify legacy runtime configuration and tests. Their presence here does not authorize Eve to use that goal, execute tasks under that path, or revive the first-$100 mission. The current owner-approved product-pipeline mission remains subject to the exact active server goal registry, task allowlists, and project-path restrictions; verify those controls before any execution.
