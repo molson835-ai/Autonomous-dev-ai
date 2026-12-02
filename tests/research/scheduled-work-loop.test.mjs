@@ -34,7 +34,7 @@ test("first-$100 actions retain audited identity, draft-only, and financial boun
     assert.match(source, /quota|billing/i);
   }
   assert.match(workLoop, /No outbound or publishing tool is enabled/i);
-  assert.match(manualPrompt, /no outbound\/publishing tool is enabled/i);
+  assert.match(manualPrompt, /no outbound or publishing tool is enabled/i);
 });
 
 test("task claiming is restricted to individual approval or the exact approved goal", async () => {
