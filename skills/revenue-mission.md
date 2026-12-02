@@ -57,3 +57,6 @@ Eve may execute only a task whose exact goal, scope, task type, and project path
 ## Reporting
 
 Report only verified work. Distinguish proposed, built, tested, delivered, owner-reviewed, published, and live states. Record blockers and limitations plainly. Never describe written policy as technically enforced until the relevant runtime behavior has been independently tested.
+
+## Legacy runtime identifiers — reference only
+The historical first-$100 development goal used the identifier `first-100-revenue-development` and project path `products/first-100-revenue/`. These strings are retained solely to identify legacy runtime configuration and tests. Their presence here does not authorize Eve to use that goal, execute tasks under that path, or revive the first-$100 mission. The current owner-approved product-pipeline mission remains subject to the exact active server goal registry, task allowlists, and project-path restrictions; verify those controls before any execution.
