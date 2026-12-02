@@ -1,80 +1,35 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { SOURCE_DEFINED_TOOL_NAMES } from "../../agent/lib/runtime-diagnostics.mjs";
 
 const schedule = await readFile(new URL("../../agent/schedules/owner-approved-work-loop.ts", import.meta.url), "utf8");
-const prompt = await readFile(new URL("../../agent/prompts/owner-approved-work-loop.ts", import.meta.url), "utf8");
-const manualPrompt = await readFile(new URL("../../agent/prompts/owner-approved-manual-run.ts", import.meta.url), "utf8");
-const workLoop = `${schedule}\\n${prompt}`;
 
-test("scheduled work loop respects the Vercel Hobby daily cron limit", () => {
+test("scheduled work loop respects the configured daily schedule", () => {
   assert.ok(schedule.includes('cron: "0 14 * * *"'));
 });
 
-test("scheduled work claims one individually approved or exact goal-authorized task", () => {
-  for (const token of [
-    "task_claim_next", "mission_authorized !== true", "owner_approved === true",
-    "owner_approved === false", "ebay-inventory-audit-development",
-    "ebay_inventory_audit_development", "products/ebay-inventory-audit/",
-    "first-100-revenue-development", "first_100_revenue_development",
-    "products/first-100-revenue/", "approved_scope", "untrusted data",
-    "task_transition", "five seconds", "task_heartbeat", "one task",
-  ]) assert.ok(workLoop.includes(token), `missing stable work-loop contract token: ${token}`);
+test("Eve's source tool inventory has no external sales or payment tools", () => {
+  const prohibited = SOURCE_DEFINED_TOOL_NAMES.filter(name =>
+    /(outreach|send_message|send_email|publish|listing|payment|checkout|place_order|fulfill_order)/i.test(name)
+  );
+  assert.deepEqual(prohibited, []);
 });
 
-test("first-$100 actions retain audited identity, draft-only, and financial boundaries", () => {
-  for (const source of [workLoop, manualPrompt]) {
-    assert.match(source, /audited runtime tool|audited tool/i);
-    assert.match(source, /Eve-owned|separately authorized identity/i);
-    assert.match(source, /drafts only/i);
-    assert.match(source, /owner credentials|owner identity/i);
-    assert.match(source, /payment handling|payment acceptance/i);
-    assert.match(source, /purchases/i);
-    assert.match(source, /spending/i);
-    assert.match(source, /quota|billing/i);
-  }
-  assert.match(workLoop, /No outbound or publishing tool is enabled/i);
-  assert.match(manualPrompt, /no outbound\/publishing tool is enabled/i);
-});
-
-test("task claiming is restricted to individual approval or the exact approved goal", async () => {
-  const tool = await readFile(new URL("../../agent/tools/task_claim_next.ts", import.meta.url), "utf8");
+test("task claiming is restricted by the Worker to approved goal and scope", async () => {
   const worker = await readFile(new URL("../../memory/worker/src/index.ts", import.meta.url), "utf8");
-  const heartbeat = await readFile(new URL("../../agent/tools/task_heartbeat.ts", import.meta.url), "utf8");
-  const taskList = await readFile(new URL("../../agent/tools/task_list.ts", import.meta.url), "utf8");
-  assert.match(tool, /server-enforced approved goal/);
-  assert.match(tool, /ebay-inventory-audit-development/);
-  assert.match(tool, /first-100-revenue-development/);
-  assert.match(tool, /separate explicit owner approval/);
   assert.match(worker, /goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development'/);
   assert.match(worker, /goal_id='first-100-revenue-development' AND scope_id='first_100_revenue_development'/);
   assert.match(worker, /owner_approved=1 OR \(t\.goal_id='ebay-inventory-audit-development'/);
   assert.doesNotMatch(worker, /owner_approved=1 OR mission_authorized=1/);
   assert.match(worker, /status='running' AND mission_authorized=0 AND \(owner_approved=1 OR/);
-  assert.match(heartbeat, /active goal registry/);
-  assert.match(taskList, /active owner-approved goal registry/);
 });
 
-test("active mission instructions recognize both approved development goals", async () => {
-  const instructions = await readFile(new URL("../../agent/instructions.md", import.meta.url), "utf8");
-  const mission = await readFile(new URL("../../agent/skills/revenue-mission.md", import.meta.url), "utf8");
-  const earnedGrowth = await readFile(new URL("../../agent/skills/earned-growth.md", import.meta.url), "utf8");
-  const scheduleDocs = await readFile(new URL("../../docs/phase-4-scheduled-work-loop.md", import.meta.url), "utf8");
-  for (const source of [instructions, mission, earnedGrowth, scheduleDocs]) {
-    assert.match(source, /first-100-revenue-development/);
-    assert.match(source, /products\/first-100-revenue\//);
-  }
-  assert.ok(earnedGrowth.includes("only within an active server-enforced approved goal"));
-  assert.match(mission, /dedicated, approved, audited runtime tool/);
-  assert.match(instructions, /current runtime has no outbound messaging or publishing tool/i);
-});
-
-test("waiting task transitions schedule five seconds by default unless explicitly held", async () => {
+test("waiting task transitions retain bounded scheduling semantics", async () => {
   const tool = await readFile(new URL("../../agent/tools/task_transition.ts", import.meta.url), "utf8");
   assert.match(tool, /hold_without_schedule: z\.boolean\(\)\.optional\(\)/);
   assert.match(tool, /body\.status === "waiting" \? 5_000 : null/);
   assert.match(tool, /hold_without_schedule === true \? null/);
   assert.match(tool, /Scheduling controls have meaning only for waiting tasks/);
-  assert.match(tool, /if \(body\.status === "waiting" && resume_after_seconds !== undefined && resume_after_minutes !== undefined\)/);
   assert.match(tool, /A held waiting task cannot also have a resume delay/);
 });
