@@ -45,7 +45,8 @@ test("task claiming is restricted to individual approval or the exact approved g
   assert.match(tool, /server-enforced approved goal/);
   assert.match(tool, /ebay-inventory-audit-development/);
   assert.match(tool, /first-100-revenue-development/);
-  assert.match(tool, /supported, enabled, audited runtime tool/);\n  assert.match(tool, /prepare drafts only/);
+  assert.match(tool, /supported, enabled, audited runtime tool/);
+  assert.match(tool, /prepare drafts only/);
   assert.match(worker, /goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development'/);
   assert.match(worker, /goal_id='first-100-revenue-development' AND scope_id='first_100_revenue_development'/);
   assert.match(worker, /owner_approved=1 OR \(t\.goal_id='ebay-inventory-audit-development'/);
