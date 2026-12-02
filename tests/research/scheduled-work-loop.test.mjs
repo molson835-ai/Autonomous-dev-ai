@@ -78,3 +78,14 @@ test("waiting task transitions schedule five seconds by default unless explicitl
   assert.match(tool, /if \(body\.status === "waiting" && resume_after_seconds !== undefined && resume_after_minutes !== undefined\)/);
   assert.match(tool, /A held waiting task cannot also have a resume delay/);
 });
+
+test("Worker authorization excludes commercial and customer-facing task types", async () => {
+  const worker = await readFile(new URL("../../memory/worker/src/index.ts", import.meta.url), "utf8");
+  const predicates = [...worker.matchAll(/task_type IN \(([^)]*)\) AND (?:t\.)?approved_scope LIKE '%products\/first-100-revenue\/%'/g)];
+  assert.equal(predicates.length, 6);
+  for (const [, allowed] of predicates) {
+    for (const blocked of ["prospecting", "outreach", "sales", "customer_support", "fulfillment", "operations"]) {
+      assert.equal(allowed.includes("'" + blocked + "'"), false, blocked);
+    }
+  }
+});
