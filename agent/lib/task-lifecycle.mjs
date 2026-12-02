@@ -30,8 +30,7 @@ export const APPROVED_GOALS = Object.freeze({
     project_path: "products/first-100-revenue/",
     allowed_task_types: Object.freeze([
       "research", "planning", "development", "testing", "documentation", "maintenance",
-      "market_validation", "pricing", "marketing", "prospecting", "outreach",
-      "sales", "customer_support", "fulfillment", "operations"
+      "market_validation", "pricing", "marketing_preparation"
     ])
   })
 });
