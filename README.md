@@ -4,6 +4,10 @@ The owner console verifies the immutable numeric GitHub user ID, not a reusable 
 
 # Autonomous Dev AI
 
+## Eve's current product-pipeline scope
+
+Eve's current purpose is to research evidence-backed opportunities, build and independently verify small deterministic digital products, and deliver ready-to-review downloadable packages to the owner. The owner handles review, publishing, customer contact, sales, payments, and fulfillment. XLSX tools are the first new product format, followed by verified PDF puzzles/printables; existing HTML tools remain supported. See [Eve product-pipeline scope](docs/eve-product-pipeline-scope.md) for boundaries and delivery requirements. This specification does not itself grant runtime permissions; actual capabilities must be verified.
+
 An Android-first software development agent intended to turn requests into researched plans and, in later permissioned milestones, tested software deliverables.
 
 ## Current milestone: read-only research engine
