@@ -47,8 +47,8 @@ test("first-$100 customer actions require an audited tool and identity; financia
   ]) assert.ok(workLoop.includes(required), `missing scheduled prompt safety requirement: ${required}`);
   assert.ok(manualPrompt.includes("No outbound messaging or publishing tool is currently enabled"));
   assert.ok(manualPrompt.includes("prepare drafts only"));
-  assert.ok(manualPrompt.includes("use owner identity/credentials/accounts/devices/private data"));
-  assert.ok(manualPrompt.includes("Do not accept or handle payments"));
+  assert.ok(manualPrompt.includes("No owner identity, credentials, accounts, devices, private data"));
+  assert.ok(manualPrompt.includes("no payment handling, financial-account access"));
 });
 
 test("task claiming is restricted to individual approval or the exact approved goal", async () => {
