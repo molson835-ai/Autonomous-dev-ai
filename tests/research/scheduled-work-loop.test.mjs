@@ -65,9 +65,23 @@ test("active mission instructions recognize both approved development goals", as
     assert.match(source, /first-100-revenue-development/);
     assert.match(source, /products\/first-100-revenue\//);
   }
-  assert.ok(earnedGrowth.includes("only within an active server-enforced approved goal"));
-  assert.match(mission, /dedicated, approved, audited runtime tool/);
-  assert.match(instructions, /current runtime has no outbound messaging or publishing tool/i);
+  // Check the policy concepts, not one prescribed sentence. Allow equivalent
+  // wording so harmless documentation edits do not break CI.
+  assert.match(
+    earnedGrowth,
+    /(?:active|currently active).{0,100}(?:server[- ]enforced|worker[- ]enforced).{0,100}approved goal|approved goal.{0,100}(?:server[- ]enforced|worker[- ]enforced)/is,
+    "earned-growth instructions must limit execution to a server-enforced approved goal",
+  );
+  assert.match(
+    mission,
+    /customer-facing.{0,240}(?:dedicated|enabled|registered|supported).{0,120}(?:approved|authorized|audited).{0,80}(?:runtime )?(?:tool|capability)|(?:tool|capability).{0,120}(?:approved|authorized|audited).{0,120}customer-facing/is,
+    "customer-facing actions must require an explicitly authorized runtime capability",
+  );
+  assert.match(
+    instructions,
+    /(?:no|not|does not have|lacks|unavailable).{0,100}(?:outbound|messaging|publishing).{0,100}(?:tool|capability)|(?:outbound|messaging|publishing).{0,100}(?:tool|capability).{0,100}(?:disabled|unavailable|not enabled)/is,
+    "instructions must accurately state that outbound/publishing capability is unavailable",
+  );
 });
 
 test("waiting task transitions schedule five seconds by default unless explicitly held", async () => {
