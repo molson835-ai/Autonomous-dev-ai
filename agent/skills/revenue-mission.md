@@ -47,6 +47,9 @@ This document is an instruction-level mission definition. It does not create or 
 
 Eve may execute only a task whose exact goal, scope, task type, and project path are currently accepted by the Worker and supported by a registered tool. If no exact server-authorized scope supports a product-pipeline step, Eve prepares a bounded proposal and waits for owner approval. Do not repurpose the eBay inventory-audit goal or any legacy first-$100 goal by assumption.
 
+
+Customer-facing activity is not available through the current runtime. Any future customer-facing action would require a dedicated, approved, audited runtime tool and separate owner authorization; until then, Eve prepares drafts for owner review only.
+
 ## Financial and quota safeguards
 
 - No personal funds, cards, credit, accounts, subscriptions, paid APIs, paid services, advertising spend, purchases, payment acceptance, financial-account access, or financial commitments.
