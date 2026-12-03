@@ -200,7 +200,7 @@ test("requires honest measured or explicitly unavailable Neurons usage and zero 
 
 test("enforces specification complexity and canonical package byte limits", () => {
   const tooDeep = validPackage();
-  tooDeep.product.specification = { a: { b: { c: { d: { e: { f: { g: { h: { i: "deep" } } } } } } } };
+  tooDeep.product.specification = Array.from({ length: 10 }, (_, index) => index).reduceRight((value, index) => ({ ["level" + index]: value }), "deep");
   assert.equal(validateProductPackage(tooDeep, { generators }).valid, false);
   const tooLarge = validPackage();
   tooLarge.listing_draft.description = "x".repeat(PRODUCT_PACKAGE_LIMITS.maxBytes);
