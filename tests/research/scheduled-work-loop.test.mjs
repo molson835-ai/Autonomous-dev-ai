@@ -22,19 +22,20 @@ test("scheduled work claims one individually approved or exact goal-authorized t
   ]) assert.ok(workLoop.includes(token), `missing stable work-loop contract token: ${token}`);
 });
 
-test("first-$100 actions retain audited identity, draft-only, and financial boundaries", () => {
+test("scheduled and manual prompts preserve owner-only commercial boundaries", () => {
   for (const source of [workLoop, manualPrompt]) {
-    assert.match(source, /audited runtime tool|audited tool/i);
-    assert.match(source, /Eve-owned|separately authorized identity/i);
-    assert.match(source, /drafts only/i);
+    assert.match(source, /owner alone|owner-only/i);
+    assert.match(source, /must not perform|do not contact|do not .*publish/i);
+    assert.match(source, /drafts? .*owner review|owner review.*drafts?/i);
     assert.match(source, /owner credentials|owner identity/i);
-    assert.match(source, /payment handling|payment acceptance/i);
+    assert.match(source, /payment handling|payments/i);
     assert.match(source, /purchases/i);
     assert.match(source, /spending/i);
     assert.match(source, /quota|billing/i);
+    assert.match(source, /legacy goal|legacy .*mission/i);
   }
-  assert.match(workLoop, /No outbound or publishing tool is enabled/i);
-  assert.match(manualPrompt, /no outbound or publishing tool is enabled/i);
+  assert.doesNotMatch(workLoop, /owner has delegated legitimate first-\$100 revenue activity/i);
+  assert.doesNotMatch(manualPrompt, /owner has delegated legitimate customer-facing revenue activity/i);
 });
 
 test("task claiming is restricted to individual approval or the exact approved goal", async () => {
@@ -56,17 +57,21 @@ test("task claiming is restricted to individual approval or the exact approved g
   assert.match(taskList, /active owner-approved goal registry/);
 });
 
-test("active mission instructions recognize both approved development goals", async () => {
+test("active mission instructions preserve approved-goal and owner-only boundaries", async () => {
   const instructions = await readFile(new URL("../../agent/instructions.md", import.meta.url), "utf8");
   const mission = await readFile(new URL("../../agent/skills/revenue-mission.md", import.meta.url), "utf8");
   const earnedGrowth = await readFile(new URL("../../agent/skills/earned-growth.md", import.meta.url), "utf8");
   const scheduleDocs = await readFile(new URL("../../docs/phase-4-scheduled-work-loop.md", import.meta.url), "utf8");
+
+  // Runtime goal IDs and project paths are enforced by the Worker registry and
+  // task-claim tests above. Mission prose should describe policy, not duplicate
+  // implementation identifiers that can change independently.
   for (const source of [instructions, mission, earnedGrowth, scheduleDocs]) {
-    assert.match(source, /first-100-revenue-development/);
-    assert.match(source, /products\/first-100-revenue\//);
+    assert.match(source, /owner[- ]only|owner handles|owner reviews/i,
+      "mission documentation must retain owner control of downstream actions");
+    assert.match(source, /research|product pipeline|digital product/i,
+      "mission documentation must describe the current product-development work");
   }
-  // Check the policy concepts, not one prescribed sentence. Allow equivalent
-  // wording so harmless documentation edits do not break CI.
   assert.match(
     earnedGrowth,
     /(?:active|currently active).{0,100}(?:server[- ]enforced|worker[- ]enforced).{0,100}approved goal|approved goal.{0,100}(?:server[- ]enforced|worker[- ]enforced)/is,
@@ -79,11 +84,15 @@ test("active mission instructions recognize both approved development goals", as
   );
   assert.match(
     instructions,
-    /(?:no|not|does not have|lacks|unavailable).{0,100}(?:outbound|messaging|publishing).{0,100}(?:tool|capability)|(?:outbound|messaging|publishing).{0,100}(?:tool|capability).{0,100}(?:disabled|unavailable|not enabled)/is,
-    "instructions must accurately state that outbound/publishing capability is unavailable",
+    /owner alone handles all publication|owner handles all publication|owner alone publishes/i,
+    "instructions must reserve publication and downstream commercial actions to the owner",
+  );
+  assert.match(
+    scheduleDocs,
+    /exact task type, goal ID, scope ID, and project path/i,
+    "schedule documentation must defer authorization to the exact live Worker registry scope",
   );
 });
-
 test("waiting task transitions schedule five seconds by default unless explicitly held", async () => {
   const tool = await readFile(new URL("../../agent/tools/task_transition.ts", import.meta.url), "utf8");
   assert.match(tool, /hold_without_schedule: z\.boolean\(\)\.optional\(\)/);
@@ -102,5 +111,18 @@ test("Worker authorization excludes commercial and customer-facing task types", 
     for (const blocked of ["prospecting", "outreach", "sales", "customer_support", "fulfillment", "operations"]) {
       assert.equal(allowed.includes("'" + blocked + "'"), false, blocked);
     }
+  }
+});
+
+
+test("legacy first-$100 identifiers do not grant customer-facing or commercial authority", async () => {
+  const instructions = await readFile(new URL("../../agent/instructions.md", import.meta.url), "utf8");
+  const scheduleDocs = await readFile(new URL("../../docs/phase-4-scheduled-work-loop.md", import.meta.url), "utf8");
+  for (const source of [instructions, scheduleDocs]) {
+    assert.match(source, /owner[- ]only/i);
+    assert.match(source, /does not authorize|does not grant|not authorize|outside Eve's current mission/i);
+    assert.doesNotMatch(source, /owner has (?:explicitly )?authorized truthful prospect contact/i);
+    assert.doesNotMatch(source, /owner has delegated.*(?:outreach|fulfillment)/i);
+    assert.doesNotMatch(source, /owner's first-\$100 delegation authorizes/i);
   }
 });

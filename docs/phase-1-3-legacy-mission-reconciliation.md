@@ -43,7 +43,7 @@ Treat this as a candidate XLSX product/tool, not an autonomous spreadsheet-clean
 
 ## Mission and schedule prompt reconciliation
 
-The December 2 governing addenda in this PR take precedence over older first-$100, revenue, outreach, publishing, customer-support, operations, payment, and fulfillment language in the affected instruction and skill files.
+The December 2 governing mission takes precedence over older first-$100, revenue, outreach, publishing, customer-support, operations, payment, and fulfillment language. The Phase 1.3 cleanup removes contradictory affirmative permissions from the active instructions and scheduled-work document. The legacy first-$100 goal ID remains only as a server-side internal task-scope identifier; it grants no customer-facing or commercial authority.
 
 Important distinction: these are instruction changes only. The Worker still has its own server-enforced goal IDs, task-type allowlists, project paths, and queue state. The current documented repository-write capability remains limited to `products/ebay-inventory-audit/`; the existence of a first-$100 goal or a product-pipeline instruction does not grant Eve write access to a new product path or any general repository access.
 

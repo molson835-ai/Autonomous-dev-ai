@@ -29,8 +29,11 @@ test("manual run keeps bounded completion, external-action, and financial safegu
   assert.match(prompt, /all goal and scope objectives/i);
   assert.match(prompt, /five seconds/i);
   assert.match(prompt, /pause after substantive failure/i);
-  assert.match(prompt, /audited tool/i);
-  assert.match(prompt, /drafts only/i);
+  assert.match(prompt, /Do not call task_list, runtime_diagnostics, memory tools/i);
+  assert.match(prompt, /any other tool before attempting that claim/i);
+  assert.match(prompt, /draft materials for owner review only/i);
+  assert.match(prompt, /owner alone decides whether to publish/i);
+  assert.match(prompt, /customer contact, sales, negotiation, payments, and fulfillment/i);
   assert.match(prompt, /owner identity, credentials, accounts/i);
   assert.match(prompt, /payment handling, financial access, purchases/i);
   assert.match(prompt, /quota|billing/i);
