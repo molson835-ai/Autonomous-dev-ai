@@ -22,19 +22,20 @@ test("scheduled work claims one individually approved or exact goal-authorized t
   ]) assert.ok(workLoop.includes(token), `missing stable work-loop contract token: ${token}`);
 });
 
-test("first-$100 actions retain audited identity, draft-only, and financial boundaries", () => {
+test("scheduled and manual prompts preserve owner-only commercial boundaries", () => {
   for (const source of [workLoop, manualPrompt]) {
-    assert.match(source, /audited runtime tool|audited tool/i);
-    assert.match(source, /Eve-owned|separately authorized identity/i);
-    assert.match(source, /drafts only/i);
+    assert.match(source, /owner alone|owner-only/i);
+    assert.match(source, /must not perform|do not contact|do not .*publish/i);
+    assert.match(source, /drafts? .*owner review|owner review.*drafts?/i);
     assert.match(source, /owner credentials|owner identity/i);
-    assert.match(source, /payment handling|payment acceptance/i);
+    assert.match(source, /payment handling|payments/i);
     assert.match(source, /purchases/i);
     assert.match(source, /spending/i);
     assert.match(source, /quota|billing/i);
+    assert.match(source, /legacy goal|legacy .*mission/i);
   }
-  assert.match(workLoop, /No outbound or publishing tool is enabled/i);
-  assert.match(manualPrompt, /no outbound or publishing tool is enabled/i);
+  assert.doesNotMatch(workLoop, /owner has delegated legitimate first-\$100 revenue activity/i);
+  assert.doesNotMatch(manualPrompt, /owner has delegated legitimate customer-facing revenue activity/i);
 });
 
 test("task claiming is restricted to individual approval or the exact approved goal", async () => {
@@ -49,9 +50,9 @@ test("task claiming is restricted to individual approval or the exact approved g
   assert.match(tool, /prepare drafts only/);
   assert.match(worker, /goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development'/);
   assert.match(worker, /goal_id='first-100-revenue-development' AND scope_id='first_100_revenue_development'/);
-  assert.match(worker, /owner_approved=1 OR \(t\.goal_id='ebay-inventory-audit-development'/);
+  assert.match(worker, /owner_approved=1 OR \\(t\\.goal_id='ebay-inventory-audit-development'/);
   assert.doesNotMatch(worker, /owner_approved=1 OR mission_authorized=1/);
-  assert.match(worker, /status='running' AND mission_authorized=0 AND \(owner_approved=1 OR/);
+  assert.match(worker, /status='running' AND mission_authorized=0 AND \\(owner_approved=1 OR/);
   assert.match(heartbeat, /active goal registry/);
   assert.match(taskList, /active owner-approved goal registry/);
 });
@@ -83,8 +84,8 @@ test("active mission instructions preserve approved-goal and owner-only boundari
   );
   assert.match(
     instructions,
-    /(?:no|not|does not have|lacks|unavailable).{0,100}(?:outbound|messaging|publishing).{0,100}(?:tool|capability)|(?:outbound|messaging|publishing).{0,100}(?:tool|capability).{0,100}(?:disabled|unavailable|not enabled)/is,
-    "instructions must accurately state that outbound/publishing capability is unavailable",
+    /owner alone handles all publication|owner handles all publication|owner alone publishes/i,
+    "instructions must reserve publication and downstream commercial actions to the owner",
   );
   assert.match(
     scheduleDocs,
@@ -94,17 +95,17 @@ test("active mission instructions preserve approved-goal and owner-only boundari
 });
 test("waiting task transitions schedule five seconds by default unless explicitly held", async () => {
   const tool = await readFile(new URL("../../agent/tools/task_transition.ts", import.meta.url), "utf8");
-  assert.match(tool, /hold_without_schedule: z\.boolean\(\)\.optional\(\)/);
-  assert.match(tool, /body\.status === "waiting" \? 5_000 : null/);
-  assert.match(tool, /hold_without_schedule === true \? null/);
+  assert.match(tool, /hold_without_schedule: z\\.boolean\\(\\)\\.optional\\(\\)/);
+  assert.match(tool, /body\\.status === "waiting" \\? 5_000 : null/);
+  assert.match(tool, /hold_without_schedule === true \\? null/);
   assert.match(tool, /Scheduling controls have meaning only for waiting tasks/);
-  assert.match(tool, /if \(body\.status === "waiting" && resume_after_seconds !== undefined && resume_after_minutes !== undefined\)/);
+  assert.match(tool, /if \\(body\\.status === "waiting" && resume_after_seconds !== undefined && resume_after_minutes !== undefined\\)/);
   assert.match(tool, /A held waiting task cannot also have a resume delay/);
 });
 
 test("Worker authorization excludes commercial and customer-facing task types", async () => {
   const worker = await readFile(new URL("../../memory/worker/src/index.ts", import.meta.url), "utf8");
-  const predicates = [...worker.matchAll(/task_type IN \(([^)]*)\) AND (?:t\.)?approved_scope LIKE '%products\/first-100-revenue\/%'/g)];
+  const predicates = [...worker.matchAll(/task_type IN \\(([^)]*)\\) AND (?:t\\.)?approved_scope LIKE '%products\\/first-100-revenue\\/%'/g)];
   assert.equal(predicates.length, 6);
   for (const [, allowed] of predicates) {
     for (const blocked of ["prospecting", "outreach", "sales", "customer_support", "fulfillment", "operations"]) {
