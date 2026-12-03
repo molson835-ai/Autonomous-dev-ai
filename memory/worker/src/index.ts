@@ -3,6 +3,7 @@ import { compareOwnerClientId, diagnosticSharedSecretReason, ownerAuthConfigurat
 import { isSafeMemoryText, normalizeMemoryQuery } from "../../../agent/lib/memory-policy.mjs";
 import { validateHtmlArtifact } from "../../../agent/lib/artifact-policy.mjs";
 import { validateCsvArtifact } from "../../../agent/lib/csv-artifact-policy.mjs";
+import { validateProductPackage } from "../../../agent/lib/product-package-policy.mjs";
 import { prepareResourceCandidate } from "../../../agent/resources/intake.mjs";
 import { ensureExperienceExternalIdColumn, findExperienceByExternalId } from "../../../agent/lib/memory-schema.mjs";
 import { createTaskRecord, isMissionAuthorizedTask, isTaskAuthorized, isApprovedGoalTaskInput, getApprovedGoal, isTaskLeaseExpired, selectNextTask, TASK_STATUS_VALUES, transitionTask } from "../../../agent/lib/task-lifecycle.mjs";
@@ -18,6 +19,7 @@ interface Env {
 }
 
 type ArtifactRow = { id: string; name: string; filename: string; media_type: string; content: string; bytes: number; created_at: string; idempotency_key: string | null; sha256: string | null; };
+type ProductPackageRow = { id: string; product_id: string; revision: number; schema_version: string; content: string; bytes: number; created_at: string; idempotency_key: string; sha256: string; };
 const MAX_ARTIFACT_COUNT = 20;
 const MAX_ARTIFACT_TOTAL_BYTES = 1_048_576;
 const MAX_ARTIFACT_REQUEST_BYTES = 160_000;
@@ -153,6 +155,9 @@ export class MemoryStore extends DurableObject<Env> {
       ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS csv_artifacts (id TEXT PRIMARY KEY, name TEXT NOT NULL, filename TEXT NOT NULL, media_type TEXT NOT NULL CHECK (media_type = 'text/csv; charset=utf-8'), content TEXT NOT NULL, bytes INTEGER NOT NULL CHECK (bytes BETWEEN 1 AND 65536), created_at TEXT NOT NULL, idempotency_key TEXT, sha256 TEXT)");
       ctx.storage.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS csv_artifacts_idempotency_key ON csv_artifacts(idempotency_key) WHERE idempotency_key IS NOT NULL");
       ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS csv_artifacts_created ON csv_artifacts(created_at DESC)");
+      ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS product_packages (id TEXT PRIMARY KEY, product_id TEXT NOT NULL, revision INTEGER NOT NULL CHECK (revision >= 1), schema_version TEXT NOT NULL CHECK (schema_version = 'eve.product-package/v1'), content TEXT NOT NULL, bytes INTEGER NOT NULL CHECK (bytes BETWEEN 1 AND 65536), created_at TEXT NOT NULL, idempotency_key TEXT NOT NULL UNIQUE, sha256 TEXT NOT NULL, UNIQUE(product_id, revision))");
+      ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS product_packages_created ON product_packages(created_at DESC)");
+      ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS product_packages_product_revision ON product_packages(product_id, revision DESC)");
       await this.scheduleTaskWakeup();
     });
   }
@@ -480,7 +485,7 @@ export class MemoryStore extends DurableObject<Env> {
         if (existing.name !== artifact.name || existing.sha256 !== digest) return json({ error: "Idempotency key was already used for different CSV content.", reason_code: "artifact_idempotency_conflict" }, 409);
         return json({ stored: true, duplicate: true, artifact: { id: existing.id, name: existing.name, filename: existing.filename, media_type: existing.media_type, bytes: existing.bytes, created_at: existing.created_at, sha256: existing.sha256 } });
       }
-      const totals = this.ctx.storage.sql.exec<{ count: number; bytes: number }>("SELECT (SELECT COUNT(*) FROM artifacts)+(SELECT COUNT(*) FROM csv_artifacts) AS count,(SELECT COALESCE(SUM(bytes),0) FROM artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM csv_artifacts) AS bytes").one();
+      const totals = this.ctx.storage.sql.exec<{ count: number; bytes: number }>("SELECT (SELECT COUNT(*) FROM artifacts)+(SELECT COUNT(*) FROM csv_artifacts)+(SELECT COUNT(*) FROM product_packages) AS count,(SELECT COALESCE(SUM(bytes),0) FROM artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM csv_artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM product_packages) AS bytes").one();
       if (totals.count >= MAX_ARTIFACT_COUNT || totals.bytes + storedBytes > MAX_ARTIFACT_TOTAL_BYTES) return json({ error: "Artifact storage limit reached. Ask the owner to remove an existing artifact before saving another.", reason_code: "artifact_storage_limit_reached", max_artifacts: MAX_ARTIFACT_COUNT, max_total_bytes: MAX_ARTIFACT_TOTAL_BYTES }, 429);
       const id = crypto.randomUUID();
       this.ctx.storage.sql.exec("INSERT INTO csv_artifacts (id,name,filename,media_type,content,bytes,created_at,idempotency_key,sha256) VALUES (?,?,?,?,?,?,?,?,?)", id, artifact.name, artifact.filename, artifact.mediaType, storedContent, storedBytes, now, body.idempotency_key, digest);
@@ -506,7 +511,7 @@ export class MemoryStore extends DurableObject<Env> {
         }
         return json({ stored: true, duplicate: true, artifact: { id: existing.id, name: existing.name, filename: existing.filename, media_type: existing.media_type, bytes: existing.bytes, created_at: existing.created_at, sha256: existing.sha256 } });
       }
-      const totals = this.ctx.storage.sql.exec<{ count: number; bytes: number }>("SELECT (SELECT COUNT(*) FROM artifacts)+(SELECT COUNT(*) FROM csv_artifacts) AS count,(SELECT COALESCE(SUM(bytes),0) FROM artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM csv_artifacts) AS bytes").one();
+      const totals = this.ctx.storage.sql.exec<{ count: number; bytes: number }>("SELECT (SELECT COUNT(*) FROM artifacts)+(SELECT COUNT(*) FROM csv_artifacts)+(SELECT COUNT(*) FROM product_packages) AS count,(SELECT COALESCE(SUM(bytes),0) FROM artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM csv_artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM product_packages) AS bytes").one();
       if (totals.count >= MAX_ARTIFACT_COUNT || totals.bytes + storedBytes > MAX_ARTIFACT_TOTAL_BYTES) {
         return json({ error: "Artifact storage limit reached. Ask the owner to remove an existing artifact before saving another.", reason_code: "artifact_storage_limit_reached", max_artifacts: MAX_ARTIFACT_COUNT, max_total_bytes: MAX_ARTIFACT_TOTAL_BYTES }, 429);
       }
