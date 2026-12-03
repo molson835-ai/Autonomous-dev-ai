@@ -54,7 +54,10 @@ test("creates and independently reopens a deterministic three-sheet XLSX report"
   assert.equal(detail.getCell("D2").value, 3);
   assert.deepEqual(detail.getCell("E2").value, { formula: "D2-C2", result: -2 });
   assert.deepEqual(detail.getCell("H2").value, { formula: "G2-F2", result: 0.25 });
+  assert.equal(detail.getCell("E3").value, 0);
+  assert.equal(detail.getCell("H3").value, 0);
   assert.equal(detail.getCell("E4").value, null);
+  assert.equal(detail.getCell("H4").value, 0);
 
   const exceptions = workbook.getWorksheet("Exceptions");
   assert.equal(exceptions.getRow(1).getCell(1).value, "Type");
