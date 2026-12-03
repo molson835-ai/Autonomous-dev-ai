@@ -22,7 +22,7 @@ The reconciliation engine remains the source of matching and exception semantics
 The generated workbook contains exactly three visible worksheets:
 
 1. **Summary** — expected/counting row counts, matched identifiers, clean matches, and exception count.
-2. **Reconciliation** — one row per unique matched identifier, expected and counted values, status, and Excel formulas for valid numeric differences. Formula cells include independently computed cached results.
+2. **Reconciliation** — one row per unique matched identifier, expected and counted values, status, and Excel formulas with independently computed cached results for non-zero numeric differences. Exact zero differences are stored as numeric zero because ExcelJS 4.4.0 does not preserve a cached formula result of zero when reopening the file.
 3. **Exceptions** — one row for every engine exception, including duplicates, ambiguous counterparts, missing/invalid values, and unmatched identifiers.
 
 Text values are written as text, not formulas. The workbook has no macros, external workbook references, hyperlinks, images, hidden sheets, hidden rows/columns, or defined names. The generator creates a new workbook rather than importing user-provided workbook content.
@@ -34,7 +34,7 @@ After serialization, the verifier opens the emitted bytes into a fresh ExcelJS w
 - Exact sheet names and order, visibility, and absence of hidden rows/columns, hyperlinks, rich text, and images.
 - Summary metrics and worksheet headers.
 - Row counts and identifiers/statuses against the reconciliation result.
-- Expected/counting values, every allowed difference formula, and its cached result.
+- Expected/counting values, every allowed non-zero difference formula and its cached result, plus exact numeric zero values for equal comparisons.
 - No formulas outside the expected difference cells and no external-reference syntax.
 - No defined names.
 
