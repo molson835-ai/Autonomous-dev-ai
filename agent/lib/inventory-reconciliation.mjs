@@ -2,7 +2,7 @@ const MAX_RECORDS = 500;
 const MAX_COMPARISONS = 10;
 const MAX_FIELD_NAME = 80;
 const DANGEROUS_KEYS = new Set(["__proto__", "prototype", "constructor"]);
-const DECIMAL = /^(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/;
+const DECIMAL = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
 
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const isBlank = (value) => value === null || value === undefined || (typeof value === "string" && value.trim() === "");
