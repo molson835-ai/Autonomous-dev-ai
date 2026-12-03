@@ -3,6 +3,7 @@ import { compareOwnerClientId, diagnosticSharedSecretReason, ownerAuthConfigurat
 import { isSafeMemoryText, normalizeMemoryQuery } from "../../../agent/lib/memory-policy.mjs";
 import { validateHtmlArtifact } from "../../../agent/lib/artifact-policy.mjs";
 import { validateCsvArtifact } from "../../../agent/lib/csv-artifact-policy.mjs";
+import { validateProductPackage } from "../../../agent/lib/product-package-policy.mjs";
 import { prepareResourceCandidate } from "../../../agent/resources/intake.mjs";
 import { ensureExperienceExternalIdColumn, findExperienceByExternalId } from "../../../agent/lib/memory-schema.mjs";
 import { createTaskRecord, isMissionAuthorizedTask, isTaskAuthorized, isApprovedGoalTaskInput, getApprovedGoal, isTaskLeaseExpired, selectNextTask, TASK_STATUS_VALUES, transitionTask } from "../../../agent/lib/task-lifecycle.mjs";
@@ -18,6 +19,7 @@ interface Env {
 }
 
 type ArtifactRow = { id: string; name: string; filename: string; media_type: string; content: string; bytes: number; created_at: string; idempotency_key: string | null; sha256: string | null; };
+type ProductPackageRow = { id: string; product_id: string; revision: number; schema_version: string; content: string; bytes: number; created_at: string; idempotency_key: string; sha256: string; };
 const MAX_ARTIFACT_COUNT = 20;
 const MAX_ARTIFACT_TOTAL_BYTES = 1_048_576;
 const MAX_ARTIFACT_REQUEST_BYTES = 160_000;
@@ -153,6 +155,9 @@ export class MemoryStore extends DurableObject<Env> {
       ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS csv_artifacts (id TEXT PRIMARY KEY, name TEXT NOT NULL, filename TEXT NOT NULL, media_type TEXT NOT NULL CHECK (media_type = 'text/csv; charset=utf-8'), content TEXT NOT NULL, bytes INTEGER NOT NULL CHECK (bytes BETWEEN 1 AND 65536), created_at TEXT NOT NULL, idempotency_key TEXT, sha256 TEXT)");
       ctx.storage.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS csv_artifacts_idempotency_key ON csv_artifacts(idempotency_key) WHERE idempotency_key IS NOT NULL");
       ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS csv_artifacts_created ON csv_artifacts(created_at DESC)");
+      ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS product_packages (id TEXT PRIMARY KEY, product_id TEXT NOT NULL, revision INTEGER NOT NULL CHECK (revision >= 1), schema_version TEXT NOT NULL CHECK (schema_version = 'eve.product-package/v1'), content TEXT NOT NULL, bytes INTEGER NOT NULL CHECK (bytes BETWEEN 1 AND 65536), created_at TEXT NOT NULL, idempotency_key TEXT NOT NULL UNIQUE, sha256 TEXT NOT NULL, UNIQUE(product_id, revision))");
+      ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS product_packages_created ON product_packages(created_at DESC)");
+      ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS product_packages_product_revision ON product_packages(product_id, revision DESC)");
       await this.scheduleTaskWakeup();
     });
   }
@@ -463,6 +468,88 @@ export class MemoryStore extends DurableObject<Env> {
       return json({ id: candidate.id, trust_state: "quarantined", created: true }, 201);
     }
 
+    if (request.method === "POST" && url.pathname === "/v1/product-packages") {
+      const body = await readBody(request, MAX_ARTIFACT_REQUEST_BYTES);
+      if (!body || Object.keys(body).some(key => !["package", "idempotency_key"].includes(key)) ||
+          typeof body.idempotency_key !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.idempotency_key)) {
+        return json({ error: "A valid package and UUID idempotency_key are required." }, 400);
+      }
+      const validation = validateProductPackage(body.package);
+      if (!validation.valid) return json({ error: "Product package validation failed.", errors: validation.errors }, 400);
+      const canonical = validation.canonicalJson;
+      const storedBytes = new TextEncoder().encode(canonical).byteLength;
+      const digest = await sha256Hex(canonical);
+      const existing = this.ctx.storage.sql.exec<ProductPackageRow>("SELECT * FROM product_packages WHERE idempotency_key=? LIMIT 1", body.idempotency_key).toArray()[0];
+      if (existing) {
+        if (existing.content !== canonical || existing.sha256 !== digest) {
+          return json({ error: "Idempotency key was already used for different package content.", reason_code: "product_package_idempotency_conflict" }, 409);
+        }
+        return json({ stored: true, duplicate: true, package: { id: existing.id, product_id: existing.product_id, revision: existing.revision, schema_version: existing.schema_version, status: validation.package.status, created_at: existing.created_at, bytes: existing.bytes, sha256: existing.sha256 } });
+      }
+      const packageId = validation.package.package_id;
+      const duplicateId = this.ctx.storage.sql.exec<{ id: string }>("SELECT id FROM product_packages WHERE id=? LIMIT 1", packageId).toArray()[0];
+      if (duplicateId) return json({ error: "Package snapshot ID already exists.", reason_code: "product_package_id_conflict" }, 409);
+      const totals = this.ctx.storage.sql.exec<{ count: number; bytes: number }>("SELECT (SELECT COUNT(*) FROM artifacts)+(SELECT COUNT(*) FROM csv_artifacts)+(SELECT COUNT(*) FROM product_packages) AS count,(SELECT COALESCE(SUM(bytes),0) FROM artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM csv_artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM product_packages) AS bytes").one();
+      if (totals.count >= MAX_ARTIFACT_COUNT || totals.bytes + storedBytes > MAX_ARTIFACT_TOTAL_BYTES) {
+        return json({ error: "Artifact storage limit reached. Ask the owner to remove an existing artifact before saving another.", reason_code: "artifact_storage_limit_reached", max_artifacts: MAX_ARTIFACT_COUNT, max_total_bytes: MAX_ARTIFACT_TOTAL_BYTES }, 429);
+      }
+      const revisionRow = this.ctx.storage.sql.exec<{ revision: number }>("SELECT COALESCE(MAX(revision),0) AS revision FROM product_packages WHERE product_id=?", validation.package.product.product_id).one();
+      const revision = revisionRow.revision + 1;
+      this.ctx.storage.sql.exec("INSERT INTO product_packages (id,product_id,revision,schema_version,content,bytes,created_at,idempotency_key,sha256) VALUES (?,?,?,?,?,?,?,?,?)",
+        packageId, validation.package.product.product_id, revision, validation.package.schema, canonical, storedBytes, now, body.idempotency_key, digest);
+      return json({ stored: true, duplicate: false, package: { id: packageId, product_id: validation.package.product.product_id, revision, schema_version: validation.package.schema, status: validation.package.status, created_at: now, bytes: storedBytes, sha256: digest } }, 201);
+    }
+
+    const packageMatch = url.pathname.match(/^\/v1\/product-packages\/([0-9a-f-]{36})$/i);
+    if (request.method === "GET" && packageMatch) {
+      const row = this.ctx.storage.sql.exec<ProductPackageRow>("SELECT * FROM product_packages WHERE id=? LIMIT 1", packageMatch[1]).toArray()[0];
+      if (!row) return json({ error: "Product package not found." }, 404);
+      const digest = await sha256Hex(row.content);
+      let parsed: unknown;
+      try { parsed = JSON.parse(row.content); } catch { return json({ error: "Stored product package is corrupt.", reason_code: "product_package_integrity_mismatch" }, 500); }
+      const validation = validateProductPackage(parsed);
+      if (digest !== row.sha256 || !validation.valid || validation.canonicalJson !== row.content) {
+        return json({ error: "Stored product package integrity check failed.", reason_code: "product_package_integrity_mismatch" }, 500);
+      }
+      return json({ package: validation.package, metadata: { id: row.id, product_id: row.product_id, revision: row.revision, schema_version: row.schema_version, created_at: row.created_at, bytes: row.bytes, sha256: digest } });
+    }
+
+    if (request.method === "GET" && url.pathname === "/v1/owner/product-packages") {
+      const limit = boundedLimit(url.searchParams.get("limit"), 20);
+      const packages = this.ctx.storage.sql.exec<ProductPackageRow>(
+        "SELECT p.id,p.product_id,p.revision,p.schema_version,p.content,p.bytes,p.created_at,p.idempotency_key,p.sha256 FROM product_packages p ORDER BY p.created_at DESC,p.revision DESC LIMIT ?", limit
+      ).toArray().map(row => {
+        let status = "corrupt";
+        try {
+          const parsed = JSON.parse(row.content);
+          const validation = validateProductPackage(parsed);
+          if (validation.valid && validation.canonicalJson === row.content) status = validation.package.status;
+        } catch { /* Keep corrupt records visible without trusting their contents. */ }
+        return { id: row.id, product_id: row.product_id, revision: row.revision, schema_version: row.schema_version, status, created_at: row.created_at, bytes: row.bytes, sha256: row.sha256 };
+      });
+      return json({ packages });
+    }
+
+    const ownerPackageMatch = url.pathname.match(/^\/v1\/owner\/product-packages\/([0-9a-f-]{36})$/i);
+    if (request.method === "GET" && ownerPackageMatch) {
+      const row = this.ctx.storage.sql.exec<ProductPackageRow>("SELECT * FROM product_packages WHERE id=? LIMIT 1", ownerPackageMatch[1]).toArray()[0];
+      if (!row) return json({ error: "Product package not found." }, 404);
+      const digest = await sha256Hex(row.content);
+      let parsed: unknown;
+      try { parsed = JSON.parse(row.content); } catch { return json({ error: "Stored product package is corrupt.", reason_code: "product_package_integrity_mismatch" }, 500); }
+      const validation = validateProductPackage(parsed);
+      if (digest !== row.sha256 || !validation.valid || validation.canonicalJson !== row.content) {
+        return json({ error: "Stored product package integrity check failed.", reason_code: "product_package_integrity_mismatch" }, 500);
+      }
+      return json({ package: validation.package, metadata: { id: row.id, product_id: row.product_id, revision: row.revision, schema_version: row.schema_version, created_at: row.created_at, bytes: row.bytes, sha256: digest } });
+    }
+
+    const ownerPackageDeleteMatch = url.pathname.match(/^\/v1\/owner\/product-packages\/([0-9a-f-]{36})\/delete$/i);
+    if (request.method === "POST" && ownerPackageDeleteMatch) {
+      const deleted = this.ctx.storage.sql.exec<{ id: string }>("DELETE FROM product_packages WHERE id=? RETURNING id", ownerPackageDeleteMatch[1]).toArray();
+      return deleted.length === 1 ? json({ id: ownerPackageDeleteMatch[1], deleted: true }) : json({ error: "Product package not found." }, 404);
+    }
+
     if (request.method === "POST" && url.pathname === "/v1/artifacts/csv") {
       const body = await readBody(request, MAX_ARTIFACT_REQUEST_BYTES);
       if (!body || Object.keys(body).some(key => !["name", "content", "idempotency_key"].includes(key)) ||
@@ -480,7 +567,7 @@ export class MemoryStore extends DurableObject<Env> {
         if (existing.name !== artifact.name || existing.sha256 !== digest) return json({ error: "Idempotency key was already used for different CSV content.", reason_code: "artifact_idempotency_conflict" }, 409);
         return json({ stored: true, duplicate: true, artifact: { id: existing.id, name: existing.name, filename: existing.filename, media_type: existing.media_type, bytes: existing.bytes, created_at: existing.created_at, sha256: existing.sha256 } });
       }
-      const totals = this.ctx.storage.sql.exec<{ count: number; bytes: number }>("SELECT (SELECT COUNT(*) FROM artifacts)+(SELECT COUNT(*) FROM csv_artifacts) AS count,(SELECT COALESCE(SUM(bytes),0) FROM artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM csv_artifacts) AS bytes").one();
+      const totals = this.ctx.storage.sql.exec<{ count: number; bytes: number }>("SELECT (SELECT COUNT(*) FROM artifacts)+(SELECT COUNT(*) FROM csv_artifacts)+(SELECT COUNT(*) FROM product_packages) AS count,(SELECT COALESCE(SUM(bytes),0) FROM artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM csv_artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM product_packages) AS bytes").one();
       if (totals.count >= MAX_ARTIFACT_COUNT || totals.bytes + storedBytes > MAX_ARTIFACT_TOTAL_BYTES) return json({ error: "Artifact storage limit reached. Ask the owner to remove an existing artifact before saving another.", reason_code: "artifact_storage_limit_reached", max_artifacts: MAX_ARTIFACT_COUNT, max_total_bytes: MAX_ARTIFACT_TOTAL_BYTES }, 429);
       const id = crypto.randomUUID();
       this.ctx.storage.sql.exec("INSERT INTO csv_artifacts (id,name,filename,media_type,content,bytes,created_at,idempotency_key,sha256) VALUES (?,?,?,?,?,?,?,?,?)", id, artifact.name, artifact.filename, artifact.mediaType, storedContent, storedBytes, now, body.idempotency_key, digest);
@@ -506,7 +593,7 @@ export class MemoryStore extends DurableObject<Env> {
         }
         return json({ stored: true, duplicate: true, artifact: { id: existing.id, name: existing.name, filename: existing.filename, media_type: existing.media_type, bytes: existing.bytes, created_at: existing.created_at, sha256: existing.sha256 } });
       }
-      const totals = this.ctx.storage.sql.exec<{ count: number; bytes: number }>("SELECT (SELECT COUNT(*) FROM artifacts)+(SELECT COUNT(*) FROM csv_artifacts) AS count,(SELECT COALESCE(SUM(bytes),0) FROM artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM csv_artifacts) AS bytes").one();
+      const totals = this.ctx.storage.sql.exec<{ count: number; bytes: number }>("SELECT (SELECT COUNT(*) FROM artifacts)+(SELECT COUNT(*) FROM csv_artifacts)+(SELECT COUNT(*) FROM product_packages) AS count,(SELECT COALESCE(SUM(bytes),0) FROM artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM csv_artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM product_packages) AS bytes").one();
       if (totals.count >= MAX_ARTIFACT_COUNT || totals.bytes + storedBytes > MAX_ARTIFACT_TOTAL_BYTES) {
         return json({ error: "Artifact storage limit reached. Ask the owner to remove an existing artifact before saving another.", reason_code: "artifact_storage_limit_reached", max_artifacts: MAX_ARTIFACT_COUNT, max_total_bytes: MAX_ARTIFACT_TOTAL_BYTES }, 429);
       }
@@ -1058,11 +1145,13 @@ export default {
     const ownerMemoryDecisionRoute = request.method === "POST" && /^\/v1\/proposals\/[0-9a-f-]{36}\/decision$/i.test(url.pathname);
     const ownerResourceDecisionRoute = request.method === "POST" && /^\/v1\/owner\/resources\/[a-z0-9][a-z0-9._:-]{0,159}\/decision$/.test(url.pathname);
     const ownerArtifactDeleteRoute = request.method === "POST" && /^\/v1\/owner\/artifacts\/[0-9a-f-]{36}\/delete$/i.test(url.pathname);
+    const ownerPackageDeleteRoute = request.method === "POST" && /^\/v1\/owner\/product-packages\/[0-9a-f-]{36}\/delete$/i.test(url.pathname);
+    const ownerPackageReadRoute = request.method === "GET" && (/^\/v1\/owner\/product-packages$/i.test(url.pathname) || /^\/v1\/owner\/product-packages\/[0-9a-f-]{36}$/i.test(url.pathname));
     const ownerArtifactReadRoute = request.method === "GET" && (/^\/v1\/owner\/artifacts$/i.test(url.pathname) || /^\/v1\/owner\/artifacts\/[0-9a-f-]{36}$/i.test(url.pathname));
-    const ownerReadRoute = request.method === "GET" && (["/v1/owner/tasks", "/v1/owner/proposals", "/v1/owner/status", "/v1/owner/resources", "/v1/owner/quota/status", "/v1/owner/quota/calls", "/v1/owner/research/credits/status"].includes(url.pathname) || ownerArtifactReadRoute);
+    const ownerReadRoute = request.method === "GET" && (["/v1/owner/tasks", "/v1/owner/proposals", "/v1/owner/status", "/v1/owner/resources", "/v1/owner/quota/status", "/v1/owner/quota/calls", "/v1/owner/research/credits/status"].includes(url.pathname) || ownerArtifactReadRoute || ownerPackageReadRoute);
     const ownerQueueControlRoute = request.method === "POST" && url.pathname === "/v1/owner/control";
     const ownerTaskCreateRoute = request.method === "POST" && url.pathname === "/v1/owner/tasks";
-    const ownerOnlyRoute = ownerApprovalRoute || ownerControlRoute || ownerMemoryDecisionRoute || ownerResourceDecisionRoute || ownerArtifactDeleteRoute || ownerReadRoute || ownerQueueControlRoute || ownerTaskCreateRoute;
+    const ownerOnlyRoute = ownerApprovalRoute || ownerControlRoute || ownerMemoryDecisionRoute || ownerResourceDecisionRoute || ownerArtifactDeleteRoute || ownerPackageDeleteRoute || ownerReadRoute || ownerQueueControlRoute || ownerTaskCreateRoute;
     const ownerOrigin = "https://autonomous-dev-ai.vercel.app";
     const origin = request.headers.get("origin");
     const withOwnerCors = (response: Response) => {

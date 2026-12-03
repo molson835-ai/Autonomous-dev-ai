@@ -1,6 +1,6 @@
 # Phase 3A — Product package metadata storage and owner delivery design
 
-**Status:** Technical design proposal only; no runtime implementation is authorized by this document.
+**Status:** Approved technical design. Phase 3B schema validation is merged; Phase 3C metadata storage and owner routes are under review in [PR #193](https://github.com/molson835-ai/Autonomous-dev-ai/pull/193) and are not deployed. This document does not authorize or implement binary generation, storage, or delivery.
 **Parent contract:** [Phase 3 product package schema](phase-3-product-package-schema.md)
 **Decision:** Add a dedicated, bounded JSON metadata record to the existing MemoryStore Durable Object. Treat it as a third artifact type, sharing—not expanding—the current artifact count and byte budgets. Generate XLSX/PDF outputs on an explicit owner request and stream them to the owner; never persist their binary contents.
 
@@ -143,9 +143,9 @@ The flow above is a target contract. It does not claim that the current applicat
 This document proposes the smallest design that reuses current infrastructure and keeps existing storage limits unchanged. It is documentation only.
 
 Implementation must be split into separately reviewed steps:
-1. Strict package schema validator and fixture tests.
-2. Durable Object metadata table/routes and shared quota/idempotency tests.
-3. Owner Console package list/detail review.
+1. Strict package schema validator and fixture tests — merged in PR #192.
+2. Durable Object metadata table/routes and shared quota/idempotency tests — under review in PR #193.
+3. Owner Console package list/detail review — not yet implemented.
 4. XLSX generator and independent verifier using synthetic fixtures.
 5. Owner-authenticated generate-and-download route with end-to-end tests.
 
