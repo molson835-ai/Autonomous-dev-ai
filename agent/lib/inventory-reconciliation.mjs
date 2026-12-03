@@ -123,7 +123,22 @@ export function reconcileInventory(input) {
   const expectedIndex = buildIndex(expectedRecords, "expected", expectedIdentifierField, exceptions);
   const countedIndex = buildIndex(countedRecords, "counted", countedIdentifierField, exceptions);
   const matches = [];
-  const matchedIds = new Set();
+
+  // A duplicate on one side also makes a unique row with the same identifier
+  // on the other side ambiguous; surface that counterpart instead of silently
+  // leaving it unmatched or selecting one duplicate.
+  for (const [id, indexes] of expectedIndex) {
+    const counterpart = countedIndex.get(id);
+    if (indexes.length === 1 && counterpart?.length > 1) {
+      exceptions.push({ type: "ambiguous_identifier", source: "expected", row_number: indexes[0] + 1, identifier: id, duplicate_source: "counted", duplicate_count: counterpart.length });
+    }
+  }
+  for (const [id, indexes] of countedIndex) {
+    const counterpart = expectedIndex.get(id);
+    if (indexes.length === 1 && counterpart?.length > 1) {
+      exceptions.push({ type: "ambiguous_identifier", source: "counted", row_number: indexes[0] + 1, identifier: id, duplicate_source: "expected", duplicate_count: counterpart.length });
+    }
+  }
 
   for (const [id, expectedIndexes] of expectedIndex) {
     const countedIndexes = countedIndex.get(id);
@@ -132,7 +147,6 @@ export function reconcileInventory(input) {
     const countedRowIndex = countedIndexes[0];
     const expectedRow = expectedRecords[expectedRowIndex];
     const countedRow = countedRecords[countedRowIndex];
-    matchedIds.add(id);
     const results = [];
 
     for (const comparison of comparisons) {
