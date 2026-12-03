@@ -255,7 +255,7 @@ export async function verifyInventoryWorkbook(bytes, reconciliation, spec, optio
           const expectedFormula = columnLetter(countedColumn) + rowNumber + "-" + columnLetter(expectedColumn) + rowNumber;
           const value = cell.value;
           if (!value || value.formula !== expectedFormula || value.result !== comparison.difference) {
-            errors.push("Difference formula or cached result mismatch at row " + rowNumber + ".");
+            errors.push("Difference formula or cached result mismatch at row " + rowNumber + ": expected " + JSON.stringify({ formula: expectedFormula, result: comparison.difference }) + ", got " + JSON.stringify(value) + ".");
           }
           allowedFormulaCells.add("Reconciliation!" + cell.address);
         } else if (cell.value !== null && cell.value !== undefined) {
