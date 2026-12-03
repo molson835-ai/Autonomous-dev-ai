@@ -468,6 +468,88 @@ export class MemoryStore extends DurableObject<Env> {
       return json({ id: candidate.id, trust_state: "quarantined", created: true }, 201);
     }
 
+    if (request.method === "POST" && url.pathname === "/v1/product-packages") {
+      const body = await readBody(request, MAX_ARTIFACT_REQUEST_BYTES);
+      if (!body || Object.keys(body).some(key => !["package", "idempotency_key"].includes(key)) ||
+          typeof body.idempotency_key !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.idempotency_key)) {
+        return json({ error: "A valid package and UUID idempotency_key are required." }, 400);
+      }
+      const validation = validateProductPackage(body.package);
+      if (!validation.valid) return json({ error: "Product package validation failed.", errors: validation.errors }, 400);
+      const canonical = validation.canonicalJson;
+      const storedBytes = new TextEncoder().encode(canonical).byteLength;
+      const digest = await sha256Hex(canonical);
+      const existing = this.ctx.storage.sql.exec<ProductPackageRow>("SELECT * FROM product_packages WHERE idempotency_key=? LIMIT 1", body.idempotency_key).toArray()[0];
+      if (existing) {
+        if (existing.content !== canonical || existing.sha256 !== digest) {
+          return json({ error: "Idempotency key was already used for different package content.", reason_code: "product_package_idempotency_conflict" }, 409);
+        }
+        return json({ stored: true, duplicate: true, package: { id: existing.id, product_id: existing.product_id, revision: existing.revision, schema_version: existing.schema_version, status: validation.package.status, created_at: existing.created_at, bytes: existing.bytes, sha256: existing.sha256 } });
+      }
+      const packageId = validation.package.package_id;
+      const duplicateId = this.ctx.storage.sql.exec<{ id: string }>("SELECT id FROM product_packages WHERE id=? LIMIT 1", packageId).toArray()[0];
+      if (duplicateId) return json({ error: "Package snapshot ID already exists.", reason_code: "product_package_id_conflict" }, 409);
+      const totals = this.ctx.storage.sql.exec<{ count: number; bytes: number }>("SELECT (SELECT COUNT(*) FROM artifacts)+(SELECT COUNT(*) FROM csv_artifacts)+(SELECT COUNT(*) FROM product_packages) AS count,(SELECT COALESCE(SUM(bytes),0) FROM artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM csv_artifacts)+(SELECT COALESCE(SUM(bytes),0) FROM product_packages) AS bytes").one();
+      if (totals.count >= MAX_ARTIFACT_COUNT || totals.bytes + storedBytes > MAX_ARTIFACT_TOTAL_BYTES) {
+        return json({ error: "Artifact storage limit reached. Ask the owner to remove an existing artifact before saving another.", reason_code: "artifact_storage_limit_reached", max_artifacts: MAX_ARTIFACT_COUNT, max_total_bytes: MAX_ARTIFACT_TOTAL_BYTES }, 429);
+      }
+      const revisionRow = this.ctx.storage.sql.exec<{ revision: number }>("SELECT COALESCE(MAX(revision),0) AS revision FROM product_packages WHERE product_id=?", validation.package.product.product_id).one();
+      const revision = revisionRow.revision + 1;
+      this.ctx.storage.sql.exec("INSERT INTO product_packages (id,product_id,revision,schema_version,content,bytes,created_at,idempotency_key,sha256) VALUES (?,?,?,?,?,?,?,?,?)",
+        packageId, validation.package.product.product_id, revision, validation.package.schema, canonical, storedBytes, now, body.idempotency_key, digest);
+      return json({ stored: true, duplicate: false, package: { id: packageId, product_id: validation.package.product.product_id, revision, schema_version: validation.package.schema, status: validation.package.status, created_at: now, bytes: storedBytes, sha256: digest } }, 201);
+    }
+
+    const packageMatch = url.pathname.match(/^\/v1\/product-packages\/([0-9a-f-]{36})$/i);
+    if (request.method === "GET" && packageMatch) {
+      const row = this.ctx.storage.sql.exec<ProductPackageRow>("SELECT * FROM product_packages WHERE id=? LIMIT 1", packageMatch[1]).toArray()[0];
+      if (!row) return json({ error: "Product package not found." }, 404);
+      const digest = await sha256Hex(row.content);
+      let parsed: unknown;
+      try { parsed = JSON.parse(row.content); } catch { return json({ error: "Stored product package is corrupt.", reason_code: "product_package_integrity_mismatch" }, 500); }
+      const validation = validateProductPackage(parsed);
+      if (digest !== row.sha256 || !validation.valid || validation.canonicalJson !== row.content) {
+        return json({ error: "Stored product package integrity check failed.", reason_code: "product_package_integrity_mismatch" }, 500);
+      }
+      return json({ package: validation.package, metadata: { id: row.id, product_id: row.product_id, revision: row.revision, schema_version: row.schema_version, created_at: row.created_at, bytes: row.bytes, sha256: digest } });
+    }
+
+    if (request.method === "GET" && url.pathname === "/v1/owner/product-packages") {
+      const limit = boundedLimit(url.searchParams.get("limit"), 20);
+      const packages = this.ctx.storage.sql.exec<ProductPackageRow>(
+        "SELECT p.id,p.product_id,p.revision,p.schema_version,p.content,p.bytes,p.created_at,p.idempotency_key,p.sha256 FROM product_packages p ORDER BY p.created_at DESC,p.revision DESC LIMIT ?", limit
+      ).toArray().map(row => {
+        let status = "corrupt";
+        try {
+          const parsed = JSON.parse(row.content);
+          const validation = validateProductPackage(parsed);
+          if (validation.valid && validation.canonicalJson === row.content) status = validation.package.status;
+        } catch { /* Keep corrupt records visible without trusting their contents. */ }
+        return { id: row.id, product_id: row.product_id, revision: row.revision, schema_version: row.schema_version, status, created_at: row.created_at, bytes: row.bytes, sha256: row.sha256 };
+      });
+      return json({ packages });
+    }
+
+    const ownerPackageMatch = url.pathname.match(/^\/v1\/owner\/product-packages\/([0-9a-f-]{36})$/i);
+    if (request.method === "GET" && ownerPackageMatch) {
+      const row = this.ctx.storage.sql.exec<ProductPackageRow>("SELECT * FROM product_packages WHERE id=? LIMIT 1", ownerPackageMatch[1]).toArray()[0];
+      if (!row) return json({ error: "Product package not found." }, 404);
+      const digest = await sha256Hex(row.content);
+      let parsed: unknown;
+      try { parsed = JSON.parse(row.content); } catch { return json({ error: "Stored product package is corrupt.", reason_code: "product_package_integrity_mismatch" }, 500); }
+      const validation = validateProductPackage(parsed);
+      if (digest !== row.sha256 || !validation.valid || validation.canonicalJson !== row.content) {
+        return json({ error: "Stored product package integrity check failed.", reason_code: "product_package_integrity_mismatch" }, 500);
+      }
+      return json({ package: validation.package, metadata: { id: row.id, product_id: row.product_id, revision: row.revision, schema_version: row.schema_version, created_at: row.created_at, bytes: row.bytes, sha256: digest } });
+    }
+
+    const ownerPackageDeleteMatch = url.pathname.match(/^\/v1\/owner\/product-packages\/([0-9a-f-]{36})\/delete$/i);
+    if (request.method === "POST" && ownerPackageDeleteMatch) {
+      const deleted = this.ctx.storage.sql.exec<{ id: string }>("DELETE FROM product_packages WHERE id=? RETURNING id", ownerPackageDeleteMatch[1]).toArray();
+      return deleted.length === 1 ? json({ id: ownerPackageDeleteMatch[1], deleted: true }) : json({ error: "Product package not found." }, 404);
+    }
+
     if (request.method === "POST" && url.pathname === "/v1/artifacts/csv") {
       const body = await readBody(request, MAX_ARTIFACT_REQUEST_BYTES);
       if (!body || Object.keys(body).some(key => !["name", "content", "idempotency_key"].includes(key)) ||
