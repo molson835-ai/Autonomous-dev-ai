@@ -26,8 +26,13 @@ test("verified owner can start approved-goal work directly from Eve chat", () =>
     "Report that the task was queued, not that work has started",
     "Product-first revenue mission",
     "create_csv_artifact",
-    "The owner decides whether to publish",
   ]) assert.ok(instructions.includes(required), `missing direct-chat rule: ${required}`);
+  assert.match(instructions, /owner reviews and decides whether to publish/i,
+    "the owner must retain the publish decision");
+  assert.match(instructions, /owner handles all publication/i,
+    "publication must remain owner-operated");
+  assert.match(instructions, /Eve does not sell, contact prospects or customers, publish offers/i,
+    "Eve must not perform customer-facing or publishing actions");
   assert.match(taskTool, /verified owner requests work inside the exact active goal/);
   assert.match(taskTool, /schedules its Durable Object wake-up/);
   assert.match(taskTool, /research, planning, development, testing, documentation, maintenance, market validation, pricing, and marketing preparation/);
