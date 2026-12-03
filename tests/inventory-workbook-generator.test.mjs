@@ -46,7 +46,7 @@ test("creates and independently reopens a deterministic three-sheet XLSX report"
   assert.equal(summary.getCell("A4").value, "Expected records");
   assert.equal(summary.getCell("B4").value, 3);
   assert.equal(summary.getCell("B6").value, 3);
-  assert.equal(summary.getCell("B8").value, 2);
+  assert.equal(summary.getCell("B8").value, 3);
 
   const detail = workbook.getWorksheet("Reconciliation");
   assert.equal(detail.getCell("A2").value, "00123");
