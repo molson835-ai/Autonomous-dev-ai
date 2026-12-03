@@ -104,3 +104,16 @@ test("Worker authorization excludes commercial and customer-facing task types", 
     }
   }
 });
+
+
+test("legacy first-$100 identifiers do not grant customer-facing or commercial authority", async () => {
+  const instructions = await readFile(new URL("../../agent/instructions.md", import.meta.url), "utf8");
+  const scheduleDocs = await readFile(new URL("../../docs/phase-4-scheduled-work-loop.md", import.meta.url), "utf8");
+  for (const source of [instructions, scheduleDocs]) {
+    assert.match(source, /owner[- ]only/i);
+    assert.match(source, /does not authorize|does not grant|not authorize|outside Eve's current mission/i);
+    assert.doesNotMatch(source, /owner has (?:explicitly )?authorized truthful prospect contact/i);
+    assert.doesNotMatch(source, /owner has delegated.*(?:outreach|fulfillment)/i);
+    assert.doesNotMatch(source, /owner's first-\$100 delegation authorizes/i);
+  }
+});
