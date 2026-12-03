@@ -127,6 +127,7 @@ test("rejects malformed URLs, timestamps, UUIDs, hashes, and currency values", (
   const cases = [
     packageValue => { packageValue.evidence[0].url = "http://example.com"; },
     packageValue => { packageValue.created_at = "2026-12-02T12:00:00-05:00"; },
+    packageValue => { packageValue.created_at = "2026-02-30T12:00:00Z"; },
     packageValue => { packageValue.product.product_id = "not-a-uuid"; },
     packageValue => { packageValue.product.output.sha256 = "abc"; },
     packageValue => { packageValue.listing_draft.suggested_price.amount = "-1.00"; },
