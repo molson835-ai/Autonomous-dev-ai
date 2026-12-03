@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   extractPageText,
   fetchResearchSources,
+  PUBLIC_RESEARCH_HOSTS,
   validateResearchUrl,
 } from "../../agent/research/sources.ts";
 
@@ -82,6 +83,19 @@ test("rejects non-document content types", async () => {
   assert.match(results[0].error, /content type/);
 });
 
+test("accepts application/xhtml+xml source responses", async () => {
+  const results = await fetchResearchSources(
+    ["https://developer.mozilla.org/xhtml"],
+    "XHTML response",
+    async () => response("<html><title>XHTML docs</title><main>Valid XHTML content</main></html>", {
+      contentType: "application/xhtml+xml; charset=utf-8",
+    }),
+  );
+  assert.equal(results[0].status, 200);
+  assert.equal(results[0].title, "XHTML docs");
+  assert.match(results[0].excerpt, /Valid XHTML content/);
+});
+
 test("deduplicates URLs and caps the source list at five", async () => {
   let calls = 0;
   const urls = [
@@ -127,4 +141,50 @@ test("selects topic-relevant passages and marks oversized partial responses", as
   assert.equal(partial[0].truncated, true);
   assert.equal(partial[0].diagnostic, "partial-response-size-limit");
   assert.ok(partial[0].excerpt.length <= 8_000);
+});
+
+
+test("includes only the newly approved exact public research hosts", () => {
+  for (const host of ["irs.gov", "www.irs.gov", "help.etsy.com", "help.shopify.com"]) {
+    assert.ok(PUBLIC_RESEARCH_HOSTS.includes(host), host);
+    assert.equal(validateResearchUrl(`https://${host}/`, PUBLIC_RESEARCH_HOSTS).hostname, host);
+  }
+  assert.throws(() => validateResearchUrl("https://evil-irs.gov/", PUBLIC_RESEARCH_HOSTS));
+});
+
+test("sends the documented Eve research user-agent", async () => {
+  let received;
+  await fetchResearchSources(["https://developer.mozilla.org/ua"], "agent", async (_url, options) => {
+    received = options.headers["user-agent"];
+    return response("ok", { contentType: "text/plain" });
+  });
+  assert.equal(received, "EveResearchBot/1.0 (+https://github.com/molson835-ai/Autonomous-dev-ai)");
+});
+
+test("cancels redirect and non-OK response bodies", async () => {
+  let redirectCancelled = false;
+  let failureCancelled = false;
+  const stream = (onCancel) => new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode("unused")); }, cancel() { onCancel(); } });
+  let calls = 0;
+  const redirect = await fetchResearchSources(["https://developer.mozilla.org/redirect"], "redirect", async () => {
+    calls += 1;
+    if (calls === 1) return new Response(stream(() => { redirectCancelled = true; }), { status: 302, headers: { location: "/final" } });
+    return response("ok", { contentType: "text/plain" });
+  });
+  assert.equal(redirect[0].status, 200);
+  assert.equal(redirectCancelled, true);
+  const failed = await fetchResearchSources(["https://developer.mozilla.org/missing-body"], "missing", async () =>
+    new Response(stream(() => { failureCancelled = true; }), { status: 503, headers: { "content-type": "text/plain" } }),
+  );
+  assert.equal(failed[0].status, 503);
+  assert.equal(failureCancelled, true);
+});
+
+test("returns selected relevant passages in original document order", async () => {
+  const first = "JavaScript provides a useful language feature for building reliable applications and tools.";
+  const second = "Promises in JavaScript provide asynchronous composition and support reliable error handling.";
+  const results = await fetchResearchSources(["https://developer.mozilla.org/order"], "JavaScript promises reliable", async () =>
+    response(`<main><p>${first}</p><p>${second}</p></main>`),
+  );
+  assert.ok(results[0].excerpt.indexOf(first) < results[0].excerpt.indexOf(second));
 });
