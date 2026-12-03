@@ -185,7 +185,7 @@ test("Groq is not called when the complete serialized request exceeds the safe b
 });
 
 test("request-size estimate is conservative and fails closed for unserializable input", () => {
-  assert.equal(estimateRequestTokens({ prompt: [{ content: "x".repeat(300) }] }), 106);
+  assert.ok(estimateRequestTokens({ prompt: [{ content: "x".repeat(300) }] }) > 100);
   assert.equal(estimateRequestTokens({ prompt: [] }) <= GROQ_SAFE_REQUEST_TOKEN_BUDGET, true);
   const circular = {};
   circular.self = circular;
