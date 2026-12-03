@@ -1,5 +1,5 @@
 export const APPROVED_RESEARCH_HOSTS=["developer.mozilla.org","tc39.es","owasp.org","developers.cloudflare.com","vercel.com"] as const;
-export const PUBLIC_RESEARCH_HOSTS=["sba.gov","www.sba.gov","bls.gov","www.bls.gov","census.gov","www.census.gov","data.census.gov","ftc.gov","www.ftc.gov","score.org","www.score.org","shopify.com","www.shopify.com","squareup.com","www.squareup.com","stripe.com","www.stripe.com","quickbooks.intuit.com","irs.gov","www.irs.gov","help.gumroad.com","help.etsy.com","help.shopify.com","reddit.com","www.reddit.com","news.ycombinator.com","g2.com","www.g2.com","capterra.com","www.capterra.com","trustpilot.com","www.trustpilot.com"] as const;
+export const PUBLIC_RESEARCH_HOSTS=["sba.gov","www.sba.gov","bls.gov","www.bls.gov","census.gov","www.census.gov","data.census.gov","ftc.gov","www.ftc.gov","score.org","www.score.org","shopify.com","www.shopify.com","squareup.com","www.squareup.com","stripe.com","www.stripe.com","quickbooks.intuit.com","irs.gov","www.irs.gov","help.etsy.com","help.shopify.com","reddit.com","www.reddit.com","news.ycombinator.com","g2.com","www.g2.com","capterra.com","www.capterra.com","trustpilot.com","www.trustpilot.com"] as const;
 export const MAX_SOURCE_BYTES=1_000_000;
 export const MAX_EXCERPT_CHARS=8_000;
 const MAX_REDIRECTS=3,REQUEST_TIMEOUT_MS=8_000;
