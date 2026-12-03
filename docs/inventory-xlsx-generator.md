@@ -4,7 +4,7 @@
 
 This step adds a deterministic in-memory XLSX generator for the inventory reconciliation engine from Phase 4.1. It uses ExcelJS 4.4.0, pinned exactly in `package.json`, under its MIT license.
 
-The generator is a library function only. It does not register itself as an available product generator, write package metadata, store workbook bytes, expose an HTTP route, deliver downloads, publish listings, contact customers, or handle payments.
+The generator is registered as `xlsx-inventory-checker` version `1.0.0` for the `xlsx` format in a runtime-neutral registry. The Cloudflare Worker uses that metadata only to validate package manifests; it does not import ExcelJS or execute the generator. This registration does not yet write package metadata, store workbook bytes, expose an HTTP generation/download route, or deliver downloads. It does not publish listings, contact customers, or handle payments.
 
 ## Input contract
 
@@ -55,7 +55,7 @@ These are internal implementation checks only. They do not establish customer va
 ## Not included
 
 - CSV or XLSX upload/parsing.
-- Product package registration or metadata persistence.
+- Product package creation workflow integration or metadata persistence from generated output.
 - Owner-authenticated generation/download route.
 - Owner Console UI.
 - Customer data or customer-facing claims.

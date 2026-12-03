@@ -4,6 +4,7 @@ import { isSafeMemoryText, normalizeMemoryQuery } from "../../../agent/lib/memor
 import { validateHtmlArtifact } from "../../../agent/lib/artifact-policy.mjs";
 import { validateCsvArtifact } from "../../../agent/lib/csv-artifact-policy.mjs";
 import { validateProductPackage } from "../../../agent/lib/product-package-policy.mjs";
+import { PRODUCT_GENERATOR_REGISTRY } from "../../../agent/lib/product-generator-registry.mjs";
 import { prepareResourceCandidate } from "../../../agent/resources/intake.mjs";
 import { ensureExperienceExternalIdColumn, findExperienceByExternalId } from "../../../agent/lib/memory-schema.mjs";
 import { createTaskRecord, isMissionAuthorizedTask, isTaskAuthorized, isApprovedGoalTaskInput, getApprovedGoal, isTaskLeaseExpired, selectNextTask, TASK_STATUS_VALUES, transitionTask } from "../../../agent/lib/task-lifecycle.mjs";
@@ -474,7 +475,7 @@ export class MemoryStore extends DurableObject<Env> {
           typeof body.idempotency_key !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.idempotency_key)) {
         return json({ error: "A valid package and UUID idempotency_key are required." }, 400);
       }
-      const validation = validateProductPackage(body.package);
+      const validation = validateProductPackage(body.package, { generators: PRODUCT_GENERATOR_REGISTRY });
       if (!validation.valid) return json({ error: "Product package validation failed.", errors: validation.errors }, 400);
       const canonical = validation.canonicalJson;
       const storedBytes = new TextEncoder().encode(canonical).byteLength;
@@ -507,7 +508,7 @@ export class MemoryStore extends DurableObject<Env> {
       const digest = await sha256Hex(row.content);
       let parsed: unknown;
       try { parsed = JSON.parse(row.content); } catch { return json({ error: "Stored product package is corrupt.", reason_code: "product_package_integrity_mismatch" }, 500); }
-      const validation = validateProductPackage(parsed);
+      const validation = validateProductPackage(parsed, { generators: PRODUCT_GENERATOR_REGISTRY });
       if (digest !== row.sha256 || !validation.valid || validation.canonicalJson !== row.content) {
         return json({ error: "Stored product package integrity check failed.", reason_code: "product_package_integrity_mismatch" }, 500);
       }
@@ -522,7 +523,7 @@ export class MemoryStore extends DurableObject<Env> {
         let status = "corrupt";
         try {
           const parsed = JSON.parse(row.content);
-          const validation = validateProductPackage(parsed);
+          const validation = validateProductPackage(parsed, { generators: PRODUCT_GENERATOR_REGISTRY });
           if (validation.valid && validation.canonicalJson === row.content) status = validation.package.status;
         } catch { /* Keep corrupt records visible without trusting their contents. */ }
         return { id: row.id, product_id: row.product_id, revision: row.revision, schema_version: row.schema_version, status, created_at: row.created_at, bytes: row.bytes, sha256: row.sha256 };
@@ -537,7 +538,7 @@ export class MemoryStore extends DurableObject<Env> {
       const digest = await sha256Hex(row.content);
       let parsed: unknown;
       try { parsed = JSON.parse(row.content); } catch { return json({ error: "Stored product package is corrupt.", reason_code: "product_package_integrity_mismatch" }, 500); }
-      const validation = validateProductPackage(parsed);
+      const validation = validateProductPackage(parsed, { generators: PRODUCT_GENERATOR_REGISTRY });
       if (digest !== row.sha256 || !validation.valid || validation.canonicalJson !== row.content) {
         return json({ error: "Stored product package integrity check failed.", reason_code: "product_package_integrity_mismatch" }, 500);
       }
