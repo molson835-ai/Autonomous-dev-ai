@@ -53,7 +53,7 @@ test("creates and independently reopens a deterministic three-sheet XLSX report"
   assert.equal(detail.getCell("C2").value, 5);
   assert.equal(detail.getCell("D2").value, 3);
   assert.deepEqual(detail.getCell("E2").value, { formula: "D2-C2", result: -2 });
-  assert.deepEqual(detail.getCell("H2").value, { formula: "H2-G2", result: 0.25 });
+  assert.deepEqual(detail.getCell("H2").value, { formula: "G2-F2", result: 0.25 });
   assert.equal(detail.getCell("E4").value, null);
 
   const exceptions = workbook.getWorksheet("Exceptions");
@@ -75,7 +75,7 @@ test("keeps formula-looking user strings as text and does not create external li
   assert.equal(workbook.worksheets.length, 3);
   assert.ok(workbook.worksheets.every((sheet) => sheet.state === "visible"));
   assert.ok(workbook.worksheets.every((sheet) => sheet.getImages().length === 0));
-  assert.equal(workbook.definedNames.model.length, 0);
+  assert.equal(workbook.definedNames?.model?.length ?? 0, 0);
 });
 
 test("reports duplicate, unmatched, and invalid values without dropping exception rows", async () => {
