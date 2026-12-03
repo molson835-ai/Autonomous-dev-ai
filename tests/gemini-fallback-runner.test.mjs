@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reserveOrRunWithGeminiFallback } from "../agent/lib/gemini-fallback-runner.mjs";
+import { reserveOrRunWithGeminiFallback, estimateRequestTokens, GROQ_SAFE_REQUEST_TOKEN_BUDGET } from "../agent/lib/gemini-fallback-runner.mjs";
 
 const localBudgetError = () => Object.assign(new Error("local budget reached"), {
   name: "EVEQuotaReservationError",
@@ -160,4 +160,34 @@ test("permanent Gemini authorization failures do not fall through to Groq", asyn
     params: {}, mode: "generate",
   }), /free model fallbacks are unavailable/);
   assert.equal(groqCalls, 0);
+});
+
+
+test("Groq is not called when the complete serialized request exceeds the safe budget", async () => {
+  let groqCalls = 0;
+  const oversizedParams = { prompt: [{ role: "user", content: "x".repeat(18_100) }] };
+  await assert.rejects(reserveOrRunWithGeminiFallback({
+    reserve: async () => { throw localBudgetError(); },
+    fallbackModel: {
+      doGenerate: async () => { throw Object.assign(new Error("429 rate limit"), { status: 429 }); },
+      doStream: async () => { throw new Error("unexpected stream"); },
+    },
+    secondaryFallbackModel: {
+      doGenerate: async () => { groqCalls++; return {}; },
+      doStream: async () => { groqCalls++; return {}; },
+    },
+    params: oversizedParams,
+    mode: "generate",
+  }), error => error.name === "EVEProviderFallbackError"
+    && /above the safe 6000-token request budget/.test(error.message)
+    && /no Groq request was sent/.test(error.message));
+  assert.equal(groqCalls, 0);
+});
+
+test("request-size estimate is conservative and fails closed for unserializable input", () => {
+  assert.equal(estimateRequestTokens({ prompt: [{ content: "x".repeat(300) }] }), 106);
+  assert.equal(estimateRequestTokens({ prompt: [] }) <= GROQ_SAFE_REQUEST_TOKEN_BUDGET, true);
+  const circular = {};
+  circular.self = circular;
+  assert.equal(estimateRequestTokens(circular), null);
 });
