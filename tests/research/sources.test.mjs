@@ -83,6 +83,19 @@ test("rejects non-document content types", async () => {
   assert.match(results[0].error, /content type/);
 });
 
+test("accepts application/xhtml+xml source responses", async () => {
+  const results = await fetchResearchSources(
+    ["https://developer.mozilla.org/xhtml"],
+    "XHTML response",
+    async () => response("<html><title>XHTML docs</title><main>Valid XHTML content</main></html>", {
+      contentType: "application/xhtml+xml; charset=utf-8",
+    }),
+  );
+  assert.equal(results[0].status, 200);
+  assert.equal(results[0].title, "XHTML docs");
+  assert.match(results[0].excerpt, /Valid XHTML content/);
+});
+
 test("deduplicates URLs and caps the source list at five", async () => {
   let calls = 0;
   const urls = [
