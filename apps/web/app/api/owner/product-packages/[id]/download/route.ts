@@ -62,12 +62,12 @@ export async function POST(
     return new Response(result.bytes, {
       status: 200,
       headers: {
-        "content-type": result.mediaType,
+        "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "content-disposition": 'attachment; filename="inventory-discrepancy-report.xlsx"',
         "content-length": String(result.bytes.byteLength),
         "x-content-type-options": "nosniff",
         "cache-control": "no-store, private",
-        "x-eve-output-sha256": result.sha256,
+        "x-eve-output-sha256": String(result.sha256),
       },
     });
   } catch {
