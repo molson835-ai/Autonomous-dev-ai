@@ -45,7 +45,8 @@ test("flags missing identifiers and all rows involved in duplicates without gues
   assert.equal(result.matched_identifier_count, 0);
   assert.equal(result.exception_counts.missing_identifier, 1);
   assert.equal(result.exception_counts.duplicate_identifier, 2);
-  assert.equal(result.exception_counts.unmatched_counted, 1);
+  assert.equal(result.exception_counts.ambiguous_identifier, 1);
+  assert.equal(result.exception_counts.unmatched_counted, undefined);
 });
 
 test("flags blank and invalid quantities or costs rather than treating them as zero", () => {
