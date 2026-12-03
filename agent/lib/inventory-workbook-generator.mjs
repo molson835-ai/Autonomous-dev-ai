@@ -93,11 +93,15 @@ function addReconciliation(workbook, spec, reconciliation) {
       const countedColumn = expectedColumn + 1;
       const differenceColumn = expectedColumn + 2;
       values.push(comparison.expected, comparison.counted, null);
-      if (comparison.status === "equal" || comparison.status === "mismatch") {
+      if (comparison.status === "mismatch") {
         values[differenceColumn - 1] = {
           formula: columnLetter(countedColumn) + rowNumber + "-" + columnLetter(expectedColumn) + rowNumber,
           result: comparison.difference,
         };
+      } else if (comparison.status === "equal") {
+        // ExcelJS 4.4.0 does not round-trip a cached formula result of numeric zero.
+        // Store exact zero as a numeric value; mismatches retain a formula + cached result.
+        values[differenceColumn - 1] = 0;
       }
     }
     sheet.addRow(values);
@@ -251,13 +255,15 @@ export async function verifyInventoryWorkbook(bytes, reconciliation, spec, optio
           errors.push("Reconciliation values mismatch at row " + rowNumber + ".");
         }
         const cell = row.getCell(differenceColumn);
-        if (comparison.status === "equal" || comparison.status === "mismatch") {
+        if (comparison.status === "mismatch") {
           const expectedFormula = columnLetter(countedColumn) + rowNumber + "-" + columnLetter(expectedColumn) + rowNumber;
           const value = cell.value;
           if (!value || value.formula !== expectedFormula || value.result !== comparison.difference) {
             errors.push("Difference formula or cached result mismatch at row " + rowNumber + ": expected " + JSON.stringify({ formula: expectedFormula, result: comparison.difference }) + ", got " + JSON.stringify(value) + ".");
           }
           allowedFormulaCells.add("Reconciliation!" + cell.address);
+        } else if (comparison.status === "equal") {
+          if (cell.value !== 0) errors.push("Equal comparisons must store an exact numeric zero at row " + rowNumber + ".");
         } else if (cell.value !== null && cell.value !== undefined) {
           errors.push("Missing or invalid comparisons must not contain a difference formula.");
         }
