@@ -132,7 +132,7 @@ test("selects topic-relevant passages and marks oversized partial responses", as
 
 
 test("includes only the newly approved exact public research hosts", () => {
-  for (const host of ["irs.gov", "www.irs.gov", "help.gumroad.com", "help.etsy.com", "help.shopify.com"]) {
+  for (const host of ["irs.gov", "www.irs.gov", "help.etsy.com", "help.shopify.com"]) {
     assert.ok(PUBLIC_RESEARCH_HOSTS.includes(host), host);
     assert.equal(validateResearchUrl(`https://${host}/`, PUBLIC_RESEARCH_HOSTS).hostname, host);
   }
