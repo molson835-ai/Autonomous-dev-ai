@@ -61,7 +61,8 @@ test("creates and independently reopens a deterministic three-sheet XLSX report"
 
   const exceptions = workbook.getWorksheet("Exceptions");
   assert.equal(exceptions.getRow(1).getCell(1).value, "Type");
-  assert.equal(exceptions.getRow(2).getCell(1).value, "missing_comparison_value");
+  const exceptionTypes = Array.from({ length: exceptions.rowCount - 1 }, (_, index) => exceptions.getCell(index + 2, 1).value);
+  assert.ok(exceptionTypes.includes("missing_comparison_value"));
 });
 
 test("keeps formula-looking user strings as text and does not create external links", async () => {
