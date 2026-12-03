@@ -54,6 +54,12 @@ function timestamp(value, path, errors, nullable = false) {
     errors.push(path + " must be a valid ISO-8601 UTC timestamp ending in Z" + (nullable ? " or null." : "."));
     return null;
   }
+  const parsed = new Date(value);
+  const canonical = value.includes(".") ? parsed.toISOString() : parsed.toISOString().replace(".000Z", "Z");
+  if (canonical !== value) {
+    errors.push(path + " must be a real calendar timestamp, not a normalized invalid date.");
+    return null;
+  }
   return value;
 }
 
