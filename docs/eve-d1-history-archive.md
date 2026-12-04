@@ -17,13 +17,13 @@ This is an isolated Worker and D1 database. It does not add tables, migrations, 
 
 ## Data and security boundaries
 
-- Stores only text parts of completed `user` and `assistant` messages.
+- Stores only text parts of completed `user` and `assistant` messages, capped at 6,000 characters per message.
 - Does not store file attachments, images, tool arguments, tool results, system/developer instructions, or raw request payloads.
 - Rejects private-key blocks, bearer-token strings, and common API-key/password/secret patterns.
 - Owner authentication is enforced by the web route; the archive Worker separately requires its server-side bearer token.
 - No browser receives the archive token. The Worker does not enable CORS.
 - Writes are append-only and idempotent. There is no delete or update endpoint in this initial version.
-- A database trigger caps stored message-content bytes at 400,000,000 (400 MB). At the cap, writes fail closed with HTTP 507; no paid upgrade or automatic billing is triggered.
+- A database trigger caps stored message-content bytes at 350,000,000 bytes (350 MB). At the cap, writes fail closed with HTTP 507; no paid upgrade or automatic billing is triggered.
 
 ## Important limitation: archive is not prompt compaction
 
