@@ -2,6 +2,23 @@ import { isLocalNeuronBudgetFallback } from "./gemini-fallback-policy.mjs";
 
 let groqCircuitOpenUntil = 0;
 
+// Groq's reported 8k TPM ceiling applies to the complete request, not just the
+// latest user message. Keep a conservative local ceiling to leave room for
+// provider-side framing and output tokens. This is a preflight guard, not
+// conversation compaction: oversized requests stop instead of being retried.
+export const GROQ_SAFE_REQUEST_TOKEN_BUDGET = 6_000;
+export function estimateRequestTokens(params) {
+  try {
+    const serialized = JSON.stringify(params ?? {});
+    if (typeof serialized !== "string") return null;
+    // Three UTF-16 characters per token is intentionally conservative for
+    // mixed prose, JSON schemas, and tool definitions. It is not a tokenizer.
+    return Math.ceil(serialized.length / 3);
+  } catch {
+    return null;
+  }
+}
+
 export function createGeminiFallbackError(cause) {
   const error = new Error("EVE's Gemini free-tier fallback failed. Model work is paused.");
   error.name = "EVEGeminiFallbackError";
@@ -50,7 +67,16 @@ export async function reserveOrRunWithGeminiFallback({
       if (failure === "permanent" || Date.now() < groqCircuitOpenUntil) {
         throw createPausedError("EVE's free model fallbacks are unavailable. Work is paused; no retry or paid provider will be attempted.", geminiError);
       }
-      onSecondaryFallback?.({ reason: failure });
+      const estimatedTokens = estimateRequestTokens(params);
+      if (estimatedTokens === null || estimatedTokens > GROQ_SAFE_REQUEST_TOKEN_BUDGET) {
+        const message = estimatedTokens === null
+          ? "EVE paused before Groq because the request size could not be measured safely. Shorten the conversation or start a fresh session; no Groq request was sent."
+          : "EVE paused before Groq because the request is estimated at " + estimatedTokens
+            + " tokens, above the safe " + GROQ_SAFE_REQUEST_TOKEN_BUDGET
+            + "-token request budget. Start a fresh session or reduce carried context; no Groq request was sent.";
+        throw createPausedError(message, geminiError);
+      }
+      onSecondaryFallback?.({ reason: failure, estimatedTokens });
       try {
         result = mode === "generate"
           ? await secondaryFallbackModel.doGenerate(params)
