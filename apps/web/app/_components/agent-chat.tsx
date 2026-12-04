@@ -152,13 +152,27 @@ export function AgentChat({
     if (pending.length === 0) return;
     for (const message of pending) attemptedArchiveMessageIds.current.add(message.id);
     void (async () => {
-      for (let index = 0; index < pending.length; index += 12) {
-        const batch = pending.slice(index, index + 12);
+      const batches: typeof pending[] = [];
+      let batch: typeof pending = [];
+      for (const message of pending) {
+        const candidate = [...batch, message];
+        const candidateBytes = new TextEncoder().encode(
+          JSON.stringify({ session_id: activeSessionId, messages: candidate }),
+        ).byteLength;
+        if (batch.length > 0 && (candidate.length > 12 || candidateBytes > 40_000)) {
+          batches.push(batch);
+          batch = [message];
+        } else {
+          batch = candidate;
+        }
+      }
+      if (batch.length > 0) batches.push(batch);
+      for (const messages of batches) {
         try {
           await fetch("/api/history-archive", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ session_id: activeSessionId, messages: batch }),
+            body: JSON.stringify({ session_id: activeSessionId, messages }),
           });
         } catch {
           // Archive failure is intentionally non-blocking; a later session reload can retry.
