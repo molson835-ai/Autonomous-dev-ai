@@ -61,6 +61,7 @@ export function AgentChat({
   const [lastActivityAt, setLastActivityAt] = useState<number>();
   const [activityClock, setActivityClock] = useState(() => Date.now());
   const hasSubmittedMessage = useRef(false);
+  const attemptedArchiveMessageIds = useRef(new Set<string>());
   const replaceSessionRoute = (nextSessionId: string) => {
     if (sessionId !== undefined) return;
     // Framework routers (Next.js, TanStack Router) patch window.history; navigating
@@ -132,6 +133,39 @@ export function AgentChat({
   const hasConversationContent = sessionless || !isEmpty || errorMessage !== undefined;
   const showConversationLayout = isResuming || hasConversationContent;
   const activeSessionId = sessionId ?? agent.session?.sessionId;
+
+  // Archive completed text-only turns through the owner-authenticated server route.
+  // The archive is optional; it never blocks chat when its service is not configured.
+  useEffect(() => {
+    if (isBusy || turnOpen || !activeSessionId) return;
+    const pending = agent.messages.flatMap((message) => {
+      if ((message.role !== "user" && message.role !== "assistant") ||
+          attemptedArchiveMessageIds.current.has(message.id)) return [];
+      const text = message.parts
+        .filter((part) => part.type === "text")
+        .map((part) => part.type === "text" ? part.text : "")
+        .join("\n")
+        .trim()
+        .slice(0, 6000);
+      return text ? [{ id: message.id, role: message.role, content: text }] : [];
+    });
+    if (pending.length === 0) return;
+    for (const message of pending) attemptedArchiveMessageIds.current.add(message.id);
+    void (async () => {
+      for (let index = 0; index < pending.length; index += 12) {
+        const batch = pending.slice(index, index + 12);
+        try {
+          await fetch("/api/history-archive", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ session_id: activeSessionId, messages: batch }),
+          });
+        } catch {
+          // Archive failure is intentionally non-blocking; a later session reload can retry.
+        }
+      }
+    })();
+  }, [activeSessionId, agent.messages, isBusy, turnOpen]);
   // A session that ended outside eve never settles its requests, so they stay open, yet it
   // accepts no answer. Once the server says so, stop offering them.
   const sessionEnded =
