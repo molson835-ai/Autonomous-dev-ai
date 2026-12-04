@@ -152,7 +152,7 @@ export function AgentChat({
     if (pending.length === 0) return;
     for (const message of pending) attemptedArchiveMessageIds.current.add(message.id);
     void (async () => {
-      const batches: typeof pending[] = [];
+      const batches: Array<typeof pending> = [];
       let batch: typeof pending = [];
       for (const message of pending) {
         const candidate = [...batch, message];
