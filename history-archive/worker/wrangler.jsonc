@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "autonomous-dev-history-archive",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-11-01",
+  "d1_databases": [
+    {
+      "binding": "HISTORY_ARCHIVE",
+      "database_name": "autonomous-dev-history-archive",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
