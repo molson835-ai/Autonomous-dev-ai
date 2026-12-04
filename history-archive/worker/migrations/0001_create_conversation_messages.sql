@@ -13,3 +13,12 @@ CREATE INDEX IF NOT EXISTS conversation_messages_created
 
 CREATE INDEX IF NOT EXISTS conversation_messages_session_created
   ON conversation_messages(session_id, created_at DESC);
+
+-- Stop accepting writes before the D1 free database storage ceiling is approached.
+-- This is a hard cap, not an automatic paid-tier or billing transition.
+CREATE TRIGGER IF NOT EXISTS enforce_history_archive_content_cap
+BEFORE INSERT ON conversation_messages
+WHEN (SELECT COALESCE(SUM(length(content)), 0) FROM conversation_messages) + length(NEW.content) > 400000000
+BEGIN
+  SELECT RAISE(ABORT, 'history_archive_capacity_reached');
+END;
