@@ -3,16 +3,20 @@ export const AUTO_COMPACT_MIN_HISTORY_CHARS = 12_000;
 export const AUTO_COMPACT_RETRY_MESSAGE_INTERVAL = 4;
 
 export function estimateHistoryChars(messages) {
-  if (!Array.isArray(messages)) return 0;
-  return messages.reduce((total, message) => {
+  if (!Array.isArray(messages)) return Number.NaN;
+  let total = 0;
+  for (const message of messages) {
     try {
-      return total + JSON.stringify(message?.parts ?? []).length;
+      const serialized = JSON.stringify(message?.parts ?? []);
+      if (typeof serialized !== "string") return Number.NaN;
+      total += serialized.length;
+      if (!Number.isSafeInteger(total)) return Number.NaN;
     } catch {
-      // If a message cannot be measured safely, force the caller to use a
-      // separate explicit compact action rather than guessing its size.
-      return total;
+      // An incomplete measurement must never be interpreted as a small history.
+      return Number.NaN;
     }
-  }, 0);
+  }
+  return total;
 }
 
 export function shouldAutoCompact({
