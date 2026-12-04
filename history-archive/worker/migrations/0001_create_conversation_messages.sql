@@ -18,7 +18,8 @@ CREATE INDEX IF NOT EXISTS conversation_messages_session_created
 -- This is a hard cap, not an automatic paid-tier or billing transition.
 CREATE TRIGGER IF NOT EXISTS enforce_history_archive_content_cap
 BEFORE INSERT ON conversation_messages
-WHEN (SELECT COALESCE(SUM(length(content)), 0) FROM conversation_messages) + length(NEW.content) > 400000000
+WHEN NOT EXISTS (SELECT 1 FROM conversation_messages WHERE session_id = NEW.session_id AND message_id = NEW.message_id)
+  AND (SELECT COALESCE(SUM(length(content)), 0) FROM conversation_messages) + length(NEW.content) > 400000000
 BEGIN
   SELECT RAISE(ABORT, 'history_archive_capacity_reached');
 END;
