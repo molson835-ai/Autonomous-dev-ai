@@ -202,7 +202,7 @@ export function AgentChat({
     void agent.compact()
       .then(() => {
         lastCompactionMessageCount.current = agent.messages.length;
-        setContextCompactionNotice("Older conversation context was compacted.");
+        setContextCompactionNotice("Context compaction was requested; Eve will checkpoint the summary when complete.");
       })
       .catch(() => {
         // Failed compaction leaves the previous session history intact.
