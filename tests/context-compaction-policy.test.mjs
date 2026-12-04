@@ -40,8 +40,13 @@ test("automatic compaction does not repeat until additional messages arrive", ()
   }), true);
 });
 
-test("unmeasurable history is not treated as zero-sized input", () => {
+test("unmeasurable history fails closed instead of returning a partial size", () => {
   const circular = {};
   circular.self = circular;
-  assert.equal(estimateHistoryChars([{ parts: [circular] }]), 0);
+  assert.equal(Number.isNaN(estimateHistoryChars([{ parts: [circular] }])), true);
+  assert.equal(Number.isNaN(estimateHistoryChars(null)), true);
+  assert.equal(shouldAutoCompact({
+    messageCount: AUTO_COMPACT_MIN_MESSAGES + 4,
+    historyChars: estimateHistoryChars([{ parts: [circular] }]),
+  }), false);
 });
