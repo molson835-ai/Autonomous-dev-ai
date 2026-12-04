@@ -19,7 +19,7 @@ CREATE INDEX IF NOT EXISTS conversation_messages_session_created
 CREATE TRIGGER IF NOT EXISTS enforce_history_archive_content_cap
 BEFORE INSERT ON conversation_messages
 WHEN NOT EXISTS (SELECT 1 FROM conversation_messages WHERE session_id = NEW.session_id AND message_id = NEW.message_id)
-  AND (SELECT COALESCE(SUM(length(content)), 0) FROM conversation_messages) + length(NEW.content) > 400000000
+  AND (SELECT COALESCE(SUM(length(CAST(content AS BLOB))), 0) FROM conversation_messages) + length(CAST(NEW.content AS BLOB)) > 350000000
 BEGIN
   SELECT RAISE(ABORT, 'history_archive_capacity_reached');
 END;
