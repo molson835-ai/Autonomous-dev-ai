@@ -107,6 +107,9 @@ jobs:
       - name: Bundle Cloudflare memory Worker without deploying
         run: npx --yes wrangler@4 deploy --dry-run --config memory/worker/wrangler.jsonc
 
+      - name: Bundle isolated D1 history archive Worker without deploying
+        run: npx --yes wrangler@4 deploy --dry-run --config history-archive/worker/wrangler.jsonc
+
       - name: Install isolated Cloudflare Workers test dependencies
         # Pin the published plugin release; the floating range resolved to an unpublished 1.8.3 tarball.
         run: npm install --no-save --package-lock=false --no-audit --no-fund vitest@^4.1.0 @cloudflare/vitest-plugin@1.8.2
