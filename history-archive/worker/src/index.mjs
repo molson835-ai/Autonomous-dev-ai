@@ -77,7 +77,15 @@ export default {
       const statements = messages.map((message) => env.HISTORY_ARCHIVE.prepare(
         "INSERT OR IGNORE INTO conversation_messages (session_id, message_id, role, content, created_at) VALUES (?, ?, ?, ?, ?)"
       ).bind(body.session_id, message.id, message.role, message.content, now));
-      const results = await env.HISTORY_ARCHIVE.batch(statements);
+      let results;
+      try {
+        results = await env.HISTORY_ARCHIVE.batch(statements);
+      } catch (error) {
+        if (String(error).includes("history_archive_capacity_reached")) {
+          return json({ error: "Archive storage cap reached; no more history will be written." }, 507);
+        }
+        throw error;
+      }
       const inserted = results.reduce((sum, result) => sum + (result.meta?.changes ?? 0), 0);
       return json({ accepted: inserted, duplicates: messages.length - inserted });
     }
