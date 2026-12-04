@@ -33,7 +33,7 @@ import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import { cn } from "@/lib/utils";
 import { AgentMessage } from "./agent-message";
 import { WEB_CHAT_AGENT } from "@/app/eve-agent";
-import { estimateHistoryChars, shouldAutoCompact } from "@/agent/lib/context-compaction-policy.mjs";
+import { estimateHistoryChars, shouldAutoCompact } from "../../../../agent/lib/context-compaction-policy.mjs";
 import OwnerConsole from "@/app/owner/owner-console";
 
 const DEFAULT_AGENT_NAME = "eve-agent";
