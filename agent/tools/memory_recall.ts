@@ -1,6 +1,7 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { memoryRequest } from "../lib/memory-client";
+import { searchConversationArchive } from "../lib/history-archive-client";
 
 export default defineTool({
   description:
@@ -17,6 +18,19 @@ export default defineTool({
     }
     const params = new URLSearchParams({ limit: String(limit) });
     if (query?.trim()) params.set("q", query.trim());
-    return memoryRequest("v1/recall?" + params.toString());
+    const [memory, archive] = await Promise.all([
+      memoryRequest("v1/recall?" + params.toString())
+        .then((data) => ({ status: "available", data }))
+        .catch((error: unknown) => ({
+          status: "unavailable",
+          reason_code: error && typeof error === "object" && "reason_code" in error
+            ? String((error as { reason_code?: unknown }).reason_code ?? "memory_request_failed")
+            : "memory_request_failed",
+        })),
+      query?.trim()
+        ? searchConversationArchive(query.trim(), Math.min(limit, 8))
+        : Promise.resolve({ status: "not_queried", messages: [] }),
+    ]);
+    return { memory, history_archive: archive };
   },
 });
