@@ -37,6 +37,8 @@ test("creates and independently reopens a valid three-sheet XLSX report", async 
   assert.ok(Buffer.isBuffer(first.bytes));
   assert.equal(first.verification.valid, true);
   assert.deepEqual(first.verification.sheet_names, ["Summary", "Reconciliation", "Exceptions"]);
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(first.bytes);
   const secondWorkbook = new ExcelJS.Workbook();
   await secondWorkbook.xlsx.load(second.bytes);
   const snapshot = (book) => book.worksheets.map((sheet) => ({
@@ -50,9 +52,6 @@ test("creates and independently reopens a valid three-sheet XLSX report", async 
     ),
   }));
   assert.deepEqual(snapshot(workbook), snapshot(secondWorkbook));
-
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(first.bytes);
   const summary = workbook.getWorksheet("Summary");
   assert.equal(summary.getCell("A4").value, "Expected records");
   assert.equal(summary.getCell("B4").value, 3);
