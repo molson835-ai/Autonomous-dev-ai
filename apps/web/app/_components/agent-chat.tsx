@@ -56,7 +56,7 @@ export function AgentChat({
     readonly historyChars: number;
     readonly sessionChanged: boolean | null;
   }>({ status: "not-triggered", messageCount: 0, historyChars: 0, sessionChanged: null });
-  const observedSessionId = useRef<string>();
+  const observedSessionId = useRef<string | undefined>(undefined);
 
   // OAuth callbacks return to the chat route with a result query. Reopen the
   // owner workspace so its session check can display the success or failure.
