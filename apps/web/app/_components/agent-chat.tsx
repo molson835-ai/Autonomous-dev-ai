@@ -311,7 +311,7 @@ export function AgentChat({
     <main className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
       <ChatHeader canStartNewChat={activeSessionId !== undefined} onOwnerWorkspace={() => setShowOwnerWorkspace(value => !value)} />
       {contextCompactionNotice ? <p role="status" className="px-4 py-1 text-center text-xs text-muted-foreground">{contextCompactionNotice}</p> : null}
-      <details className="mx-auto w-full max-w-3xl px-4 pb-1 text-xs text-muted-foreground">
+      <details className="mx-auto mt-14 w-full max-w-3xl px-4 pb-1 text-xs text-muted-foreground">
         <summary className="cursor-pointer">Compaction diagnostics (this page only)</summary>
         <div className="grid gap-1 py-2" aria-live="polite">
           <p>Session present: {activeSessionId ? "yes" : "no"}</p>
