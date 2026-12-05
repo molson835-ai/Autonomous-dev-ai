@@ -49,6 +49,14 @@ export function AgentChat({
   const [cancellationError, setCancellationError] = useState<string>();
   const [showOwnerWorkspace, setShowOwnerWorkspace] = useState(false);
   const [contextCompactionNotice, setContextCompactionNotice] = useState<string>();
+  const [compactionDiagnostics, setCompactionDiagnostics] = useState<{
+    readonly status: "not-triggered" | "requested" | "failed";
+    readonly attemptedAt?: string;
+    readonly messageCount: number;
+    readonly historyChars: number;
+    readonly sessionChanged: boolean | null;
+  }>({ status: "not-triggered", messageCount: 0, historyChars: 0, sessionChanged: null });
+  const observedSessionId = useRef<string | undefined>(undefined);
 
   // OAuth callbacks return to the chat route with a result query. Reopen the
   // owner workspace so its session check can display the success or failure.
@@ -89,6 +97,15 @@ export function AgentChat({
           },
     resume: sessionId !== undefined,
     onSessionChange(session) {
+      if (session !== undefined) {
+        const previousSessionId = observedSessionId.current;
+        if (previousSessionId !== undefined && previousSessionId !== session.sessionId) {
+          setCompactionDiagnostics((current) => ({ ...current, sessionChanged: true }));
+        } else if (previousSessionId === undefined) {
+          setCompactionDiagnostics((current) => ({ ...current, sessionChanged: false }));
+        }
+        observedSessionId.current = session.sessionId;
+      }
       if (hasSubmittedMessage.current && session !== undefined) {
         replaceSessionRoute(session.sessionId);
       }
@@ -191,23 +208,33 @@ export function AgentChat({
   useEffect(() => {
     if (isBusy || turnOpen || isResuming || !activeSessionId || contextCompactionInFlight.current) return;
     const historyChars = estimateHistoryChars(agent.messages);
+    const messageCount = agent.messages.length;
     if (!shouldAutoCompact({
-      messageCount: agent.messages.length,
+      messageCount,
       historyChars,
       lastCompactionMessageCount: lastCompactionMessageCount.current,
     })) return;
 
     contextCompactionInFlight.current = true;
+    setCompactionDiagnostics((current) => ({
+      ...current,
+      status: "requested",
+      attemptedAt: new Date().toISOString(),
+      messageCount,
+      historyChars,
+    }));
     setContextCompactionNotice("Compacting older conversation context…");
     void agent.compact()
       .then(() => {
-        lastCompactionMessageCount.current = agent.messages.length;
-        setContextCompactionNotice("Context compaction was requested; Eve will checkpoint the summary when complete.");
+        lastCompactionMessageCount.current = messageCount;
+        setCompactionDiagnostics((current) => ({ ...current, status: "requested" }));
+        setContextCompactionNotice("Compaction request accepted; server checkpoint completion is not confirmed by this client.");
       })
       .catch(() => {
         // Failed compaction leaves the previous session history intact.
-        lastCompactionMessageCount.current = agent.messages.length;
-        setContextCompactionNotice("Context compaction did not complete; existing history was preserved.");
+        lastCompactionMessageCount.current = messageCount;
+        setCompactionDiagnostics((current) => ({ ...current, status: "failed" }));
+        setContextCompactionNotice("Context compaction request failed; existing history was preserved.");
       })
       .finally(() => {
         contextCompactionInFlight.current = false;
@@ -284,6 +311,21 @@ export function AgentChat({
     <main className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
       <ChatHeader canStartNewChat={activeSessionId !== undefined} onOwnerWorkspace={() => setShowOwnerWorkspace(value => !value)} />
       {contextCompactionNotice ? <p role="status" className="px-4 py-1 text-center text-xs text-muted-foreground">{contextCompactionNotice}</p> : null}
+      <details className="mx-auto w-full max-w-3xl px-4 pb-1 text-xs text-muted-foreground">
+        <summary className="cursor-pointer">Compaction diagnostics (this page only)</summary>
+        <div className="grid gap-1 py-2" aria-live="polite">
+          <p>Session present: {activeSessionId ? "yes" : "no"}</p>
+          <p>Session changed during this page: {compactionDiagnostics.sessionChanged === null ? "not observed" : compactionDiagnostics.sessionChanged ? "yes" : "no"}</p>
+          <p>Current messages: {agent.messages.length}</p>
+          <p>Measured serialized history characters: {Number.isFinite(estimateHistoryChars(agent.messages)) ? estimateHistoryChars(agent.messages) : "unavailable"}</p>
+          <p>Last automatic compaction attempt: {compactionDiagnostics.status}</p>
+          <p>Attempt time: {compactionDiagnostics.attemptedAt ?? "none"}</p>
+          <p>Counts at attempt: {compactionDiagnostics.status === "not-triggered" ? "none" : compactionDiagnostics.messageCount}</p>
+          <p>History characters at attempt: {compactionDiagnostics.status === "not-triggered" ? "none" : compactionDiagnostics.historyChars}</p>
+          <p>Checkpoint completion: not observable from this client.</p>
+          <p>Diagnostics are held in page memory only; no conversation content or session ID is recorded.</p>
+        </div>
+      </details>
       {showOwnerWorkspace ? (
         <section className="fixed inset-0 z-30 overflow-y-auto bg-background pt-14" aria-label="Eve owner workspace">
           <div className="sticky top-0 z-10 flex justify-end border-b bg-background px-4 py-2">
