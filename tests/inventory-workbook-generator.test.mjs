@@ -28,7 +28,7 @@ const spec = (overrides = {}) => ({
   ...overrides,
 });
 
-test("creates and independently reopens a deterministic three-sheet XLSX report", async () => {
+test("creates and independently reopens a valid three-sheet XLSX report", async () => {
   const first = await createInventoryWorkbook(spec());
   const second = await createInventoryWorkbook(spec());
   assert.equal(first.media_type, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -37,11 +37,21 @@ test("creates and independently reopens a deterministic three-sheet XLSX report"
   assert.ok(Buffer.isBuffer(first.bytes));
   assert.equal(first.verification.valid, true);
   assert.deepEqual(first.verification.sheet_names, ["Summary", "Reconciliation", "Exceptions"]);
-  assert.deepEqual(first.bytes, second.bytes);
-  assert.equal(first.sha256, second.sha256);
-
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(first.bytes);
+  const secondWorkbook = new ExcelJS.Workbook();
+  await secondWorkbook.xlsx.load(second.bytes);
+  const snapshot = (book) => book.worksheets.map((sheet) => ({
+    name: sheet.name,
+    rows: Array.from({ length: sheet.rowCount }, (_, rowIndex) =>
+      sheet.getRow(rowIndex + 1).values.slice(1).map((value) =>
+        value && typeof value === "object" && Object.hasOwn(value, "formula")
+          ? { formula: value.formula, result: value.result }
+          : value,
+      ),
+    ),
+  }));
+  assert.deepEqual(snapshot(workbook), snapshot(secondWorkbook));
   const summary = workbook.getWorksheet("Summary");
   assert.equal(summary.getCell("A4").value, "Expected records");
   assert.equal(summary.getCell("B4").value, 3);

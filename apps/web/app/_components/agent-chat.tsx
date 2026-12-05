@@ -33,6 +33,7 @@ import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
 import { cn } from "@/lib/utils";
 import { AgentMessage } from "./agent-message";
 import { WEB_CHAT_AGENT } from "@/app/eve-agent";
+import { estimateHistoryChars, shouldAutoCompact } from "../../../../agent/lib/context-compaction-policy.mjs";
 import OwnerConsole from "@/app/owner/owner-console";
 
 const DEFAULT_AGENT_NAME = "eve-agent";
@@ -47,6 +48,7 @@ export function AgentChat({
 }) {
   const [cancellationError, setCancellationError] = useState<string>();
   const [showOwnerWorkspace, setShowOwnerWorkspace] = useState(false);
+  const [contextCompactionNotice, setContextCompactionNotice] = useState<string>();
 
   // OAuth callbacks return to the chat route with a result query. Reopen the
   // owner workspace so its session check can display the success or failure.
@@ -62,6 +64,8 @@ export function AgentChat({
   const [activityClock, setActivityClock] = useState(() => Date.now());
   const hasSubmittedMessage = useRef(false);
   const attemptedArchiveMessageIds = useRef(new Set<string>());
+  const contextCompactionInFlight = useRef(false);
+  const lastCompactionMessageCount = useRef(0);
   const replaceSessionRoute = (nextSessionId: string) => {
     if (sessionId !== undefined) return;
     // Framework routers (Next.js, TanStack Router) patch window.history; navigating
@@ -180,6 +184,35 @@ export function AgentChat({
       }
     })();
   }, [activeSessionId, agent.messages, isBusy, turnOpen]);
+
+  // Eve's native compact operation writes a durable summary checkpoint. It
+  // preserves system instructions and tools; unlike clearing history, it does
+  // not reset the session or discard its durable state.
+  useEffect(() => {
+    if (isBusy || turnOpen || isResuming || !activeSessionId || contextCompactionInFlight.current) return;
+    const historyChars = estimateHistoryChars(agent.messages);
+    if (!shouldAutoCompact({
+      messageCount: agent.messages.length,
+      historyChars,
+      lastCompactionMessageCount: lastCompactionMessageCount.current,
+    })) return;
+
+    contextCompactionInFlight.current = true;
+    setContextCompactionNotice("Compacting older conversation context…");
+    void agent.compact()
+      .then(() => {
+        lastCompactionMessageCount.current = agent.messages.length;
+        setContextCompactionNotice("Context compaction was requested; Eve will checkpoint the summary when complete.");
+      })
+      .catch(() => {
+        // Failed compaction leaves the previous session history intact.
+        lastCompactionMessageCount.current = agent.messages.length;
+        setContextCompactionNotice("Context compaction did not complete; existing history was preserved.");
+      })
+      .finally(() => {
+        contextCompactionInFlight.current = false;
+      });
+  }, [activeSessionId, agent, agent.messages, isBusy, isResuming, turnOpen]);
   // A session that ended outside eve never settles its requests, so they stay open, yet it
   // accepts no answer. Once the server says so, stop offering them.
   const sessionEnded =
@@ -250,6 +283,7 @@ export function AgentChat({
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
       <ChatHeader canStartNewChat={activeSessionId !== undefined} onOwnerWorkspace={() => setShowOwnerWorkspace(value => !value)} />
+      {contextCompactionNotice ? <p role="status" className="px-4 py-1 text-center text-xs text-muted-foreground">{contextCompactionNotice}</p> : null}
       {showOwnerWorkspace ? (
         <section className="fixed inset-0 z-30 overflow-y-auto bg-background pt-14" aria-label="Eve owner workspace">
           <div className="sticky top-0 z-10 flex justify-end border-b bg-background px-4 py-2">

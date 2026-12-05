@@ -26,6 +26,50 @@ function assertSpecShape(spec) {
   }
 }
 
+
+function normalizeZipTimestamps(input) {
+  const bytes = Buffer.from(input);
+  const minimumEndRecordLength = 22;
+  const searchStart = Math.max(0, bytes.length - minimumEndRecordLength - 0xffff);
+  let endRecord = -1;
+  for (let offset = bytes.length - minimumEndRecordLength; offset >= searchStart; offset -= 1) {
+    if (bytes.readUInt32LE(offset) === 0x06054b50) {
+      endRecord = offset;
+      break;
+    }
+  }
+  if (endRecord < 0) throw new Error("Generated XLSX is missing its ZIP directory record.");
+
+  const entryCount = bytes.readUInt16LE(endRecord + 10);
+  const centralDirectoryOffset = bytes.readUInt32LE(endRecord + 16);
+  if (entryCount === 0xffff || centralDirectoryOffset === 0xffffffff) {
+    throw new Error("Generated XLSX uses an unsupported ZIP64 directory.");
+  }
+
+  let offset = centralDirectoryOffset;
+  for (let index = 0; index < entryCount; index += 1) {
+    if (offset + 46 > bytes.length || bytes.readUInt32LE(offset) !== 0x02014b50) {
+      throw new Error("Generated XLSX contains an invalid ZIP directory entry.");
+    }
+    const nameLength = bytes.readUInt16LE(offset + 28);
+    const extraLength = bytes.readUInt16LE(offset + 30);
+    const commentLength = bytes.readUInt16LE(offset + 32);
+    const localHeaderOffset = bytes.readUInt32LE(offset + 42);
+    if (localHeaderOffset + 30 > bytes.length || bytes.readUInt32LE(localHeaderOffset) !== 0x04034b50) {
+      throw new Error("Generated XLSX contains an invalid local ZIP entry.");
+    }
+
+    // ZIP stores timestamps at two-second precision. Fix both copies so identical
+    // workbook content produces identical bytes and SHA-256 values across runs.
+    bytes.writeUInt16LE(0, offset + 12);
+    bytes.writeUInt16LE(0x0021, offset + 14);
+    bytes.writeUInt16LE(0, localHeaderOffset + 10);
+    bytes.writeUInt16LE(0x0021, localHeaderOffset + 12);
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+  return bytes;
+}
+
 function columnLetter(index) {
   let value = index;
   let result = "";
@@ -324,7 +368,7 @@ export async function createInventoryWorkbook(spec, options = {}) {
   addExceptions(workbook, reconciliation);
 
   const generated = await workbook.xlsx.writeBuffer();
-  const bytes = Buffer.from(generated);
+  const bytes = normalizeZipTimestamps(generated);
   if (bytes.length === 0 || bytes.length > MAX_OUTPUT_BYTES) {
     throw new RangeError("Generated workbook must be non-empty and no larger than 5 MiB.");
   }
