@@ -15,3 +15,7 @@ If compaction fails before a checkpoint, Eve retains the previous history. The c
 This reduces accumulated conversation history on longer sessions. It does not reduce the fixed system instructions or tool schemas, and therefore does not guarantee that a first-turn request or a request with oversized static context will fit Groq's 8,000 TPM limit. The 6,000-token preflight guard remains fail-closed. The compaction operation itself may use the configured model and must be verified in runtime before treating the TPM issue as resolved.
 
 The separate D1 archive remains optional and independently gated. It is not required for native Eve compaction.
+
+## Checkpoint confirmation
+
+The web chat treats the return from `agent.compact()` as request acceptance only. It then reads the returned delivery stream and looks for `context.settled` with `kind: "compaction"`. Only `outcome: "completed"` is displayed as a confirmed checkpoint. A failed outcome is reported as a failure; an unreadable or missing terminal event remains unconfirmed. The diagnostic is page-local and does not record conversation content or the session ID.
