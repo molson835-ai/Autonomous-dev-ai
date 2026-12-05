@@ -50,7 +50,7 @@ export function AgentChat({
   const [showOwnerWorkspace, setShowOwnerWorkspace] = useState(false);
   const [contextCompactionNotice, setContextCompactionNotice] = useState<string>();
   const [compactionDiagnostics, setCompactionDiagnostics] = useState<{
-    readonly status: "not-triggered" | "requested" | "failed";
+    readonly status: "not-triggered" | "requested" | "completed" | "failed" | "unconfirmed";
     readonly attemptedAt?: string;
     readonly messageCount: number;
     readonly historyChars: number;
@@ -225,16 +225,41 @@ export function AgentChat({
     }));
     setContextCompactionNotice("Compacting older conversation context…");
     void agent.compact()
-      .then(() => {
+      .then(async (delivery) => {
         lastCompactionMessageCount.current = messageCount;
-        setCompactionDiagnostics((current) => ({ ...current, status: "requested" }));
-        setContextCompactionNotice("Compaction request accepted; server checkpoint completion is not confirmed by this client.");
+        let checkpointOutcome: "completed" | "failed" | "cancelled" | "interrupted" | undefined;
+        try {
+          for await (const event of delivery.stream()) {
+            if (event.type === "context.settled" && event.data.kind === "compaction") {
+              checkpointOutcome = event.data.outcome;
+            }
+          }
+        } catch {
+          // Acceptance is not completion. Keep the distinction if the event stream is unreadable.
+          setCompactionDiagnostics((current) => ({ ...current, status: "unconfirmed" }));
+          setContextCompactionNotice("Compaction request accepted; checkpoint completion could not be verified from the event stream.");
+          return;
+        }
+
+        if (checkpointOutcome === "completed") {
+          setCompactionDiagnostics((current) => ({ ...current, status: "completed" }));
+          setContextCompactionNotice("Conversation checkpoint completed and was confirmed by Eve's server event.");
+        } else if (checkpointOutcome === "failed") {
+          setCompactionDiagnostics((current) => ({ ...current, status: "failed" }));
+          setContextCompactionNotice("Eve reported that conversation compaction failed; existing history was preserved.");
+        } else if (checkpointOutcome === "cancelled" || checkpointOutcome === "interrupted") {
+          setCompactionDiagnostics((current) => ({ ...current, status: "unconfirmed" }));
+          setContextCompactionNotice(`Compaction was ${checkpointOutcome}; no completed checkpoint was confirmed.`);
+        } else {
+          setCompactionDiagnostics((current) => ({ ...current, status: "unconfirmed" }));
+          setContextCompactionNotice("Compaction request settled without a matching checkpoint-completion event.");
+        }
       })
       .catch(() => {
-        // Failed compaction leaves the previous session history intact.
+        // A rejected control request is distinct from a server-confirmed checkpoint failure.
         lastCompactionMessageCount.current = messageCount;
         setCompactionDiagnostics((current) => ({ ...current, status: "failed" }));
-        setContextCompactionNotice("Context compaction request failed; existing history was preserved.");
+        setContextCompactionNotice("Compaction request failed before acceptance; existing history was preserved.");
       })
       .finally(() => {
         contextCompactionInFlight.current = false;
@@ -322,7 +347,7 @@ export function AgentChat({
           <p>Attempt time: {compactionDiagnostics.attemptedAt ?? "none"}</p>
           <p>Counts at attempt: {compactionDiagnostics.status === "not-triggered" ? "none" : compactionDiagnostics.messageCount}</p>
           <p>History characters at attempt: {compactionDiagnostics.status === "not-triggered" ? "none" : compactionDiagnostics.historyChars}</p>
-          <p>Checkpoint completion: not observable from this client.</p>
+          <p>Checkpoint completion: {compactionDiagnostics.status === "completed" ? "confirmed by Eve server event" : compactionDiagnostics.status === "failed" ? "failure reported" : compactionDiagnostics.status === "unconfirmed" ? "not confirmed" : compactionDiagnostics.status === "requested" ? "waiting for server event" : "not attempted"}.</p>
           <p>Diagnostics are held in page memory only; no conversation content or session ID is recorded.</p>
         </div>
       </details>
