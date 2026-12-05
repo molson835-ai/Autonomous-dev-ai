@@ -102,9 +102,9 @@ export function AgentChat({
         if (previousSessionId !== undefined && previousSessionId !== session.sessionId) {
           setCompactionDiagnostics((current) => ({ ...current, sessionChanged: true }));
         } else if (previousSessionId === undefined) {
-          observedSessionId.current = session.sessionId;
           setCompactionDiagnostics((current) => ({ ...current, sessionChanged: false }));
         }
+        observedSessionId.current = session.sessionId;
       }
       if (hasSubmittedMessage.current && session !== undefined) {
         replaceSessionRoute(session.sessionId);
@@ -213,14 +213,7 @@ export function AgentChat({
       messageCount,
       historyChars,
       lastCompactionMessageCount: lastCompactionMessageCount.current,
-    })) {
-      setCompactionDiagnostics((current) => ({
-        ...current,
-        messageCount,
-        historyChars: Number.isFinite(historyChars) ? historyChars : 0,
-      }));
-      return;
-    }
+    })) return;
 
     contextCompactionInFlight.current = true;
     setCompactionDiagnostics((current) => ({
