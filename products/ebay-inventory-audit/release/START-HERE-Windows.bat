@@ -11,8 +11,11 @@ if errorlevel 1 (
   exit /b 1
 )
 echo Starting a private local web server on this computer...
-echo Keep this window open while using the tool.
 echo Your CSV files are processed in your browser and are not uploaded.
+echo A separate minimized server window will stay open while you use the tool.
+start "Listing Stock Check server" /min py -3 -m http.server 8000 --bind 127.0.0.1
+timeout /t 2 /nobreak >nul
 start "" http://127.0.0.1:8000/products/ebay-inventory-audit/
-py -3 -m http.server 8000 --bind 127.0.0.1
+echo.
+echo To stop the server, close the minimized server window.
 pause
