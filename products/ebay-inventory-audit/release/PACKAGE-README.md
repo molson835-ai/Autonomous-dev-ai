@@ -15,7 +15,7 @@ Windows requires Python 3. If the launcher says Python is missing, install Pytho
 Open a terminal in the extracted `Listing-Stock-Check` folder and run:
 
 ```sh
-sh products/ebay-inventory-audit/release/START-HERE-Mac-Linux.sh
+sh ./START-HERE-Mac-Linux.sh
 ```
 
 ## Included
