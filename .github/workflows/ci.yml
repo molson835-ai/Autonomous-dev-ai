@@ -139,6 +139,83 @@ jobs:
       - name: Test research safeguards and calculator evaluation
         run: node --test tests/research/*.test.mjs
 
+
+  package-listing-stock-check:
+    name: Test and build downloadable Listing & Stock Check ZIP
+    if: github.head_ref == 'package/listing-stock-check-download' || github.ref_name == 'package/listing-stock-check-download'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out package branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run repository tests
+        run: npm test
+
+      - name: Verify bundled sample pair and issue-report CSV
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFile } from 'node:fs/promises';
+          import { reconcileCsv, issuesToCsv } from './products/ebay-inventory-audit/reconcile.mjs';
+          const active = await readFile('./products/ebay-inventory-audit/samples/sample-active-listings.csv', 'utf8');
+          const inventory = await readFile('./products/ebay-inventory-audit/samples/sample-physical-inventory.csv', 'utf8');
+          const result = reconcileCsv(active, inventory);
+          assert.equal(result.summary.activeRows, 3);
+          assert.equal(result.summary.inventoryRows, 3);
+          assert.equal(result.summary.matchedSkus, 2);
+          assert.equal(result.summary.errors, 2);
+          assert.equal(result.summary.warnings, 1);
+          assert.deepEqual(new Set(result.issues.map(issue => issue.type)), new Set([
+            'quantity-mismatch', 'active-listing-without-stock', 'stock-not-listed'
+          ]));
+          const report = issuesToCsv(result.issues);
+          for (const type of ['quantity-mismatch', 'active-listing-without-stock', 'stock-not-listed']) {
+            assert.ok(report.includes(type), `Issue report missing ${type}`);
+          }
+          console.log('Sample reconciliation and issue-report CSV checks passed.');
+          NODE
+
+      - name: Assemble ZIP and verify archive layout
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/Listing-Stock-Check"
+          mkdir -p "$stage/products/ebay-inventory-audit/samples" "$stage/products/ebay-inventory-audit/release"
+          cp products/ebay-inventory-audit/index.html "$stage/products/ebay-inventory-audit/"
+          cp products/ebay-inventory-audit/reconcile.mjs "$stage/products/ebay-inventory-audit/"
+          cp products/ebay-inventory-audit/samples/*.csv "$stage/products/ebay-inventory-audit/samples/"
+          cp products/ebay-inventory-audit/release/QUICK-START.md "$stage/products/ebay-inventory-audit/release/"
+          cp products/ebay-inventory-audit/release/PACKAGE-README.md "$stage/"
+          cp products/ebay-inventory-audit/release/START-HERE-Windows.bat "$stage/"
+          cp products/ebay-inventory-audit/release/START-HERE-Mac-Linux.sh "$stage/"
+          mkdir -p dist
+          cd "$RUNNER_TEMP"
+          zip -qr "$GITHUB_WORKSPACE/dist/Listing-Stock-Check.zip" Listing-Stock-Check
+          unzip -t "$GITHUB_WORKSPACE/dist/Listing-Stock-Check.zip"
+          unzip -l "$GITHUB_WORKSPACE/dist/Listing-Stock-Check.zip"
+          cd "$GITHUB_WORKSPACE"
+          sha256sum dist/Listing-Stock-Check.zip | tee dist/SHA256SUMS.txt
+
+      - name: Upload downloadable ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Listing-Stock-Check-download
+          path: |
+            dist/Listing-Stock-Check.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
   # The only write-enabled job is isolated from npm, project scripts, and PR code execution.
   publish-web-chat-scaffold:
     name: Publish generated Web Chat scaffold
