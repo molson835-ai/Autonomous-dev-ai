@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 set -eu
-cd "$(dirname "$0")/../../.."
+cd "$(dirname "$0")"
 echo "Listing & Stock Check"
 echo "Keep this terminal open while using the tool."
 echo "Your CSV files are processed in your browser and are not uploaded."
