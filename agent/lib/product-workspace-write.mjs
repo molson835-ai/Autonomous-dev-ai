@@ -18,8 +18,7 @@ export function isAuthorizedDigitalProductTask(task) {
   return !!task && task.status === "running" &&
     task.goal_id === GOAL_ID && task.scope_id === SCOPE_ID &&
     TASK_TYPES.has(task.task_type) && task.mission_authorized === false &&
-    typeof task.approved_scope === "string" &&
-    task.approved_scope.includes(PRODUCT_PATH);
+    task.approved_scope === PRODUCT_PATH;
 }
 
 function validateBranch(branch) {
