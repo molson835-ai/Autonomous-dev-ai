@@ -105,7 +105,7 @@ test("waiting task transitions schedule five seconds by default unless explicitl
 
 test("Worker authorization excludes commercial and customer-facing task types", async () => {
   const worker = await readFile(new URL("../../memory/worker/src/index.ts", import.meta.url), "utf8");
-  const predicates = [...worker.matchAll(/task_type IN \(([^)]*)\) AND (?:t\.)?approved_scope LIKE '%products\/first-100-revenue\/%'/g)];
+  const predicates = [...worker.matchAll(/task_type IN \(([^)]*)\) AND (?:t\.)?approved_scope LIKE '%products\/digital-products\/%'/g)];
   assert.equal(predicates.length, 6);
   for (const [, allowed] of predicates) {
     for (const blocked of ["prospecting", "outreach", "sales", "customer_support", "fulfillment", "operations"]) {
