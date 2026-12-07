@@ -10,7 +10,8 @@ import {
   isTaskLeaseExpired,
   selectNextTask,
   transitionTask,
-  validateTaskRecord
+  validateTaskRecord,
+  getApprovedGoal
 } from "../agent/lib/task-lifecycle.mjs";
 
 const now = "2026-11-13T00:00:00.000Z";
@@ -246,22 +247,29 @@ test("goal ID alone cannot authorize another goal, scope, task type, or project 
 
 
 
-test("Worker wake-up and claim SQL use the same internal-only first-$100 allowlist", async () => {
+test("Worker wake-up and claim SQL use the exact digital-product workspace allowlist", async () => {
   const worker = await readFile(new URL("../memory/worker/src/index.ts", import.meta.url), "utf8");
-  const predicates = [...worker.matchAll(/task_type IN \(([^)]*)\) AND (?:t\.)?approved_scope LIKE '%products\/first-100-revenue\/%'/g)];
-  const expected = "'research','planning','development','testing','documentation','maintenance','market_validation','pricing','marketing_preparation'";
+  const predicates = [...worker.matchAll(/task_type IN \(([^)]*)\) AND (?:t\.)?approved_scope LIKE '%products\/digital-products\/%'/g)];
+  const expected = "'research','planning','development','testing','documentation','maintenance'";
   assert.equal(predicates.length, 6);
   for (const [, allowed] of predicates) assert.equal(allowed, expected);
 });
 
-test("the exact first-$100 revenue goal authorizes only its dedicated product path", () => {
+test("only the new digital-product goal authorizes its exact workspace", () => {
+  assert.deepEqual(getApprovedGoal("eve-digital-product-pipeline"), {
+    id: "eve-digital-product-pipeline",
+    scope_id: "eve_digital_product_pipeline",
+    project_path: "products/digital-products/",
+    allowed_task_types: ["research", "planning", "development", "testing", "documentation", "maintenance"],
+  });
+  assert.equal(getApprovedGoal("first-100-revenue-development"), null);
   const task = createTaskRecord({
-    id: "first-100-001", idempotency_key: "first-100-request-001",
-    task_type: "research", title: "Find a first-sale opportunity",
-    goal: "Identify and build a no-upfront-cost offer capable of earning the first $100.",
-    approved_scope: "Research, build, and test deliverables only under products/first-100-revenue/.",
-    scope_id: "first_100_revenue_development",
-    goal_id: "first-100-revenue-development",
+    id: "digital-product-001", idempotency_key: "digital-product-request-001",
+    task_type: "development", title: "Build a deterministic spreadsheet utility",
+    goal: "Create and verify an owner-ready digital product.",
+    approved_scope: "products/digital-products/",
+    scope_id: "eve_digital_product_pipeline",
+    goal_id: "eve-digital-product-pipeline",
   }, { now });
   assert.equal(task.status, "queued");
   assert.equal(task.owner_approved, false);
@@ -269,50 +277,39 @@ test("the exact first-$100 revenue goal authorizes only its dedicated product pa
   assert.equal(isGoalAuthorizedTask(task), true);
   assert.equal(isTaskAuthorized(task), true);
   assert.equal(selectNextTask([task], { now: Date.parse(now) }).id, task.id);
-
-  for (const taskType of [
-    "planning", "development", "testing", "documentation", "maintenance",
-    "market_validation", "pricing", "marketing_preparation",
-  ]) {
-    const revenueTask = createTaskRecord({
-      id: "revenue-" + taskType, idempotency_key: "revenue-request-" + taskType,
-      task_type: taskType, title: "Prepare " + taskType + " work",
-      goal: "Build a verified product for owner review.",
-      approved_scope: "Work only under products/first-100-revenue/.",
-      scope_id: "first_100_revenue_development",
-      goal_id: "first-100-revenue-development",
+  for (const taskType of ["research", "planning", "testing", "documentation", "maintenance"]) {
+    const other = createTaskRecord({
+      id: "digital-" + taskType, idempotency_key: "digital-request-" + taskType,
+      task_type: taskType, title: "Prepare " + taskType,
+      goal: "Prepare a product deliverable.",
+      approved_scope: "products/digital-products/",
+      scope_id: "eve_digital_product_pipeline",
+      goal_id: "eve-digital-product-pipeline",
     }, { now });
-    assert.equal(isGoalAuthorizedTask(revenueTask), true, taskType);
-    assert.equal(isTaskAuthorized(revenueTask), true, taskType);
+    assert.equal(isGoalAuthorizedTask(other), true, taskType);
   }
-
-  for (const taskType of [
-    "marketing", "prospecting", "outreach", "sales",
-    "customer_support", "fulfillment", "operations",
+  for (const invalid of [
+    { scope_id: "first_100_revenue_development" },
+    { task_type: "outreach" },
+    { approved_scope: "products/digital-products/ and all other repository paths" },
   ]) {
     assert.throws(() => createTaskRecord({
-      id: "blocked-" + taskType, idempotency_key: "blocked-request-" + taskType,
-      task_type: taskType, title: "Blocked " + taskType,
-      goal: "Attempt external commercial activity.",
-      approved_scope: "Work only under products/first-100-revenue/.",
-      scope_id: "first_100_revenue_development",
-      goal_id: "first-100-revenue-development",
-    }, { now }), /Invalid approved-goal task scope/, taskType);
-  }
-
-  for (const override of [
-    { scope_id: "ebay_inventory_audit_development" },
-    { task_type: "owner_admin" },
-    { approved_scope: "modify the entire repository" },
-  ]) {
-    assert.throws(() => createTaskRecord({
-      id: "invalid-first-100", idempotency_key: "invalid-first-100-" + Object.keys(override)[0],
-      task_type: "development", title: "Invalid first-$100 task",
-      goal: "Attempt to exceed approved scope",
-      approved_scope: "products/first-100-revenue/",
-      scope_id: "first_100_revenue_development",
-      goal_id: "first-100-revenue-development",
-      ...override,
+      id: "invalid-digital-" + Object.keys(invalid)[0],
+      idempotency_key: "invalid-digital-" + Object.keys(invalid)[0],
+      task_type: "development", title: "Invalid digital task",
+      goal: "Try to exceed the approved workspace.",
+      approved_scope: "Work only under products/digital-products/.",
+      scope_id: "eve_digital_product_pipeline",
+      goal_id: "eve-digital-product-pipeline",
+      ...invalid,
     }, { now }), /Invalid approved-goal task scope/);
   }
+  assert.throws(() => createTaskRecord({
+    id: "retired-first-100", idempotency_key: "retired-first-100-request",
+    task_type: "development", title: "Legacy goal must be rejected",
+    goal: "This is the retired goal.",
+    approved_scope: "products/first-100-revenue/",
+    scope_id: "first_100_revenue_development",
+    goal_id: "first-100-revenue-development",
+  }, { now }), /Invalid approved-goal task scope/);
 });

@@ -156,4 +156,18 @@ The branch `feat/eve-ebay-project-write-tool` adds the proposed `ebay_project_wr
 
 The tool is dynamically gated by the existing stateful-tool authorization policy. It cannot write `main`, delete files, force-push, merge, deploy, run shell commands, or change other repository paths. The PAT is read only from the environment variable `EVE_GITHUB_REPO_TOKEN`; no token has been connected to Vercel at this stage. The PAT itself remains repository-wide, so the path and branch boundary is enforced by Eve's tool code rather than by GitHub token permissions. See `docs/eve-ebay-project-write-access.md`.
 
+
+## Designated digital-product workspace write capability — proposed
+
+This change adds `product_workspace_write` for the exact server-authorized goal `eve-digital-product-pipeline`, scope `eve_digital_product_pipeline`, and `approved_scope` exactly `products/digital-products/`.
+
+- Every operation supplies a task UUID and re-fetches the task from the authenticated memory Worker.
+- The task must be running, have an allowlisted internal task type, and have `mission_authorized=false`.
+- Repository is fixed to `molson835-ai/Autonomous-dev-ai`; branch prefix is `eve/digital-products/`.
+- Only small UTF-8 text files from the explicit extension allowlist may be written beneath `products/digital-products/`.
+- Expected base/head SHA checks, non-force ref updates, and a full changed-path check are required before opening a draft PR to `main`.
+- It cannot merge, deploy, write `main`, run shell commands, or access other paths. The old `first-100-revenue-development` goal is removed from the active registry; nonterminal unapproved tasks relying on it are returned to `proposed`.
+
+The writer reads `EVE_GITHUB_REPO_TOKEN` from the runtime environment. This code change does not prove that the secret is configured or that a live GitHub write has passed. CI and a separately approved post-deployment acceptance test are required. The tool code enforces the path boundary; it does not replace a narrowly scoped GitHub token.
+
 **Verification boundary:** this branch is implementation code, not a live capability grant. A green CI run is required before merge. Merge and Production deployment still need separate owner approval. Adding the PAT as a Vercel secret and performing a bounded live acceptance test are separate owner-controlled steps. Until those steps are completed, Eve must not claim it can write to GitHub.

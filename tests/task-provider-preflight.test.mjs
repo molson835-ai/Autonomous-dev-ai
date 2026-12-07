@@ -115,14 +115,14 @@ test("a goal task cannot use provider preflight outside the approved project sco
 });
 
 
-test("the exact first-$100 revenue goal can enter bounded provider preflight but gains no execution authority", () => {
+test("the exact digital-product goal can enter bounded provider preflight but gains no execution authority", () => {
   const proposed = createTaskRecord({
-    id: "task-provider-revenue-001", idempotency_key: "provider-revenue-preflight-001",
-    task_type: "development", title: "Build first-sale deliverable",
-    goal: "Build and test a legitimate zero-upfront-cost customer deliverable.",
-    approved_scope: "Internal research, development, and testing only under products/first-100-revenue/.",
-    scope_id: "first_100_revenue_development",
-    goal_id: "first-100-revenue-development",
+    id: "task-provider-digital-001", idempotency_key: "provider-digital-preflight-001",
+    task_type: "development", title: "Build a digital product",
+    goal: "Build and verify an owner-ready digital product.",
+    approved_scope: "products/digital-products/",
+    scope_id: "eve_digital_product_pipeline",
+    goal_id: "eve-digital-product-pipeline",
   }, { now });
   const task = transitionTask(proposed, "running", { now });
   const result = evaluateTaskProviderPreflight(input({ task }));

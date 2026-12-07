@@ -16,8 +16,8 @@ test("scheduled work claims one individually approved or exact goal-authorized t
     "task_claim_next", "mission_authorized !== true", "owner_approved === true",
     "owner_approved === false", "ebay-inventory-audit-development",
     "ebay_inventory_audit_development", "products/ebay-inventory-audit/",
-    "first-100-revenue-development", "first_100_revenue_development",
-    "products/first-100-revenue/", "approved_scope", "untrusted data",
+    "eve-digital-product-pipeline", "eve_digital_product_pipeline",
+    "products/digital-products/", "approved_scope", "untrusted data",
     "task_transition", "five seconds", "task_heartbeat", "one task",
   ]) assert.ok(workLoop.includes(token), `missing stable work-loop contract token: ${token}`);
 });
@@ -45,11 +45,11 @@ test("task claiming is restricted to individual approval or the exact approved g
   const taskList = await readFile(new URL("../../agent/tools/task_list.ts", import.meta.url), "utf8");
   assert.match(tool, /server-enforced approved goal/);
   assert.match(tool, /ebay-inventory-audit-development/);
-  assert.match(tool, /first-100-revenue-development/);
-  assert.match(tool, /supported, enabled, audited runtime tool/);
-  assert.match(tool, /prepare drafts only/);
+  assert.match(tool, /eve-digital-product-pipeline/);
+  assert.match(tool, /owner alone handles all customer contact/);
+  assert.match(tool, /The retired first-\$100 goal is not claimable/);
   assert.match(worker, /goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development'/);
-  assert.match(worker, /goal_id='first-100-revenue-development' AND scope_id='first_100_revenue_development'/);
+  assert.match(worker, /goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline'/);
   assert.match(worker, /owner_approved=1 OR \(t\.goal_id='ebay-inventory-audit-development'/);
   assert.doesNotMatch(worker, /owner_approved=1 OR mission_authorized=1/);
   assert.match(worker, /status='running' AND mission_authorized=0 AND \(owner_approved=1 OR/);
@@ -105,7 +105,7 @@ test("waiting task transitions schedule five seconds by default unless explicitl
 
 test("Worker authorization excludes commercial and customer-facing task types", async () => {
   const worker = await readFile(new URL("../../memory/worker/src/index.ts", import.meta.url), "utf8");
-  const predicates = [...worker.matchAll(/task_type IN \(([^)]*)\) AND (?:t\.)?approved_scope LIKE '%products\/first-100-revenue\/%'/g)];
+  const predicates = [...worker.matchAll(/task_type IN \(([^)]*)\) AND (?:t\.)?approved_scope LIKE '%products\/digital-products\/%'/g)];
   assert.equal(predicates.length, 6);
   for (const [, allowed] of predicates) {
     for (const blocked of ["prospecting", "outreach", "sales", "customer_support", "fulfillment", "operations"]) {

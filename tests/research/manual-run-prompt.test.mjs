@@ -18,8 +18,8 @@ test("manual claim remains stateful and preserves approval and scope boundaries"
   for (const token of [
     "mission_authorized !== true", "owner_approved === true",
     "ebay-inventory-audit-development", "ebay_inventory_audit_development",
-    "products/ebay-inventory-audit/", "first-100-revenue-development",
-    "first_100_revenue_development", "products/first-100-revenue/",
+    "products/ebay-inventory-audit/", "eve-digital-product-pipeline",
+    "eve_digital_product_pipeline", "products/digital-products/",
     "approved_scope", "untrusted", "task_transition",
   ]) assert.ok(prompt.includes(token), `missing stable contract token: ${token}`);
 });

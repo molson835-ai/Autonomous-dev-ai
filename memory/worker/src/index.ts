@@ -132,6 +132,14 @@ export class MemoryStore extends DurableObject<Env> {
         "UPDATE tasks SET mission_authorized=0, status=CASE WHEN owner_approved=0 AND status NOT IN ('succeeded','failed','cancelled') THEN 'proposed' ELSE status END, updated_at=? WHERE mission_authorized=1",
         new Date().toISOString()
       );
+      // Retire the former first-$100 goal without deleting task history. Any
+      // nonterminal task relying only on that goal returns to proposed and
+      // loses its scheduled continuation; individually owner-approved tasks
+      // retain their independent approval state.
+      ctx.storage.sql.exec(
+        "UPDATE tasks SET status='proposed', next_run_at=NULL, updated_at=? WHERE goal_id='first-100-revenue-development' AND owner_approved=0 AND status NOT IN ('proposed','succeeded','failed','cancelled')",
+        new Date().toISOString()
+      );
       ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS task_control (id INTEGER PRIMARY KEY CHECK (id=1), queue_paused INTEGER NOT NULL CHECK (queue_paused IN (0,1)), reason TEXT, updated_at TEXT NOT NULL)");
       ctx.storage.sql.exec("INSERT OR IGNORE INTO task_control (id,queue_paused,reason,updated_at) VALUES (1,0,NULL,?)", new Date().toISOString());
       ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS quota_daily (day TEXT PRIMARY KEY, baseline_neurons REAL NOT NULL, observed_neurons REAL NOT NULL, observed_at TEXT NOT NULL, local_estimated_neurons REAL NOT NULL DEFAULT 0, circuit_open INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)");
@@ -171,7 +179,7 @@ export class MemoryStore extends DurableObject<Env> {
       return;
     }
     const next = this.ctx.storage.sql.exec<{ next_run_at: string }>(
-      "SELECT MIN(t.next_run_at) AS next_run_at FROM tasks t WHERE t.status='waiting' AND t.mission_authorized=0 AND (t.owner_approved=1 OR (t.goal_id='ebay-inventory-audit-development' AND t.scope_id='ebay_inventory_audit_development' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/ebay-inventory-audit/%') OR (t.goal_id='first-100-revenue-development' AND t.scope_id='first_100_revenue_development' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance','market_validation','pricing','marketing_preparation') AND t.approved_scope LIKE '%products/first-100-revenue/%')) AND t.attempt_count<t.max_attempts AND t.step_count<t.max_steps AND t.next_run_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM task_wakeup_attempts w WHERE w.task_id=t.id AND w.next_run_at=t.next_run_at)"
+      "SELECT MIN(t.next_run_at) AS next_run_at FROM tasks t WHERE t.status='waiting' AND t.mission_authorized=0 AND (t.owner_approved=1 OR (t.goal_id='ebay-inventory-audit-development' AND t.scope_id='ebay_inventory_audit_development' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/ebay-inventory-audit/%') OR (t.goal_id='eve-digital-product-pipeline' AND t.scope_id='eve_digital_product_pipeline' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/digital-products/%')) AND t.attempt_count<t.max_attempts AND t.step_count<t.max_steps AND t.next_run_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM task_wakeup_attempts w WHERE w.task_id=t.id AND w.next_run_at=t.next_run_at)"
     ).toArray()[0];
     if (!next?.next_run_at) {
       await this.ctx.storage.deleteAlarm();
@@ -194,7 +202,7 @@ export class MemoryStore extends DurableObject<Env> {
       return;
     }
     const due = this.ctx.storage.sql.exec<TaskRow>(
-      "SELECT t.* FROM tasks t WHERE t.status='waiting' AND t.mission_authorized=0 AND (t.owner_approved=1 OR (t.goal_id='ebay-inventory-audit-development' AND t.scope_id='ebay_inventory_audit_development' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/ebay-inventory-audit/%') OR (t.goal_id='first-100-revenue-development' AND t.scope_id='first_100_revenue_development' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance','market_validation','pricing','marketing_preparation') AND t.approved_scope LIKE '%products/first-100-revenue/%')) AND t.attempt_count<t.max_attempts AND t.step_count<t.max_steps AND t.next_run_at IS NOT NULL AND t.next_run_at<=? AND NOT EXISTS (SELECT 1 FROM task_wakeup_attempts w WHERE w.task_id=t.id AND w.next_run_at=t.next_run_at) ORDER BY t.next_run_at ASC LIMIT 1",
+      "SELECT t.* FROM tasks t WHERE t.status='waiting' AND t.mission_authorized=0 AND (t.owner_approved=1 OR (t.goal_id='ebay-inventory-audit-development' AND t.scope_id='ebay_inventory_audit_development' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/ebay-inventory-audit/%') OR (t.goal_id='eve-digital-product-pipeline' AND t.scope_id='eve_digital_product_pipeline' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/digital-products/%')) AND t.attempt_count<t.max_attempts AND t.step_count<t.max_steps AND t.next_run_at IS NOT NULL AND t.next_run_at<=? AND NOT EXISTS (SELECT 1 FROM task_wakeup_attempts w WHERE w.task_id=t.id AND w.next_run_at=t.next_run_at) ORDER BY t.next_run_at ASC LIMIT 1",
       now
     ).toArray()[0];
     if (!due) {
@@ -682,7 +690,7 @@ export class MemoryStore extends DurableObject<Env> {
     if (request.method === "GET" && url.pathname === "/v1/owner/status") {
       const control = this.ctx.storage.sql.exec<{ queue_paused: number; reason: string | null; updated_at: string }>("SELECT queue_paused,reason,updated_at FROM task_control WHERE id=1").one();
       const running = this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM tasks WHERE status='running'").one().count;
-      const queued = this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM tasks WHERE status='queued' AND mission_authorized=0 AND (owner_approved=1 OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='first-100-revenue-development' AND scope_id='first_100_revenue_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance','market_validation','pricing','marketing_preparation') AND approved_scope LIKE '%products/first-100-revenue/%'))").one().count;
+      const queued = this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM tasks WHERE status='queued' AND mission_authorized=0 AND (owner_approved=1 OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/digital-products/%'))").one().count;
       return json({ queue_paused: control.queue_paused === 1, reason: control.reason, updated_at: control.updated_at, running_tasks: running, queued_tasks: queued });
     }
 
@@ -828,16 +836,23 @@ export class MemoryStore extends DurableObject<Env> {
       const stillRunning = this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM tasks WHERE status='running'").one().count;
       if (stillRunning > 0) return json({ task: null });
       const rows = this.ctx.storage.sql.exec<TaskRow>(
-        "SELECT * FROM tasks WHERE mission_authorized=0 AND (owner_approved=1 OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='first-100-revenue-development' AND scope_id='first_100_revenue_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance','market_validation','pricing','marketing_preparation') AND approved_scope LIKE '%products/first-100-revenue/%')) AND attempt_count<max_attempts AND step_count<max_steps AND ((status='queued' AND (next_run_at IS NULL OR next_run_at<=?)) OR (status='waiting' AND next_run_at IS NOT NULL AND next_run_at<=?)) ORDER BY COALESCE(next_run_at,created_at) ASC LIMIT 500",
+        "SELECT * FROM tasks WHERE mission_authorized=0 AND (owner_approved=1 OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/digital-products/%')) AND attempt_count<max_attempts AND step_count<max_steps AND ((status='queued' AND (next_run_at IS NULL OR next_run_at<=?)) OR (status='waiting' AND next_run_at IS NOT NULL AND next_run_at<=?)) ORDER BY COALESCE(next_run_at,created_at) ASC LIMIT 500",
         now, now
       ).toArray();
       const selected = selectNextTask(rows.map(taskFromRow), { now: Date.parse(now) });
       if (!selected) return json({ task: null });
       const claimed = transitionTask(selected, "running", { now });
-      const updated = this.ctx.storage.sql.exec<{ id: string }>("UPDATE tasks SET status='running', step_count=?, updated_at=?, started_at=COALESCE(started_at,?), next_run_at=NULL WHERE id=? AND status=? AND mission_authorized=0 AND (owner_approved=1 OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='first-100-revenue-development' AND scope_id='first_100_revenue_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance','market_validation','pricing','marketing_preparation') AND approved_scope LIKE '%products/first-100-revenue/%')) AND attempt_count<max_attempts AND step_count<max_steps RETURNING id", claimed.step_count, now, now, selected.id, selected.status).toArray();
+      const updated = this.ctx.storage.sql.exec<{ id: string }>("UPDATE tasks SET status='running', step_count=?, updated_at=?, started_at=COALESCE(started_at,?), next_run_at=NULL WHERE id=? AND status=? AND mission_authorized=0 AND (owner_approved=1 OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/digital-products/%')) AND attempt_count<max_attempts AND step_count<max_steps RETURNING id", claimed.step_count, now, now, selected.id, selected.status).toArray();
       if (updated.length !== 1) return json({ error: "Task claim state conflict." }, 409);
       await this.scheduleTaskWakeup();
       return json({ task: claimed });
+    }
+
+    const taskDetailMatch = url.pathname.match(/^\/v1\/tasks\/([0-9a-f-]{36})$/i);
+    if (request.method === "GET" && taskDetailMatch) {
+      const row = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE id=? LIMIT 1", taskDetailMatch[1]).toArray()[0];
+      if (!row) return json({ error: "Task not found." }, 404);
+      return json({ task: taskFromRow(row) });
     }
 
     const heartbeatMatch = url.pathname.match(/^\/v1\/tasks\/([0-9a-f-]{36})\/heartbeat$/i);
@@ -850,7 +865,7 @@ export class MemoryStore extends DurableObject<Env> {
         return json({ error: "Only an actively running owner-approved or approved-goal task can heartbeat." }, 409);
       }
       const updated = this.ctx.storage.sql.exec<{ id: string }>(
-        "UPDATE tasks SET updated_at=? WHERE id=? AND status='running' AND mission_authorized=0 AND (owner_approved=1 OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='first-100-revenue-development' AND scope_id='first_100_revenue_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance','market_validation','pricing','marketing_preparation') AND approved_scope LIKE '%products/first-100-revenue/%')) RETURNING id",
+        "UPDATE tasks SET updated_at=? WHERE id=? AND status='running' AND mission_authorized=0 AND (owner_approved=1 OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/digital-products/%')) RETURNING id",
         now, heartbeatMatch[1]
       ).toArray();
       if (updated.length !== 1) return json({ error: "Task heartbeat state conflict." }, 409);

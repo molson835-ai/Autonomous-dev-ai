@@ -35,9 +35,9 @@ test("verified owner can start approved-goal work directly from Eve chat", () =>
     "Eve must not perform customer-facing or publishing actions");
   assert.match(taskTool, /verified owner requests work inside the exact active goal/);
   assert.match(taskTool, /schedules its Durable Object wake-up/);
-  assert.match(taskTool, /research, planning, development, testing, documentation, maintenance, market validation, pricing, and marketing preparation/);
-  assert.match(taskTool, /current Worker allowlist and runtime tools do not enable those actions/);
-  assert.match(taskTool, /prepare drafts only until audited capabilities are implemented and verified/);
+  assert.match(taskTool, /research, planning, development, testing, documentation, and maintenance/);
+  assert.match(taskTool, /owner alone handles every customer-facing and commercial action/);
+  assert.match(taskTool, /approved_scope exactly products\/digital-products\//);
   assert.doesNotMatch(taskTool, /authorized truthful prospect contact|outreach preparation|sales preparation|fulfillment planning/);
   assert.match(taskTool, /standalone HTML and CSV only/);
   assert.match(taskTool, /canUseWriteTools\(ctx\)/);
