@@ -111,12 +111,22 @@ jobs:
         run: npx --yes wrangler@4 deploy --dry-run --config history-archive/worker/wrangler.jsonc
 
       - name: Install isolated Cloudflare Workers test dependencies
+        # Keep Worker-test dependencies separate from the app dependency tree.
         # Pin the published plugin release; the floating range resolved to an unpublished 1.8.3 tarball.
-        run: npm install --no-save --package-lock=false --no-audit --no-fund vitest@^4.1.0 @cloudflare/vitest-plugin@1.8.2
+        shell: bash
+        run: |
+          TEST_DEPS_DIR="$RUNNER_TEMP/eve-worker-test-deps"
+          mkdir -p "$TEST_DEPS_DIR"
+          printf '{"name":"eve-worker-test-deps","version":"1.0.0","private":true}\n' > "$TEST_DEPS_DIR/package.json"
+          npm install --prefix "$TEST_DEPS_DIR" --no-save --package-lock=false --no-audit --no-fund vitest@^4.1.0 @cloudflare/vitest-plugin@1.8.2
+          mkdir -p node_modules/@cloudflare
+          rm -rf node_modules/vitest node_modules/@cloudflare/vitest-plugin
+          ln -s "$TEST_DEPS_DIR/node_modules/vitest" node_modules/vitest
+          ln -s "$TEST_DEPS_DIR/node_modules/@cloudflare/vitest-plugin" node_modules/@cloudflare/vitest-plugin
 
       # Runs in an isolated local Workers runtime; this step never deploys the Worker.
       - name: Test memory Worker in the Cloudflare runtime
-        run: npx --no-install vitest run --config vitest.memory.config.ts
+        run: "$RUNNER_TEMP/eve-worker-test-deps/node_modules/.bin/vitest run --config vitest.memory.config.ts"
 
       - name: Type-check authored TypeScript
         shell: bash
