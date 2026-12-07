@@ -132,6 +132,14 @@ export class MemoryStore extends DurableObject<Env> {
         "UPDATE tasks SET mission_authorized=0, status=CASE WHEN owner_approved=0 AND status NOT IN ('succeeded','failed','cancelled') THEN 'proposed' ELSE status END, updated_at=? WHERE mission_authorized=1",
         new Date().toISOString()
       );
+      // Retire the former first-$100 goal without deleting task history. Any
+      // nonterminal task relying only on that goal returns to proposed and
+      // loses its scheduled continuation; individually owner-approved tasks
+      // retain their independent approval state.
+      ctx.storage.sql.exec(
+        "UPDATE tasks SET status='proposed', next_run_at=NULL, updated_at=? WHERE goal_id='first-100-revenue-development' AND owner_approved=0 AND status NOT IN ('proposed','succeeded','failed','cancelled')",
+        new Date().toISOString()
+      );
       ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS task_control (id INTEGER PRIMARY KEY CHECK (id=1), queue_paused INTEGER NOT NULL CHECK (queue_paused IN (0,1)), reason TEXT, updated_at TEXT NOT NULL)");
       ctx.storage.sql.exec("INSERT OR IGNORE INTO task_control (id,queue_paused,reason,updated_at) VALUES (1,0,NULL,?)", new Date().toISOString());
       ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS quota_daily (day TEXT PRIMARY KEY, baseline_neurons REAL NOT NULL, observed_neurons REAL NOT NULL, observed_at TEXT NOT NULL, local_estimated_neurons REAL NOT NULL DEFAULT 0, circuit_open INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)");
