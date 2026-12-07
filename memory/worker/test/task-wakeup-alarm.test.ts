@@ -155,18 +155,18 @@ describe("Durable Object task wake-up alarm", () => {
   });
 
 
-  it("claims, heartbeats, and schedules a first-$100 goal task without individual owner approval", async () => {
+  it("claims, heartbeats, and schedules a digital-product goal task without individual owner approval", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2042-07-20T12:00:00.000Z"));
     const created = await request("/v1/tasks", {
       method: "POST",
       body: JSON.stringify({
-        idempotency_key: `TASK-FIRST-100-ALARM-${crypto.randomUUID()}`,
+        idempotency_key: `TASK-DIGITAL-PRODUCT-ALARM-${crypto.randomUUID()}`,
         task_type: "development",
-        title: "Build a first-$100 revenue deliverable",
+        title: "Build a digital-product revenue deliverable",
         goal: "Build and test a legitimate zero-upfront-cost customer deliverable",
-        approved_scope: "Internal research, development, and testing only under products/first-100-revenue/.",
-        goal_id: "first-100-revenue-development",
+        approved_scope: "products/digital-products/",
+        goal_id: "eve-digital-product-pipeline",
       }),
     });
     expect(created.status).toBe(201);
@@ -198,7 +198,7 @@ describe("Durable Object task wake-up alarm", () => {
         next_run_at: dueAt,
         operation_id: `eve-task-${task.id}-${Date.parse(dueAt)}`,
       });
-      return Response.json({ accepted: true, session_id: "wrun_first_100_test" }, { status: 202 });
+      return Response.json({ accepted: true, session_id: "wrun_digital_product_test" }, { status: 202 });
     });
     vi.stubGlobal("fetch", fetchMock);
 
