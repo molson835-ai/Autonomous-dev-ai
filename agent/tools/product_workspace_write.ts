@@ -15,7 +15,7 @@ const tool = defineTool({
     z.object({ action: z.literal("open_pull_request"), taskId, branchName: z.string().min(1).max(100), expectedHeadSha: sha, title: z.string().trim().min(5).max(120), body: z.string().max(5000).optional() }).strict(),
   ]),
   async execute(input) {
-    const lookup = await memoryRequest("v1/tasks/" + encodeURIComponent(input.taskId));
+    const lookup = await memoryRequest<{ task?: Record<string, unknown> | null }>("v1/tasks/" + encodeURIComponent(input.taskId));
     if (!isAuthorizedDigitalProductTask(lookup?.task)) {
       return { error: "active_digital_product_task_required" };
     }
