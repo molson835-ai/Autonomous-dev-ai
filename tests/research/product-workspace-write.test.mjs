@@ -16,7 +16,7 @@ const TOKEN = "test-token-for-unit-tests-123456";
 const validTask = {
   status: "running", goal_id: "eve-digital-product-pipeline",
   scope_id: "eve_digital_product_pipeline", task_type: "development",
-  approved_scope: "Work only under products/digital-products/",
+  approved_scope: "products/digital-products/",
   mission_authorized: false,
 };
 
