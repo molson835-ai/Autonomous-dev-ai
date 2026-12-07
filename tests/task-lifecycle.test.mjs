@@ -267,7 +267,7 @@ test("only the new digital-product goal authorizes its exact workspace", () => {
     id: "digital-product-001", idempotency_key: "digital-product-request-001",
     task_type: "development", title: "Build a deterministic spreadsheet utility",
     goal: "Create and verify an owner-ready digital product.",
-    approved_scope: "Research, build, test, and document files only under products/digital-products/.",
+    approved_scope: "products/digital-products/",
     scope_id: "eve_digital_product_pipeline",
     goal_id: "eve-digital-product-pipeline",
   }, { now });
@@ -282,7 +282,7 @@ test("only the new digital-product goal authorizes its exact workspace", () => {
       id: "digital-" + taskType, idempotency_key: "digital-request-" + taskType,
       task_type: taskType, title: "Prepare " + taskType,
       goal: "Prepare a product deliverable.",
-      approved_scope: "Work only under products/digital-products/.",
+      approved_scope: "products/digital-products/",
       scope_id: "eve_digital_product_pipeline",
       goal_id: "eve-digital-product-pipeline",
     }, { now });
