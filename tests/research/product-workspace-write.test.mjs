@@ -83,9 +83,10 @@ test("writes reject other paths, traversal, hidden git data, and binary extensio
     "products/digital-products/../README.md",
     "products/digital-products/.git/config",
     "products/digital-products/binary.exe",
+    "products/digital-products/nul.html",
   ]) {
     const result = await runProductWorkspaceWrite({
-      action: "write_file", branchName: BRANCH, path, content: "x",
+      action: "write_file", branchName: BRANCH, path, content: path.endsWith("nul.html") ? "bad\\u0000content" : "x",
       message: "test update", expectedHeadSha: SHA,
     }, TOKEN, async () => { throw new Error("must not fetch"); });
     assert.ok(result.error, path);
