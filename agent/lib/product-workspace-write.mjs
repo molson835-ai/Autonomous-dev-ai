@@ -32,7 +32,7 @@ function validateBranch(branch) {
 
 function validatePath(path) {
   if (typeof path !== "string" || path.length > 240 || !path.startsWith(PRODUCT_PATH) ||
-      path.includes("\\") || path.startsWith("/") ||
+      !/^[A-Za-z0-9._/-]+$/.test(path) || path.includes("\\") || path.startsWith("/") ||
       path.split("/").some(part => !part || part === "." || part === ".." || part.toLowerCase() === ".git")) {
     throw new WriteError("path-outside-product-workspace");
   }
