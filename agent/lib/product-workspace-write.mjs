@@ -120,7 +120,7 @@ async function writeFile(input, token, fetchImpl) {
   const path = validatePath(input.path);
   if (!validSha(input.expectedHeadSha)) throw new WriteError("invalid-expected-head-sha");
   if (typeof input.content !== "string" || input.content.length === 0 ||
-      new TextEncoder().encode(input.content).byteLength > MAX_FILE_BYTES || input.content.includes("\\u0000")) {
+      new TextEncoder().encode(input.content).byteLength > MAX_FILE_BYTES || input.content.includes("\u0000")) {
     throw new WriteError("file-content-limit-or-invalid");
   }
   const message = typeof input.message === "string" ? input.message.trim().slice(0, 120) : "";
