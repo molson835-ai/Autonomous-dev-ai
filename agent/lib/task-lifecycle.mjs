@@ -24,14 +24,11 @@ export const APPROVED_GOALS = Object.freeze({
     project_path: "products/ebay-inventory-audit/",
     allowed_task_types: Object.freeze(["research", "planning", "development", "testing", "documentation", "maintenance"])
   }),
-  "first-100-revenue-development": Object.freeze({
-    id: "first-100-revenue-development",
-    scope_id: "first_100_revenue_development",
-    project_path: "products/first-100-revenue/",
-    allowed_task_types: Object.freeze([
-      "research", "planning", "development", "testing", "documentation", "maintenance",
-      "market_validation", "pricing", "marketing_preparation"
-    ])
+  "eve-digital-product-pipeline": Object.freeze({
+    id: "eve-digital-product-pipeline",
+    scope_id: "eve_digital_product_pipeline",
+    project_path: "products/digital-products/",
+    allowed_task_types: Object.freeze(["research", "planning", "development", "testing", "documentation", "maintenance"])
   })
 });
 export function getApprovedGoal(goalId) {
