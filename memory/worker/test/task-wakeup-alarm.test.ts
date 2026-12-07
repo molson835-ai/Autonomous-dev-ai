@@ -163,8 +163,8 @@ describe("Durable Object task wake-up alarm", () => {
       body: JSON.stringify({
         idempotency_key: `TASK-DIGITAL-PRODUCT-ALARM-${crypto.randomUUID()}`,
         task_type: "development",
-        title: "Build a digital-product revenue deliverable",
-        goal: "Build and test a legitimate zero-upfront-cost customer deliverable",
+        title: "Build an owner-ready digital product",
+        goal: "Build and verify a deterministic owner-ready product",
         approved_scope: "products/digital-products/",
         goal_id: "eve-digital-product-pipeline",
       }),
@@ -184,7 +184,7 @@ describe("Durable Object task wake-up alarm", () => {
     const dueAt = new Date(Date.now() - 1000).toISOString();
     const checkpoint = await request(`/v1/tasks/${task.id}/transition`, {
       method: "POST",
-      body: JSON.stringify({ status: "waiting", checkpoint_summary: "First-$100 goal-scoped checkpoint", next_run_at: dueAt }),
+      body: JSON.stringify({ status: "waiting", checkpoint_summary: "Digital-product goal-scoped checkpoint", next_run_at: dueAt }),
     });
     expect(checkpoint.status).toBe(200);
 
