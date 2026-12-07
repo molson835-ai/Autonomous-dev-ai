@@ -38,13 +38,17 @@ export function isApprovedGoalTaskInput(input) {
   const goal = getApprovedGoal(input?.goal_id);
   return !!goal && input.scope_id === goal.scope_id &&
     goal.allowed_task_types.includes(input.task_type) &&
-    typeof input.approved_scope === "string" && input.approved_scope.includes(goal.project_path);
+    (goal.id === "eve-digital-product-pipeline"
+      ? input.approved_scope === goal.project_path
+      : typeof input.approved_scope === "string" && input.approved_scope.includes(goal.project_path));
 }
 export function isGoalAuthorizedTask(task) {
   const goal = getApprovedGoal(task?.goal_id);
   return !!goal && task.scope_id === goal.scope_id &&
     goal.allowed_task_types.includes(task.task_type) &&
-    typeof task.approved_scope === "string" && task.approved_scope.includes(goal.project_path) &&
+    (goal.id === "eve-digital-product-pipeline"
+      ? task.approved_scope === goal.project_path
+      : typeof task.approved_scope === "string" && task.approved_scope.includes(goal.project_path)) &&
     task.mission_authorized === false;
 }
 export function isTaskAuthorized(task) {
