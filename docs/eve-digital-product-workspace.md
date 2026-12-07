@@ -16,7 +16,7 @@ The `product_workspace_write` tool is available only in the production owner/tru
 - scope ID `eve_digital_product_pipeline`
 - an allowed internal task type
 - `mission_authorized=false`
-- approved scope containing the exact `products/digital-products/` workspace path
+- approved scope exactly `products/digital-products/`
 
 The tool is fixed to repository `molson835-ai/Autonomous-dev-ai`. It may create only `eve/digital-products/<slug>` branches, write small UTF-8 text files under `products/digital-products/`, and open draft pull requests to `main` after verifying every changed path. Writes require expected base/head SHAs and use non-force branch updates. It cannot merge, deploy, write protected branches, run shell commands, or access other repository paths.
 
