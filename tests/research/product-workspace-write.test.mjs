@@ -83,6 +83,8 @@ test("writes reject other paths, traversal, hidden git data, and binary extensio
     "products/digital-products/../README.md",
     "products/digital-products/.git/config",
     "products/digital-products/binary.exe",
+    "products/digital-products/space name.html",
+    "products/digital-products/%2e%2e/README.md",
     "products/digital-products/nul.html",
   ]) {
     const result = await runProductWorkspaceWrite({
