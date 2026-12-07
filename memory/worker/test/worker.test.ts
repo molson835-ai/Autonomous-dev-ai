@@ -1211,4 +1211,67 @@ describe("owner-approved goal task authorization", () => {
     const stored = await request(`/v1/tasks/${task.id}`);
     expect((await stored.json()).task).toMatchObject({ goal_id: "ebay-inventory-audit-development", owner_approved: false });
   });
+
+  it("creates only exact digital-product workspace tasks and rejects the retired first-$100 goal", async () => {
+    const retired = await request("/v1/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: `TASK-RETIRED-FIRST-100-${crypto.randomUUID()}`,
+        task_type: "development", title: "Attempt retired goal",
+        goal: "Use the retired first-$100 goal",
+        approved_scope: "products/first-100-revenue/",
+        goal_id: "first-100-revenue-development",
+      }),
+    });
+    expect(retired.status).toBe(403);
+    expect(await retired.json()).toMatchObject({ reason_code: "goal_not_approved" });
+
+    const expanded = await request("/v1/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: `TASK-DIGITAL-PATH-${crypto.randomUUID()}`,
+        task_type: "development", title: "Attempt workspace expansion",
+        goal: "Modify files outside the product workspace",
+        approved_scope: "Work only under products/digital-products/ and the rest of the repository",
+        goal_id: "eve-digital-product-pipeline",
+      }),
+    });
+    expect(expanded.status).toBe(403);
+    expect(await expanded.json()).toMatchObject({ reason_code: "goal_scope_mismatch" });
+
+    const external = await request("/v1/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: `TASK-DIGITAL-OUTREACH-${crypto.randomUUID()}`,
+        task_type: "outreach", title: "Attempt customer outreach",
+        goal: "Contact customers",
+        approved_scope: "products/digital-products/",
+        goal_id: "eve-digital-product-pipeline",
+      }),
+    });
+    expect(external.status).toBe(403);
+
+    const created = await request("/v1/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: `TASK-DIGITAL-VALID-${crypto.randomUUID()}`,
+        task_type: "development", title: "Build an owner-ready digital product",
+        goal: "Create and verify a deterministic digital product.",
+        approved_scope: "products/digital-products/",
+        goal_id: "eve-digital-product-pipeline",
+      }),
+    });
+    expect(created.status).toBe(201);
+    const { task } = await created.json<{ task: { id: string; status: string; owner_approved: boolean; mission_authorized: boolean; goal_id: string; scope_id: string; approved_scope: string } }>();
+    expect(task).toMatchObject({
+      status: "queued", owner_approved: false, mission_authorized: false,
+      goal_id: "eve-digital-product-pipeline", scope_id: "eve_digital_product_pipeline",
+      approved_scope: "products/digital-products/",
+    });
+    const stored = await request(`/v1/tasks/${task.id}`);
+    expect((await stored.json()).task).toMatchObject({
+      goal_id: "eve-digital-product-pipeline", scope_id: "eve_digital_product_pipeline",
+      status: "queued", mission_authorized: false,
+    });
+  });
 });
