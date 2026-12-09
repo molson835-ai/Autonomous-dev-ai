@@ -3,7 +3,8 @@ import { z } from "zod";
 import { listSkills, loadSkill } from "../lib/skill-library.mjs";
 
 export default defineTool({
-  description: "Inspect Eve's structured built-in skill catalog or load one relevant bundled guide. Catalog entries include capability tags, prerequisites, and objective benchmark examples. Optional category or capability filters narrow the catalog. Loading is read-only, uses a fixed allowlist of bundled files, and returns at most 8,000 characters. Never loads arbitrary paths or external content; metadata is not proof that a skill is demonstrated.",
+  deferred: true,
+description: "Inspect Eve's structured built-in skill catalog or load one relevant bundled guide. Catalog entries include capability tags, prerequisites, and objective benchmark examples. Optional category or capability filters narrow the catalog. Loading is read-only, uses a fixed allowlist of bundled files, and returns at most 8,000 characters. Never loads arbitrary paths or external content; metadata is not proof that a skill is demonstrated.",
   inputSchema: z.object({
     skill: z.string().trim().min(1).max(80).optional(),
     category: z.string().trim().min(1).max(80).optional(),
