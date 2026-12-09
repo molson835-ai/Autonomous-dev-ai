@@ -15,7 +15,8 @@ const snapshot = z.object({
 });
 
 export default defineTool({
-  description: "Summarize objective EVE capability benchmark results and compare them with a prior baseline. A pass must be backed by a repeatable external test assertion or identified human review, never the agent's confidence or self-rating. Reports per-capability pass rates, blocked coverage, improvements, and regressions. This tool does not run tests or claim general intelligence or superiority to other models.",
+  deferred: true,
+description: "Summarize objective EVE capability benchmark results and compare them with a prior baseline. A pass must be backed by a repeatable external test assertion or identified human review, never the agent's confidence or self-rating. Reports per-capability pass rates, blocked coverage, improvements, and regressions. This tool does not run tests or claim general intelligence or superiority to other models.",
   inputSchema: z.object({
     current: snapshot,
     baseline: snapshot.optional(),
