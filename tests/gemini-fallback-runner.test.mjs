@@ -163,25 +163,48 @@ test("permanent Gemini authorization failures do not fall through to Groq", asyn
 });
 
 
-test("Groq is not called when the complete serialized request exceeds the safe budget", async () => {
+test("Groq preflight blocks oversized requests and reports numeric-only context breakdown", async () => {
   let groqCalls = 0;
-  const oversizedParams = { prompt: [{ role: "user", content: "x".repeat(18_100) }] };
-  await assert.rejects(reserveOrRunWithGeminiFallback({
-    reserve: async () => { throw localBudgetError(); },
-    fallbackModel: {
-      doGenerate: async () => { throw Object.assign(new Error("429 rate limit"), { status: 429 }); },
-      doStream: async () => { throw new Error("unexpected stream"); },
-    },
-    secondaryFallbackModel: {
-      doGenerate: async () => { groqCalls++; return {}; },
-      doStream: async () => { groqCalls++; return {}; },
-    },
-    params: oversizedParams,
-    mode: "generate",
-  }), error => error.name === "EVEProviderFallbackError"
-    && /above the safe 6000-token request budget/.test(error.message)
-    && /no Groq request was sent/.test(error.message));
+  const oversizedParams = {
+    prompt: [
+      { role: "system", content: "private-system-" + "s".repeat(100) },
+      { role: "user", content: "private-user-" + "x".repeat(18_100) },
+    ],
+    tools: [{ name: "private-tool-name", description: "private-tool-description", inputSchema: { type: "object" } }],
+  };
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+  try {
+    await assert.rejects(reserveOrRunWithGeminiFallback({
+      reserve: async () => { throw localBudgetError(); },
+      fallbackModel: {
+        doGenerate: async () => { throw Object.assign(new Error("429 rate limit"), { status: 429 }); },
+        doStream: async () => { throw new Error("unexpected stream"); },
+      },
+      secondaryFallbackModel: {
+        doGenerate: async () => { groqCalls++; return {}; },
+        doStream: async () => { groqCalls++; return {}; },
+      },
+      params: oversizedParams,
+      mode: "generate",
+    }), error => error.name === "EVEProviderFallbackError"
+      && /above the safe 6000-token request budget/.test(error.message)
+      && /system_chars=/.test(error.message)
+      && /tool_schema_chars=/.test(error.message)
+      && /No Groq request was sent/.test(error.message));
+  } finally {
+    console.warn = originalWarn;
+  }
   assert.equal(groqCalls, 0);
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0][0], "EVE_GROQ_PREFLIGHT_BLOCKED");
+  const diagnostic = JSON.stringify(warnings[0][1]);
+  assert.match(diagnostic, /system_content_chars/);
+  assert.match(diagnostic, /tool_schema_chars/);
+  assert.equal(diagnostic.includes("private-system"), false);
+  assert.equal(diagnostic.includes("private-user"), false);
+  assert.equal(diagnostic.includes("private-tool-description"), false);
 });
 
 test("request-size estimate is conservative and fails closed for unserializable input", () => {
