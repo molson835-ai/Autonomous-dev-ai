@@ -36,25 +36,25 @@ function collectText(value: unknown, depth = 0): string {
 export function isExplicitReadOnlyTurn(input: unknown): boolean {
   const text = collectText(input);
   const absoluteReadOnly =
-    /\\bread[\\s-]?only\\b|\\bno\\s+(?:writes?|writing|mutations?|changes?)\\b|\\bwithout\\s+(?:writing|saving|recording|modifying|changing|persisting)\\b/i;
+    /\bread[\s-]?only\b|\bno\s+(?:writes?|writing|mutations?|changes?)\b|\bwithout\s+(?:writing|saving|recording|modifying|changing|persisting)\b/i;
 
   if (absoluteReadOnly.test(text)) return true;
 
   const prohibitedWrite =
-    /\\bdo\\s+not\\s+(?:write|save|record|modify|change|create|persist|delete|overwrite|approve)\\b|\\bdon['’]t\\s+(?:write|save|record|modify|change|create|persist|delete|overwrite|approve)\\b/i;
+    /\bdo\s+not\s+(?:write|save|record|modify|change|create|persist|delete|overwrite|approve)\b|\bdon['’]t\s+(?:write|save|record|modify|change|create|persist|delete|overwrite|approve)\b/i;
 
   return text
-    .split(/(?<=[.!?])\\s+|\\n+/)
+    .split(/(?<=[.!?])\s+|\n+/)
     .some(sentence => {
       if (!prohibitedWrite.test(sentence)) return false;
-      if (/\\b(?:another|other|unrelated)\\b/i.test(sentence)) return false;
+      if (/\b(?:another|other|unrelated)\b/i.test(sentence)) return false;
 
       // "Do not modify existing records" protects prior data but does not
       // prohibit appending a separately authorized new record. Keep global
       // create/write/save/record/persist prohibitions fail-closed.
       const scopedExistingRecordProtection =
-        /\\b(?:modify|change|delete|overwrite|approve)\\b[^.!?\\n]{0,100}\\bexisting\\b/i.test(sentence) &&
-        !/\\b(?:write|save|record|create|persist)\\b/i.test(sentence);
+        /\b(?:modify|change|delete|overwrite|approve)\b[^.!?\n]{0,100}\bexisting\b/i.test(sentence) &&
+        !/\b(?:write|save|record|create|persist)\b/i.test(sentence);
 
       return !scopedExistingRecordProtection;
     });
