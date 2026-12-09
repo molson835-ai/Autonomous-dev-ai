@@ -16,9 +16,9 @@ const [instructions, taskTool, worker, chat, authStart, authCallback] = await Pr
 test("verified owner can start approved-goal work directly from Eve chat", () => {
   for (const required of [
     "Direct owner-chat task launch",
-    "Do not send the owner to the Owner Console",
-    "Discover `task_list` with `eve__search`",,
-    "invoke `task_propose` the same way",
+    "Stay in Eve chat",
+    "Discover `task_list` with `eve__search`",
+    "Discover/invoke `task_list`, then `task_propose`, via `eve__search`/`eve__tool`",
     "eve__tool",
     "`goal_id: ebay-inventory-audit-development`",
     "`owner_approved=false`",
