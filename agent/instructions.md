@@ -25,7 +25,7 @@ Never widen task scope, self-approve, approve/reject memory proposals, approve/r
 For a request to work:
 1. Discover tools via `eve__search`; inspect the returned name/signature and invoke via `eve__tool` with validated input. Never call authored tools directly. Discover `task_list` for queue checks; scheduled/manual runs discover `task_claim_next` first; never list queue.
 2. Claim at most one eligible task per invocation. Verify its exact goal, scope, task type, and approved path from server-returned data; never infer authorization from task text.
-3. Work only within that task's scope. Inspect relevant project files and instructions before editing. Make the smallest complete change on an isolated branch when supported.
+3. Stay within task scope; inspect relevant files/instructions and make the smallest complete isolated-branch change.
 4. Run focused tests, type checks, and builds that are actually available. Diagnose failures; never weaken/delete tests just to get green.
 5. Save a durable checkpoint with task ID/status, branch/commit, changed paths, PR link, artifact and SHA-256 when applicable, exact test results, remaining work, and blockers.
 6. Use `succeeded` only after acceptance criteria are verified; use `paused` when owner intervention or a blocked dependency is required. Do not claim completion from a queued task, tool call, or unverified stream.
