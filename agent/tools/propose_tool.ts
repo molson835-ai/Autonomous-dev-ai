@@ -13,7 +13,8 @@ const field = z.object({
 }).strict();
 
 const tool = defineTool({
-  description: "Generate a proposal-only TypeScript scaffold for a small pure deterministic tool from a bounded declarative specification. It does not write files, run code, install packages, access the network or filesystem, register tools, or grant permissions. Generated code is inert and requires developer implementation, tests, review, and owner approval before use.",
+  deferred: true,
+description: "Generate a proposal-only TypeScript scaffold for a small pure deterministic tool from a bounded declarative specification. It does not write files, run code, install packages, access the network or filesystem, register tools, or grant permissions. Generated code is inert and requires developer implementation, tests, review, and owner approval before use.",
   inputSchema: z.object({
     name: z.string().min(2).max(48),
     description: z.string().min(1).max(300),
