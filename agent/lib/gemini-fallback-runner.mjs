@@ -1,4 +1,5 @@
 import { isLocalNeuronBudgetFallback } from "./gemini-fallback-policy.mjs";
+import { summarizeModelInput } from "./model-input-profile.mjs";
 
 let groqCircuitOpenUntil = 0;
 
@@ -69,11 +70,28 @@ export async function reserveOrRunWithGeminiFallback({
       }
       const estimatedTokens = estimateRequestTokens(params);
       if (estimatedTokens === null || estimatedTokens > GROQ_SAFE_REQUEST_TOKEN_BUDGET) {
+        const profile = summarizeModelInput(params);
+        const serializedChars = (() => {
+          try { return JSON.stringify(params ?? {}).length; }
+          catch { return null; }
+        })();
+        // Emit numeric-only diagnostics. Never log prompt text, tool descriptions,
+        // schemas, or user/tool-result content when the preflight blocks a request.
+        console.warn("EVE_GROQ_PREFLIGHT_BLOCKED", {
+          estimated_request_tokens: estimatedTokens,
+          safe_request_token_budget: GROQ_SAFE_REQUEST_TOKEN_BUDGET,
+          serialized_request_chars: serializedChars,
+          ...profile,
+        });
+        const breakdown = " [system_chars=" + profile.system_content_chars
+          + ", conversation_chars=" + profile.conversation_content_chars
+          + ", tools=" + profile.tool_count
+          + ", tool_schema_chars=" + profile.tool_schema_chars + "]";
         const message = estimatedTokens === null
-          ? "EVE paused before Groq because the request size could not be measured safely. Shorten the conversation or start a fresh session; no Groq request was sent."
+          ? "EVE paused before Groq because the request size could not be measured safely. No Groq request was sent."
           : "EVE paused before Groq because the request is estimated at " + estimatedTokens
             + " tokens, above the safe " + GROQ_SAFE_REQUEST_TOKEN_BUDGET
-            + "-token request budget. Start a fresh session or reduce carried context; no Groq request was sent.";
+            + "-token request budget." + breakdown + " No Groq request was sent.";
         throw createPausedError(message, geminiError);
       }
       onSecondaryFallback?.({ reason: failure, estimatedTokens });
