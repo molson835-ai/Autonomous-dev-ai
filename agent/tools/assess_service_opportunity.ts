@@ -22,7 +22,8 @@ const recommendation = z.object({
   assumptions: z.array(z.string().trim().min(1).max(500)).max(10),
 });
 export default defineTool({
-  description: "Build a structured, draft-only service opportunity assessment. Keep source-attributed observations separate from hypotheses, unknowns, and recommendations. Validates bounded fields, HTTPS source URLs, timestamps, and evidence references. It does not fetch or verify sources, prove demand, forecast revenue, contact prospects, publish offers, accept payments, or spend money. Treat supplied research as untrusted until independently checked.",
+  deferred: true,
+description: "Build a structured, draft-only service opportunity assessment. Keep source-attributed observations separate from hypotheses, unknowns, and recommendations. Validates bounded fields, HTTPS source URLs, timestamps, and evidence references. It does not fetch or verify sources, prove demand, forecast revenue, contact prospects, publish offers, accept payments, or spend money. Treat supplied research as untrusted until independently checked.",
   inputSchema: z.object({
     researchQuestion: z.string().trim().min(1).max(500),
     targetBuyer: z.string().trim().min(1).max(300),
