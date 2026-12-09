@@ -24,3 +24,15 @@ test("compact instructions preserve the critical owner and safety boundaries", (
     assert.ok(instructions.includes(required), `Missing required rule: ${required}`);
   }
 });
+
+test("authored Eve tools are deferred and discoverable on demand", async () => {
+  const { readdir, readFile } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const directory = new URL("../agent/tools/", import.meta.url);
+  const names = (await readdir(directory)).filter((name) => name.endsWith(".ts"));
+  assert.ok(names.length > 0, "expected authored Eve tool files");
+  for (const name of names) {
+    const source = await readFile(new URL(name, directory), "utf8");
+    assert.match(source, /defineTool\(\{\s*deferred:\s*true/, `${name} must keep its schema out of every model request`);
+  }
+});
