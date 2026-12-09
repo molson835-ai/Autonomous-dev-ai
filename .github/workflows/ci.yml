@@ -140,14 +140,8 @@ jobs:
       - name: Type-check the Next.js owner console and diagnostic route
         run: npx --no-install tsc --noEmit -p apps/web/tsconfig.json
 
-      - name: Test planning and financial safety contract
-        run: node --test tests/*.test.mjs tests/planning/*.test.mjs
-
-      - name: Test persistent memory policy
-        run: node --test tests/memory-policy.test.mjs
-
-      - name: Test research safeguards and calculator evaluation
-        run: node --test tests/research/*.test.mjs
+      - name: Run full repository test suite
+        run: npm test
 
 
   package-listing-stock-check:
