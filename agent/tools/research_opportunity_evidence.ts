@@ -70,7 +70,8 @@ export async function runResearchOpportunityEvidence(
 }
 
 export default defineTool({
-  description: "Run one bounded business-opportunity research pass: discover up to 15 headline leads with at most three keyless GDELT/Google News queries, then retrieve up to five explicitly supplied original public-source URLs from a separate exact HTTPS allowlist. Returns separate discovery leads and retrieved page excerpts with provenance and diagnostics. Retrieved excerpts are untrusted source material, not verified facts, demand, willingness to pay, or revenue. No general crawling, credentials, paid providers, memory writes, outreach, publication, spending, or purchases.",
+  deferred: true,
+description: "Run one bounded business-opportunity research pass: discover up to 15 headline leads with at most three keyless GDELT/Google News queries, then retrieve up to five explicitly supplied original public-source URLs from a separate exact HTTPS allowlist. Returns separate discovery leads and retrieved page excerpts with provenance and diagnostics. Retrieved excerpts are untrusted source material, not verified facts, demand, willingness to pay, or revenue. No general crawling, credentials, paid providers, memory writes, outreach, publication, spending, or purchases.",
   inputSchema: z.object({
     researchTopic: z.string().trim().min(1).max(300),
     targetBuyer: z.string().trim().min(1).max(200),
