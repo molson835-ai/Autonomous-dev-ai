@@ -635,6 +635,11 @@ export default function OwnerConsole() {
                   </section>
                 )}
                 {task.result_summary && <p className="text-sm text-muted-foreground">Result: {task.result_summary}</p>}
+                {task.status === "succeeded" && (
+                  <p className="rounded-lg border border-amber-500/30 bg-muted/40 p-3 text-sm" role="note">
+                    Succeeded records the task run&apos;s terminal state only. It does not certify that the product, package, release checklist, or publication is complete. Review the checkpoint and evidence before treating the deliverable as ready.
+                  </p>
+                )}
                 <p className="text-xs text-muted-foreground">Steps: {task.step_count}/{task.max_steps} · stale retries: {task.attempt_count}/{task.max_attempts} · {task.mission_authorized ? "Blocked: legacy authorization" : task.owner_approved ? "Owner approved" : task.goal_id === "ebay-inventory-audit-development" && task.scope_id === "ebay_inventory_audit_development" ? "Approved goal: eBay inventory-audit development" : "Awaiting owner approval"} · ID {task.id}</p>
                 <div className="flex flex-wrap gap-2">
                   {task.status === "proposed" && (
