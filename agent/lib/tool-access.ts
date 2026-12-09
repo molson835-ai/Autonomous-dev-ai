@@ -36,28 +36,42 @@ function collectText(value: unknown, depth = 0): string {
 export function isExplicitReadOnlyTurn(input: unknown): boolean {
   const text = collectText(input);
   const absoluteReadOnly =
-    /\bread[\s-]?only\b|\bno\s+(?:writes?|writing|mutations?|changes?)\b|\bwithout\s+(?:writing|saving|recording|modifying|changing|persisting)\b/i;
+    /\\bread[\\s-]?only\\b|\\bno\\s+(?:writes?|writing|mutations?|changes?)\\b|\\bwithout\\s+(?:writing|saving|recording|modifying|changing|persisting)\\b/i;
 
   if (absoluteReadOnly.test(text)) return true;
 
   const prohibitedWrite =
-    /\bdo\s+not\s+(?:write|save|record|modify|change|create|persist|delete|overwrite|approve)\b|\bdon['’]t\s+(?:write|save|record|modify|change|create|persist|delete|overwrite|approve)\b/i;
+    /\\bdo\\s+not\\s+(?:write|save|record|modify|change|create|persist|delete|overwrite|approve)\\b|\\bdon['’]t\\s+(?:write|save|record|modify|change|create|persist|delete|overwrite|approve)\\b/i;
 
   return text
-    .split(/(?<=[.!?])\s+|\n+/)
+    .split(/(?<=[.!?])\\s+|\\n+/)
     .some(sentence => {
       if (!prohibitedWrite.test(sentence)) return false;
-      if (/\b(?:another|other|unrelated)\b/i.test(sentence)) return false;
+      if (/\\b(?:another|other|unrelated)\\b/i.test(sentence)) return false;
 
       // "Do not modify existing records" protects prior data but does not
       // prohibit appending a separately authorized new record. Keep global
       // create/write/save/record/persist prohibitions fail-closed.
       const scopedExistingRecordProtection =
-        /\b(?:modify|change|delete|overwrite|approve)\b[^.!?\n]{0,100}\bexisting\b/i.test(sentence) &&
-        !/\b(?:write|save|record|create|persist)\b/i.test(sentence);
+        /\\b(?:modify|change|delete|overwrite|approve)\\b[^.!?\\n]{0,100}\\bexisting\\b/i.test(sentence) &&
+        !/\\b(?:write|save|record|create|persist)\\b/i.test(sentence);
 
       return !scopedExistingRecordProtection;
     });
+}
+
+/**
+ * Identify only the framework-owned scheduled work loop. This lets read-only
+ * queue inspection remain available in owner chat while preventing a schedule
+ * from burning its bounded turn repeatedly enumerating tasks instead of
+ * claiming exactly one eligible task.
+ */
+export function isScheduledOwnerWorkLoop(context: ToolAccessContext): boolean {
+  const principal = context.session.auth?.current;
+  return context.session.schedule?.definition === "owner-approved-work-loop" &&
+    principal?.authenticator === "app" &&
+    principal.principalId === "eve:app" &&
+    principal.principalType === "runtime";
 }
 
 /**
@@ -81,11 +95,7 @@ export function canUseWriteTools(context: ToolAccessContext): boolean {
   const trustedService = principal?.principalType === "service";
   // The schedule name is framework-owned provenance. Require the framework's
   // app principal too; schedule metadata by itself is not authorization.
-  const scheduledOwnerWorkLoop =
-    context.session.schedule?.definition === "owner-approved-work-loop" &&
-    principal?.authenticator === "app" &&
-    principal.principalId === "eve:app" &&
-    principal.principalType === "runtime";
+  const scheduledOwnerWorkLoop = isScheduledOwnerWorkLoop(context);
 
   return verifiedOwner || trustedService || scheduledOwnerWorkLoop;
 }
