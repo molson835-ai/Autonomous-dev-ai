@@ -2,7 +2,8 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 
 export default defineTool({
-  description:
+  deferred: true,
+description:
     "Disabled for the Eve runtime. Memory proposal approval or rejection is an owner-only action and must be performed through a separately authenticated owner-side interface. Never attempt to approve or reject proposals yourself.",
   inputSchema: z.object({
     id: z.string().uuid(),
