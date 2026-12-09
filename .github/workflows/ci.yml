@@ -146,7 +146,7 @@ jobs:
 
   package-listing-stock-check:
     name: Test and build downloadable Listing & Stock Check ZIP
-    if: github.head_ref == 'package/listing-stock-check-download' || github.ref_name == 'package/listing-stock-check-download'
+    if: startsWith(github.head_ref, 'eve/ebay-inventory-audit/') || github.head_ref == 'package/listing-stock-check-download' || startsWith(github.ref_name, 'eve/ebay-inventory-audit/') || github.ref_name == 'package/listing-stock-check-download'
     runs-on: ubuntu-latest
     steps:
       - name: Check out package branch
