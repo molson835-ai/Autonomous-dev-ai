@@ -17,8 +17,9 @@ test("verified owner can start approved-goal work directly from Eve chat", () =>
   for (const required of [
     "Direct owner-chat task launch",
     "Do not send the owner to the Owner Console",
-    "First call `task_list`",
-    "call `task_propose`",
+    "Discover `task_list` with `eve__search`"",
+    "invoke `task_propose` the same way",
+    "eve__tool",
     "`goal_id: ebay-inventory-audit-development`",
     "`owner_approved=false`",
     "`mission_authorized=false`",
