@@ -122,6 +122,15 @@ test("one explicitly authorized memory write is not blocked by limits on other r
   assert.equal(isExplicitReadOnlyTurn(prompt), false);
 });
 
+test("protecting existing records does not block an authorized append-only test record", () => {
+  const prompt = [
+    "I explicitly authorize one controlled persistent-memory acceptance test.",
+    "Create exactly one new synthetic test record.",
+    "Do not modify existing records.",
+  ].join("\n");
+  assert.equal(isExplicitReadOnlyTurn(prompt), false);
+});
+
 test("a global no-write instruction still overrides a bounded write authorization", () => {
   const prompt = [
     "I explicitly authorize one controlled persistent-memory connectivity test.",
@@ -129,4 +138,8 @@ test("a global no-write instruction still overrides a bounded write authorizatio
     "Do not write anything in this turn.",
   ].join("\n");
   assert.equal(isExplicitReadOnlyTurn(prompt), true);
+});
+
+test("creating records remains blocked when the instruction also protects existing records", () => {
+  assert.equal(isExplicitReadOnlyTurn("Do not create or modify any existing records."), true);
 });
