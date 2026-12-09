@@ -5,7 +5,8 @@ import { assertProductionTaskRuntime } from "../lib/task-runtime.mjs";
 import { canUseWriteTools } from "../lib/tool-access";
 
 const tool = defineTool({
-  description:
+  deferred: true,
+description:
     "Create a bounded durable task. A verified owner requests work inside the exact active goal; for the exact active eBay inventory-audit or digital-product pipeline goal, the Worker validates the goal ID, allowed task type, server-owned scope ID, and exact project path, then creates the task as queued with owner_approved=false and mission_authorized=false and schedules its Durable Object wake-up. This existing owner-approved goal authorization does not require a second Owner Console approval. The digital-product pipeline allows only research, planning, development, testing, documentation, and maintenance tasks, with approved_scope exactly products/digital-products/. The retired first-$100 goal ID is rejected. Eve prepares evidence and deliverables for owner review. The owner alone handles every customer-facing and commercial action. Customer contact, outreach, publication, sales execution, support, fulfillment, and external operations are not authorized task types. Current artifact tools persist standalone HTML and CSV only. A goal ID or task type never grants account access, payment handling, purchases, spending, paid services, financial commitments, or unsupported external actions. Tasks outside an active owner-approved goal remain proposed for owner review.",
   inputSchema: z.object({
     idempotency_key: z.string().trim().min(8).max(200),

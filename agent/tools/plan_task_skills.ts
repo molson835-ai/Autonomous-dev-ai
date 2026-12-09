@@ -50,7 +50,8 @@ const resource = z.object({
 });
 
 export default defineTool({
-  description: "Create a bounded task-to-skill plan from supplied requirements, skill evidence, and full resource metadata. Match normalized skill tags, identify evidence gaps, and return resource provenance, revision, license, cost, permissions, security, quota, and lifecycle gaps. This is planning only: it does not verify sources, run tests, install resources, change skill status, or approve memories. Agent self-reports do not count as practice or demonstration, and resources are never execution-ready from this tool.",
+  deferred: true,
+description: "Create a bounded task-to-skill plan from supplied requirements, skill evidence, and full resource metadata. Match normalized skill tags, identify evidence gaps, and return resource provenance, revision, license, cost, permissions, security, quota, and lifecycle gaps. This is planning only: it does not verify sources, run tests, install resources, change skill status, or approve memories. Agent self-reports do not count as practice or demonstration, and resources are never execution-ready from this tool.",
   inputSchema: z.object({
     task: z.string().trim().min(1).max(2000),
     requirements: z.array(requirement).min(1).max(30),

@@ -7,7 +7,8 @@ import { isAuthorizedDigitalProductTask, runProductWorkspaceWrite } from "../lib
 const taskId = z.string().uuid();
 const sha = z.string().regex(/^[a-f0-9]{40}$/i);
 const tool = defineTool({
-  description:
+  deferred: true,
+description:
     "Restricted GitHub workspace for a currently running task in the exact server-authorized Eve digital-product pipeline. Every action requires the running task UUID and re-reads that task from the authenticated memory Worker. Only goal eve-digital-product-pipeline, scope eve_digital_product_pipeline, approved_scope exactly products/digital-products/, an allowlisted internal task type, running status, and mission_authorized=false pass. Fixed repository molson835-ai/Autonomous-dev-ai. Branches only eve/digital-products/<slug>; text files only under products/digital-products/; every write uses an expected SHA; pull requests are draft-only to main. Cannot access other paths or repositories, write main, merge, deploy, run shell commands, contact customers, publish offers, or perform financial actions.",
   inputSchema: z.discriminatedUnion("action", [
     z.object({ action: z.literal("create_branch"), taskId, branchName: z.string().min(1).max(100), expectedBaseSha: sha }).strict(),

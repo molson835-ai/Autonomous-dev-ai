@@ -3,7 +3,8 @@ import { z } from "zod";
 import { evaluateOpportunity } from "../research/opportunity-evaluator";
 
 export default defineTool({
-  description: "Score and compare a candidate revenue opportunity using a transparent heuristic. All numeric signals and evidence references are supplied by the caller and are not independently verified, so confidence always remains low and the tool can only recommend further investigation or deprioritization. It cannot recommend a market test, forecast revenue, spend, contact customers, publish offers, accept payments, or place orders. Any expense requires cleared EVE revenue and exact owner approval.",
+  deferred: true,
+description: "Score and compare a candidate revenue opportunity using a transparent heuristic. All numeric signals and evidence references are supplied by the caller and are not independently verified, so confidence always remains low and the tool can only recommend further investigation or deprioritization. It cannot recommend a market test, forecast revenue, spend, contact customers, publish offers, accept payments, or place orders. Any expense requires cleared EVE revenue and exact owner approval.",
   inputSchema: z.object({
     name: z.string().min(1).max(160),
     description: z.string().max(1200),

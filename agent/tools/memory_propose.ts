@@ -4,7 +4,8 @@ import { memoryRequest } from "../lib/memory-client";
 import { canUseWriteTools } from "../lib/tool-access";
 
 const tool = defineTool({
-  description:
+  deferred: true,
+description:
     "Submit a candidate lesson, fact, procedure, or preference for owner review. Proposals are not trusted or automatically recalled. Include a source or experience reference and explain uncertainty. Never store credentials, secrets, private personal data, or sensitive financial/medical details. Ask the owner to review before treating a proposal as approved knowledge.",
   inputSchema: z.object({
     kind: z.enum(["fact", "procedure", "preference", "lesson"]),

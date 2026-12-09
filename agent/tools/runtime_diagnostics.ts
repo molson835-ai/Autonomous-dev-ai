@@ -5,7 +5,8 @@ import { probeGithubRepositoryAccess } from "../lib/github-readonly-preflight.mj
 import { buildRuntimeDiagnostic, latestUserMessage, SOURCE_DEFINED_TOOL_NAMES } from "../lib/runtime-diagnostics.mjs";
 
 export default defineTool({
-  description:
+  deferred: true,
+description:
     "Read-only diagnostic of the current Eve session identity, owner verification, write-gate decision, source-defined tool inventory, and bounded GitHub credential/repository read access. GitHub probes run only for the verified owner during an explicitly read-only turn, use GET requests only, and never return or log the token. Does not verify GitHub write permissions or claim access to the effective live tool manifest.",
   inputSchema: z.object({}),
   async execute(_input, ctx) {
