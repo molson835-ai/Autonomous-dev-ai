@@ -21,15 +21,21 @@ fail-closed and pause model work.
   override this model ID.
 - No Google Search grounding, Maps, URL context, code execution, file search,
   context caching, or other optional paid/metered tools are configured.
-- No automatic retry, model escalation, or secondary fallback is performed.
-- A Gemini error (including 429, 5xx, 401, or 403) is returned as a failure so
-  the task can checkpoint and pause. Eve does not switch back and forth between
-  providers.
+- Gemini itself is called at most once. There is no Gemini retry or model
+  escalation.
+- If Gemini returns a recognized quota, rate-limit, or transient failure, the
+  runtime may attempt the separately gated Groq free-tier fallback once.
+  Groq is independently disabled unless its API key, explicit enable flag,
+  and no-billing attestation are all present. See
+  `docs/groq-free-tier-fallback.md`.
+- Permanent Gemini failures (including authentication/authorization errors)
+  stop the request. If Groq is not separately enabled, or its request fails,
+  Eve pauses. There are no retry loops or paid fallbacks.
 
-The model is listed as free-tier eligible on Google's pricing page at the time
-this change was authored. Google can change models, eligibility, and rate
+The model was listed as free-tier eligible on Google's pricing page when this
+integration was authored. Google can change models, eligibility, and rate
 limits; re-check the official pricing and rate-limit pages before enabling it.
-Free-tier prompts may be used by Google to improve its products. Do not send
+Google's free-tier prompts may be used to improve its products. Do not send
 credentials, API keys, personal financial data, or other secrets to Gemini.
 
 ## Required opt-in and no-billing guard
@@ -48,8 +54,8 @@ payment method, or paid plan. Without that external check, leave the flag
 unset and the fallback disabled. A key by itself is never proof of free usage.
 
 Keep the key server-side as a Vercel environment secret; never put it in source,
-client code, logs, task prompts, or chat. Add it only after the draft PR is
-reviewed and separately approved. No Production deployment is part of this
+client code, logs, task prompts, or chat. Adding or changing keys requires
+separate owner action. No Production deployment is part of this documentation
 change.
 
 ## Setup after review
@@ -74,7 +80,10 @@ change.
 - No billing account is the external hard stop against paid API charges; the
   environment flag is only an explicit owner assertion and cannot prove
   Google's billing configuration.
-- If any precondition is missing, Gemini is not called.
+- If any Gemini precondition is missing, Gemini is not called.
+- Groq is a separate, optional third provider. Its own free-plan and no-billing
+  conditions must be independently verified; enabling Gemini does not enable
+  Groq and neither provider can override Cloudflare's actual quota circuit.
 - This change does not change task authorization, owner approval, spending,
   memory approval, external-action, merge, or deployment controls.
 

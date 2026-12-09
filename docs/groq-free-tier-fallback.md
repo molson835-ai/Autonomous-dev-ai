@@ -4,8 +4,8 @@
 
 Cloudflare Workers AI remains the primary provider. The existing Gemini fallback
 remains second and is eligible only after the exact local
-`local_neuron_budget_reached` reservation reason. Groq is an optional third
-provider and is called at most once after Gemini returns a recognized quota,
+`local_neuron_budget_reached` reservation reason. Groq is an optional third provider
+and is called at most once after Gemini returns a recognized quota,
 rate-limit, or transient provider failure.
 
 Groq does not bypass Cloudflare's shared quota circuit, stale telemetry,
