@@ -61,6 +61,20 @@ export function isExplicitReadOnlyTurn(input: unknown): boolean {
 }
 
 /**
+ * Identify only the framework-owned scheduled work loop. This lets read-only
+ * queue inspection remain available in owner chat while preventing a schedule
+ * from burning its bounded turn repeatedly enumerating tasks instead of
+ * claiming exactly one eligible task.
+ */
+export function isScheduledOwnerWorkLoop(context: ToolAccessContext): boolean {
+  const principal = context.session.auth?.current;
+  return context.session.schedule?.definition === "owner-approved-work-loop" &&
+    principal?.authenticator === "app" &&
+    principal.principalId === "eve:app" &&
+    principal.principalType === "runtime";
+}
+
+/**
  * Stateful tools are available only to the verified owner, trusted Vercel
  * service calls, or Eve's one explicitly authorized scheduled work loop.
  * The current turn's explicit read-only request always wins.
@@ -81,11 +95,7 @@ export function canUseWriteTools(context: ToolAccessContext): boolean {
   const trustedService = principal?.principalType === "service";
   // The schedule name is framework-owned provenance. Require the framework's
   // app principal too; schedule metadata by itself is not authorization.
-  const scheduledOwnerWorkLoop =
-    context.session.schedule?.definition === "owner-approved-work-loop" &&
-    principal?.authenticator === "app" &&
-    principal.principalId === "eve:app" &&
-    principal.principalType === "runtime";
+  const scheduledOwnerWorkLoop = isScheduledOwnerWorkLoop(context);
 
   return verifiedOwner || trustedService || scheduledOwnerWorkLoop;
 }

@@ -126,3 +126,14 @@ test("legacy first-$100 identifiers do not grant customer-facing or commercial a
     assert.doesNotMatch(source, /owner's first-\$100 delegation authorizes/i);
   }
 });
+
+
+test("scheduled work loop cannot enumerate the queue before claiming", async () => {
+  const taskList = await readFile(new URL("../../agent/tools/task_list.ts", import.meta.url), "utf8");
+  const access = await readFile(new URL("../../agent/lib/tool-access.ts", import.meta.url), "utf8");
+  assert.match(taskList, /defineDynamic/);
+  assert.match(taskList, /isScheduledOwnerWorkLoop\(ctx\) \? null : tool/);
+  assert.match(access, /export function isScheduledOwnerWorkLoop/);
+  assert.match(access, /schedule\?\.definition === "owner-approved-work-loop"/);
+  assert.match(taskList, /intentionally hidden from this/);
+});

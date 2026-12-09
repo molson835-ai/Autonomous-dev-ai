@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canUseWriteTools, isExplicitReadOnlyTurn } from "../agent/lib/tool-access.ts";
+import { canUseWriteTools, isExplicitReadOnlyTurn, isScheduledOwnerWorkLoop } from "../agent/lib/tool-access.ts";
 
 process.env.VERCEL_ENV = "production";
 
@@ -142,4 +142,23 @@ test("a global no-write instruction still overrides a bounded write authorizatio
 
 test("creating records remains blocked when the instruction also protects existing records", () => {
   assert.equal(isExplicitReadOnlyTurn("Do not create or modify any existing records."), true);
+});
+
+test("only the exact framework-owned schedule is classified as the scheduled work loop", () => {
+  const scheduled = {
+    ...base,
+    session: { auth: { current: scheduleAuth }, schedule: { definition: "owner-approved-work-loop" } },
+  };
+  const wrongSchedule = {
+    ...scheduled,
+    session: { ...scheduled.session, schedule: { definition: "other-schedule" } },
+  };
+  const wrongPrincipal = {
+    ...scheduled,
+    session: { auth: { current: { ...scheduleAuth, principalId: "other:app" } }, schedule: scheduled.session.schedule },
+  };
+  assert.equal(isScheduledOwnerWorkLoop(scheduled), true);
+  assert.equal(isScheduledOwnerWorkLoop(wrongSchedule), false);
+  assert.equal(isScheduledOwnerWorkLoop(wrongPrincipal), false);
+  assert.equal(isScheduledOwnerWorkLoop(base), false);
 });
