@@ -7,6 +7,7 @@ import {
   isGroqFreeTierFallbackEnabled, GROQ_FREE_TIER_MODEL,
 } from "./lib/gemini-fallback-policy.mjs";
 import { env } from "node:process";
+import { stripGeminiUnsupportedReasoningContent } from "./lib/gemini-request-compat.mjs";
 
 const accountId = env.CLOUDFLARE_ACCOUNT_ID ?? "missing-account-id";
 const apiToken = env.CLOUDFLARE_API_TOKEN ?? "missing-api-token";
@@ -29,6 +30,14 @@ const gemini = geminiEnabled
       baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
       apiKey: env.GEMINI_API_KEY!,
       includeUsage: true,
+      // Gemini OpenAI compatibility rejects assistant reasoning_content. Remove
+      // only that unsupported field; preserve tool-call extra_content signatures.
+      fetch: async (input, init) => {
+        const body = typeof init?.body === "string"
+          ? stripGeminiUnsupportedReasoningContent(init.body)
+          : init?.body;
+        return fetch(input, { ...init, body });
+      },
     })
   : undefined;
 const geminiFallbackModel = gemini?.chatModel(GEMINI_FREE_TIER_MODEL);
