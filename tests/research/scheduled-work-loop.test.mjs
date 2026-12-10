@@ -13,7 +13,7 @@ test("scheduled work loop respects the Vercel Hobby daily cron limit", () => {
 
 test("scheduled work claims one individually approved or exact goal-authorized task", () => {
   for (const token of [
-    "task_claim_next", "mission_authorized !== true", "owner_approved === true",
+    "task_claim_next", "eve__search", "eve__tool", "first task operation", "Never call authored application tools directly by name", "mission_authorized !== true", "owner_approved === true",
     "owner_approved === false", "ebay-inventory-audit-development",
     "ebay_inventory_audit_development", "products/ebay-inventory-audit/",
     "eve-digital-product-pipeline", "eve_digital_product_pipeline",
