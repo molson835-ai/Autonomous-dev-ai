@@ -116,6 +116,20 @@ async function getHead(fetchImpl) {
   return { repository, commit, sha, treeSha };
 }
 
+async function getCommitAtSha(requestedSha, fetchImpl) {
+  const repository = await getJson("", fetchImpl);
+  assertPublicRepository(repository);
+  const commit = await getJson(`/commits/${encodeURIComponent(requestedSha)}`, fetchImpl);
+  const sha = commit?.sha;
+  const treeSha = commit?.commit?.tree?.sha;
+  if (typeof sha !== "string" || !/^[a-f0-9]{40}$/i.test(sha) ||
+      sha.toLowerCase() !== requestedSha.toLowerCase() ||
+      typeof treeSha !== "string" || !/^[a-f0-9]{40}$/i.test(treeSha)) {
+    throw new RepositoryReadError("commit-unavailable");
+  }
+  return { repository, commit, sha, treeSha };
+}
+
 function safeCommit(commit) {
   return {
     sha: commit.sha,
@@ -175,7 +189,7 @@ export async function runRepositoryReadOnly(input, fetchImpl = fetch) {
       throw new RepositoryReadError("unsupported-action");
     }
 
-    if (action === "commit" && input.commitSha !== undefined &&
+    if ((action === "commit" || action === "read_files") && input.commitSha !== undefined &&
         (typeof input.commitSha !== "string" || !/^[a-f0-9]{40}$/i.test(input.commitSha))) {
       throw new RepositoryReadError("invalid-commit-sha");
     }
@@ -194,7 +208,10 @@ export async function runRepositoryReadOnly(input, fetchImpl = fetch) {
       return { repository: repository.full_name, commit: safeCommit(commit) };
     }
 
-    const { repository, commit, sha, treeSha } = await getHead(fetchImpl);
+    const revision = action === "read_files" && input.commitSha !== undefined
+      ? await getCommitAtSha(input.commitSha, fetchImpl)
+      : await getHead(fetchImpl);
+    const { repository, commit, sha, treeSha } = revision;
 
     if (action === "metadata") {
       return {
