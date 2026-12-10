@@ -1,5 +1,6 @@
 import { isLocalNeuronBudgetFallback } from "./gemini-fallback-policy.mjs";
 import { summarizeModelInput } from "./model-input-profile.mjs";
+import { ALL_SPECIAL_TOKENS, countTokens } from "gpt-tokenizer/model/gpt-oss-120b";
 
 let groqCircuitOpenUntil = 0;
 
@@ -12,9 +13,22 @@ export function estimateRequestTokens(params) {
   try {
     const serialized = JSON.stringify(params ?? {});
     if (typeof serialized !== "string") return null;
-    // Three UTF-16 characters per token is intentionally conservative for
-    // mixed prose, JSON schemas, and tool definitions. It is not a tokenizer.
-    return Math.ceil(serialized.length / 3);
+
+    // Tokenize the complete serialized SDK request with the exact
+    // o200k_harmony vocabulary used by gpt-oss-120b. Counting the whole
+    // payload includes message text, tool schemas, and other request fields.
+    const payloadTokens = countTokens(serialized, {
+      allowedSpecial: ALL_SPECIAL_TOKENS,
+    });
+    if (!Number.isSafeInteger(payloadTokens) || payloadTokens < 0) return null;
+
+    // The SDK payload is not Groq's final chat serialization. Add headroom for
+    // provider-side message/tool framing and representation differences.
+    // This remains a conservative preflight estimate, not provider usage data.
+    const messageCount = Array.isArray(params?.prompt) ? params.prompt.length : 0;
+    const toolCount = Array.isArray(params?.tools) ? params.tools.length : 0;
+    const framingReserve = 16 + (messageCount * 4) + (toolCount * 12);
+    return Math.ceil(payloadTokens * 1.2) + framingReserve;
   } catch {
     return null;
   }
