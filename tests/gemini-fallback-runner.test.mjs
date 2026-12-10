@@ -229,7 +229,7 @@ test("request-size estimate uses the gpt-oss Harmony tokenizer and adds framing 
   const expected = Math.ceil(tokenizerCount * 1.2) + 16 + (2 * 4) + 12;
 
   assert.equal(estimateRequestTokens(params), expected);
-  assert.ok(estimateRequestTokens({ prompt: [{ content: "x".repeat(300) }] }) > 100);
+  assert.ok(estimateRequestTokens({ prompt: [{ content: "The quick brown fox jumps over the lazy dog. ".repeat(30) }] }) > 100);
   assert.equal(estimateRequestTokens({ prompt: [] }) <= GROQ_SAFE_REQUEST_TOKEN_BUDGET, true);
 });
 
