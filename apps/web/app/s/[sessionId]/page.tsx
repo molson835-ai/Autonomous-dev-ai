@@ -1,3 +1,4 @@
+import { AgentChatErrorBoundary } from "@/app/_components/agent-chat-error-boundary";
 import { AgentChat } from "@/app/_components/agent-chat";
 
 export default async function SessionPage({
@@ -6,5 +7,9 @@ export default async function SessionPage({
   readonly params: Promise<{ readonly sessionId: string }>;
 }) {
   const { sessionId } = await params;
-  return <AgentChat sessionId={sessionId} />;
+  return (
+    <AgentChatErrorBoundary>
+      <AgentChat sessionId={sessionId} />
+    </AgentChatErrorBoundary>
+  );
 }
