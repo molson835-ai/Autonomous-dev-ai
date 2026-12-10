@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { reserveOrRunWithGeminiFallback, estimateRequestTokens, GROQ_SAFE_REQUEST_TOKEN_BUDGET } from "../agent/lib/gemini-fallback-runner.mjs";
+import { ALL_SPECIAL_TOKENS, countTokens } from "gpt-tokenizer/model/gpt-oss-120b";
 
 const localBudgetError = () => Object.assign(new Error("local budget reached"), {
   name: "EVEQuotaReservationError",
@@ -168,7 +169,7 @@ test("Groq preflight blocks oversized requests and reports numeric-only context 
   const oversizedParams = {
     prompt: [
       { role: "system", content: "private-system-" + "s".repeat(100) },
-      { role: "user", content: "private-user-" + "x".repeat(18_100) },
+      { role: "user", content: "private-user-" + "The quick brown fox jumps over the lazy dog. ".repeat(1_000) },
     ],
     tools: [{ name: "private-tool-name", description: "private-tool-description", inputSchema: { type: "object" } }],
   };
@@ -207,9 +208,39 @@ test("Groq preflight blocks oversized requests and reports numeric-only context 
   assert.equal(diagnostic.includes("private-tool-description"), false);
 });
 
-test("request-size estimate is conservative and fails closed for unserializable input", () => {
-  assert.ok(estimateRequestTokens({ prompt: [{ content: "x".repeat(300) }] }) > 100);
+test("request-size estimate uses the gpt-oss Harmony tokenizer and adds framing headroom", () => {
+  const params = {
+    prompt: [
+      { role: "system", content: "System instructions with Unicode: café 漢字 🧭" },
+      { role: "user", content: "Check this request." },
+    ],
+    tools: [{
+      name: "read_repository",
+      description: "Read a repository file",
+      inputSchema: {
+        type: "object",
+        required: ["path"],
+        properties: { path: { type: "string", description: "Repository-relative path" } },
+      },
+    }],
+  };
+  const serialized = JSON.stringify(params);
+  const tokenizerCount = countTokens(serialized, { allowedSpecial: ALL_SPECIAL_TOKENS });
+  const expected = Math.ceil(tokenizerCount * 1.2) + 16 + (2 * 4) + 12;
+
+  assert.equal(estimateRequestTokens(params), expected);
+  assert.ok(estimateRequestTokens({ prompt: [{ content: "The quick brown fox jumps over the lazy dog. ".repeat(30) }] }) > 100);
   assert.equal(estimateRequestTokens({ prompt: [] }) <= GROQ_SAFE_REQUEST_TOKEN_BUDGET, true);
+});
+
+test("request-size estimate includes large tool schemas and fails closed for unserializable input", () => {
+  const small = estimateRequestTokens({ prompt: [{ role: "user", content: "hello" }], tools: [] });
+  const large = estimateRequestTokens({
+    prompt: [{ role: "user", content: "hello" }],
+    tools: [{ name: "large_tool", description: "schema ".repeat(2_000), inputSchema: { type: "object" } }],
+  });
+  assert.ok(large > small);
+
   const circular = {};
   circular.self = circular;
   assert.equal(estimateRequestTokens(circular), null);
