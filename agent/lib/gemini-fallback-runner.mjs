@@ -34,6 +34,27 @@ export function estimateRequestTokens(params) {
   }
 }
 
+/**
+ * Counts Gemini thought-signature metadata at the fallback boundary without
+ * recording signature values, prompts, or tool inputs.
+ */
+export function summarizeGeminiPromptSignatures(params) {
+  const calls = (Array.isArray(params?.prompt) ? params.prompt : []).flatMap(message =>
+    message?.role === "assistant" && Array.isArray(message.content)
+      ? message.content.filter(part => part?.type === "tool-call")
+      : [],
+  );
+  const signedCalls = calls.filter(part =>
+    Object.values(part.providerOptions ?? {}).some(options =>
+      typeof options?.thoughtSignature === "string" && options.thoughtSignature.length > 0,
+    ),
+  );
+  return {
+    assistantToolCalls: calls.length,
+    signedAssistantToolCalls: signedCalls.length,
+  };
+}
+
 export function createGeminiFallbackError(cause) {
   const error = new Error("EVE's Gemini free-tier fallback failed. Model work is paused.");
   error.name = "EVEGeminiFallbackError";
@@ -70,6 +91,11 @@ export async function reserveOrRunWithGeminiFallback({
     if (!fallbackModel || !isLocalNeuronBudgetFallback(error)) throw error;
     if (mode !== "generate" && mode !== "stream") throw new TypeError("Unsupported fallback operation.");
     onFallback?.();
+    const signatureProfile = summarizeGeminiPromptSignatures(params);
+    if (signatureProfile.assistantToolCalls > 0) {
+      // Numeric-only evidence at the model boundary; never log signatures or content.
+      console.info("EVE_GEMINI_PROMPT_SIGNATURE_PROFILE", signatureProfile);
+    }
     let result;
     try {
       result = mode === "generate"
