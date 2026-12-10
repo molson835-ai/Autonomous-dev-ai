@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reserveOrRunWithGeminiFallback, estimateRequestTokens, GROQ_SAFE_REQUEST_TOKEN_BUDGET } from "../agent/lib/gemini-fallback-runner.mjs";
+import { reserveOrRunWithGeminiFallback, estimateRequestTokens, GROQ_SAFE_REQUEST_TOKEN_BUDGET, summarizeGeminiPromptSignatures } from "../agent/lib/gemini-fallback-runner.mjs";
 import { ALL_SPECIAL_TOKENS, countTokens } from "gpt-tokenizer/model/gpt-oss-120b";
 
 const localBudgetError = () => Object.assign(new Error("local budget reached"), {
@@ -244,4 +244,43 @@ test("request-size estimate includes large tool schemas and fails closed for uns
   const circular = {};
   circular.self = circular;
   assert.equal(estimateRequestTokens(circular), null);
+});
+
+test("Gemini prompt signature diagnostics count metadata without exposing signature values", () => {
+  const signature = "never-log-this-signature";
+  const profile = summarizeGeminiPromptSignatures({
+    prompt: [
+      { role: "user", content: "question" },
+      {
+        role: "assistant",
+        content: [
+          {
+            type: "tool-call",
+            toolName: "eve__search",
+            providerOptions: { googleGeminiFreeTier: { thoughtSignature: signature } },
+          },
+          { type: "tool-call", toolName: "repository_readonly" },
+        ],
+      },
+      { role: "tool", content: [{ type: "tool-result", toolName: "eve__search", output: "ok" }] },
+    ],
+  });
+
+  assert.deepEqual(profile, { assistantToolCalls: 2, signedAssistantToolCalls: 1 });
+  assert.equal(JSON.stringify(profile).includes(signature), false);
+});
+
+test("Gemini prompt signature diagnostics safely handle missing and malformed prompt data", () => {
+  assert.deepEqual(summarizeGeminiPromptSignatures({ prompt: [] }), {
+    assistantToolCalls: 0,
+    signedAssistantToolCalls: 0,
+  });
+  assert.deepEqual(summarizeGeminiPromptSignatures({ prompt: [{ role: "assistant", content: "text" }] }), {
+    assistantToolCalls: 0,
+    signedAssistantToolCalls: 0,
+  });
+  assert.deepEqual(summarizeGeminiPromptSignatures(null), {
+    assistantToolCalls: 0,
+    signedAssistantToolCalls: 0,
+  });
 });
