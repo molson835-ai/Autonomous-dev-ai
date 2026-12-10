@@ -169,7 +169,7 @@ test("Groq preflight blocks oversized requests and reports numeric-only context 
   const oversizedParams = {
     prompt: [
       { role: "system", content: "private-system-" + "s".repeat(100) },
-      { role: "user", content: "private-user-" + "x".repeat(30_000) },
+      { role: "user", content: "private-user-" + "The quick brown fox jumps over the lazy dog. ".repeat(1_000) },
     ],
     tools: [{ name: "private-tool-name", description: "private-tool-description", inputSchema: { type: "object" } }],
   };
