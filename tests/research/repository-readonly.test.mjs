@@ -69,6 +69,37 @@ test("file reads are limited, unauthenticated, and pinned to the same commit SHA
   assert.ok(calls.every(call => !JSON.stringify(call.options.headers).toLowerCase().includes("authorization")));
 });
 
+test("file reads honor an explicitly supplied commit SHA", async () => {
+  const requestedSha = "f".repeat(40);
+  const requestedTreeSha = "9".repeat(40);
+  const calls = [];
+  const content = Buffer.from("# Pinned revision").toString("base64");
+  const requestedCommit = {
+    ...head,
+    sha: requestedSha,
+    commit: { ...head.commit, tree: { sha: requestedTreeSha }, message: "pinned test commit" },
+  };
+  const { fetchImpl } = mockFetch({
+    "https://api.github.com/repos/molson835-ai/Autonomous-dev-AI": jsonResponse(repository),
+    [`https://api.github.com/repos/molson835-ai/Autonomous-dev-AI/commits/${requestedSha}`]: jsonResponse(requestedCommit),
+    [`https://api.github.com/repos/molson835-ai/Autonomous-dev-AI/contents/README.md?ref=${requestedSha}`]: jsonResponse({
+      type: "file", encoding: "base64", content, size: 17, sha: "c".repeat(40),
+    }),
+  }, calls);
+
+  const result = await runRepositoryReadOnly({
+    action: "read_files",
+    paths: ["README.md"],
+    commitSha: requestedSha,
+  }, fetchImpl);
+
+  assert.equal(result.commitSha, requestedSha);
+  assert.equal(result.files[0].content, "# Pinned revision");
+  assert.ok(calls.some(call => call.url.endsWith(`/commits/${requestedSha}`)));
+  assert.ok(calls.some(call => call.url.endsWith(`/contents/README.md?ref=${requestedSha}`)));
+  assert.ok(!calls.some(call => call.url.endsWith("/commits/main")));
+});
+
 test("path traversal and excessive file requests are rejected before network access", async () => {
   let calls = 0;
   const fetchImpl = async () => { calls += 1; throw new Error("should not fetch"); };
