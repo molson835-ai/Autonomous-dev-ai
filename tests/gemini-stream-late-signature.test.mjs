@@ -2,18 +2,23 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { streamText, stepCountIs, tool } from "ai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { z } from "zod";\nimport { preserveGeminiLateThoughtSignatures } from "../agent/lib/gemini-request-compat.mjs";
+import { z } from "zod";
+import { preserveGeminiLateThoughtSignatures } from "../agent/lib/gemini-request-compat.mjs";
 
 test("streaming Gemini tool calls retain a thought signature arriving after the function name", async () => {
   const signature = "mock-late-gemini-thought-signature";
   const requests = [];
 
-  const encode = (value) => new TextEncoder().encode(`data: ${JSON.stringify(value)}\n\n`);
+  const encode = (value) => new TextEncoder().encode(`data: ${JSON.stringify(value)}
+
+`);
   const streamResponse = (chunks) => new Response(
     new ReadableStream({
       start(controller) {
         for (const chunk of chunks) controller.enqueue(encode(chunk));
-        controller.enqueue(new TextEncoder().encode("data: [DONE]\n\n"));
+        controller.enqueue(new TextEncoder().encode("data: [DONE]
+
+"));
         controller.close();
       },
     }),
