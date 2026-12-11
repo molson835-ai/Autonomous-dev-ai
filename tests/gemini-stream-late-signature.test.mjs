@@ -16,9 +16,7 @@ test("streaming Gemini tool calls retain a thought signature arriving after the 
     new ReadableStream({
       start(controller) {
         for (const chunk of chunks) controller.enqueue(encode(chunk));
-        controller.enqueue(new TextEncoder().encode("data: [DONE]
-
-"));
+        controller.enqueue(new TextEncoder().encode("data: [DONE]\\n\\n"));
         controller.close();
       },
     }),
