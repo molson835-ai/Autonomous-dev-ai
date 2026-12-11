@@ -7,7 +7,10 @@ import {
   isGroqFreeTierFallbackEnabled, GROQ_FREE_TIER_MODEL,
 } from "./lib/gemini-fallback-policy.mjs";
 import { env } from "node:process";
-import { stripGeminiUnsupportedReasoningContent } from "./lib/gemini-request-compat.mjs";
+import {
+  stripGeminiUnsupportedReasoningContent,
+  preserveGeminiLateThoughtSignatures,
+} from "./lib/gemini-request-compat.mjs";
 
 const accountId = env.CLOUDFLARE_ACCOUNT_ID ?? "missing-account-id";
 const apiToken = env.CLOUDFLARE_API_TOKEN ?? "missing-api-token";
@@ -36,7 +39,8 @@ const gemini = geminiEnabled
         const body = typeof init?.body === "string"
           ? stripGeminiUnsupportedReasoningContent(init.body)
           : init?.body;
-        return fetch(input, { ...init, body });
+        const response = await fetch(input, { ...init, body });
+        return preserveGeminiLateThoughtSignatures(response);
       },
     })
   : undefined;

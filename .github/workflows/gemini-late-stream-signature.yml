@@ -1,0 +1,42 @@
+name: Gemini late-stream signature regression
+
+on:
+  push:
+    branches:
+      - test/gemini-late-stream-signature
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gemini-late-stream-signature-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression-test:
+    name: Run late-stream thought_signature regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out test branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run complete test suite
+        run: npm test
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
