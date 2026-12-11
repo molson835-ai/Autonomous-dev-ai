@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - test/gemini-late-stream-signature
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
