@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { streamText, stepCountIs, tool } from "ai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { z } from "zod";
+import { z } from "zod";\nimport { preserveGeminiLateThoughtSignatures } from "../agent/lib/gemini-request-compat.mjs";
 
 test("streaming Gemini tool calls retain a thought signature arriving after the function name", async () => {
   const signature = "mock-late-gemini-thought-signature";
@@ -95,7 +95,7 @@ test("streaming Gemini tool calls retain a thought signature arriving after the 
     name: "google-gemini-free-tier",
     baseURL: "https://gemini-mock.invalid/v1",
     apiKey: "mock-only",
-    fetch: mockFetch,
+    fetch: async (...args) => preserveGeminiLateThoughtSignatures(await mockFetch(...args)),
   });
 
   await streamText({
