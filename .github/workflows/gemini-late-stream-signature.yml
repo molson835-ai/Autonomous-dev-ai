@@ -35,5 +35,8 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Run focused streaming signature regression
-        run: node --test tests/gemini-stream-late-signature.test.mjs
+      - name: Run complete test suite
+        run: npm test
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
