@@ -5,9 +5,11 @@ export declare function summarizeGeminiRequestSignatures(body: string | object):
 };
 export declare function preserveGeminiLateThoughtSignatures(
   response: Response,
-  options?: { onTelemetry?: (profile: {
-    toolCallDeltas: number;
-    signedToolCallDeltas: number;
-    promotedSignatures: number;
-  }) => void,
+  options?: {
+    onTelemetry?: (profile: {
+      toolCallDeltas: number;
+      signedToolCallDeltas: number;
+      promotedSignatures: number;
+    }) => void;
+  },
 ): Response;
