@@ -40,7 +40,7 @@ const gemini = geminiEnabled
         const body = typeof init?.body === "string"
           ? stripGeminiUnsupportedReasoningContent(init.body)
           : init?.body;
-        const requestProfile = summarizeGeminiRequestSignatures(body);
+        const requestProfile = summarizeGeminiRequestSignatures(typeof body === "string" ? body : {});
         if (requestProfile.assistantToolCalls > 0) {
           console.info("EVE_GEMINI_SIGNATURE_TRACE", {
             provider: "gemini",
