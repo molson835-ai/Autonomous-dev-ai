@@ -712,13 +712,13 @@ export class MemoryStore extends DurableObject<Env> {
       const limit = boundedLimit(url.searchParams.get("limit"), 20);
       const rows = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?", limit).toArray();
       return json({ tasks: rows.map(taskFromRow) });
+    }
     const ownerTaskDetailMatch = url.pathname.match(/^\/v1\/owner\/tasks\/([0-9a-f-]{36})$/i);
     if (request.method === "GET" && ownerTaskDetailMatch) {
       const row = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE id=? LIMIT 1", ownerTaskDetailMatch[1]).toArray()[0];
       if (!row) return json({ error: "Task not found." }, 404);
       const alarmAt = await this.ctx.storage.getAlarm();
       return json({ task: taskFromRow(row), queue_alarm_at: alarmAt === null ? null : new Date(alarmAt).toISOString() });
-    }
     }
 
     if (request.method === "GET" && url.pathname === "/v1/owner/resources") {
