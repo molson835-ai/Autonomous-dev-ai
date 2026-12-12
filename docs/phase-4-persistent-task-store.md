@@ -7,7 +7,8 @@ The Cloudflare Worker owns a dedicated `tasks` SQL table, separate from `memorie
 ## API
 
 - `POST /v1/tasks`: create a proposed task. An idempotency key is unique; repeat submissions return the original record.
-- `GET /v1/tasks` and `GET /v1/tasks/:id`: inspect task records using the Eve API credential.
+- `GET /v1/tasks` and `GET /v1/tasks/:id`: internal task inspection using the Eve API credential.
+- `GET /v1/owner/tasks/:id`: owner-only, exact-ID task inspection. Returns the task record and shared Durable Object queue alarm timestamp; it never enumerates tasks or changes task/alarm state.
 - `POST /v1/tasks/:id/approve`: owner-only transition from proposed to queued. The owner may optionally assign one allowlisted provider-eligible scope (`product_development`, `testing`, `documentation`, or `market_research`) in the same approval request. Omitted scope remains `owner_review_required`; Eve cannot set or override this field in a task proposal.
 - `POST /v1/tasks/:id/owner-control`: owner-only `pause` or `resume` for an existing task. Resume reaffirms owner approval; ordinary Eve task transitions cannot resume a paused task.
 - `POST /v1/proposals/:id/decision`: owner-only approval or rejection of a pending memory proposal.
