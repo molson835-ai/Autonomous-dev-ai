@@ -83,7 +83,7 @@ test("mixed signed Gemini and unsigned tool calls in one user turn fail closed b
       toolResult("groq-call"),
     ] },
     mode: "generate",
-  }), /mixed provider tool-call history/);
+  }), /mixed-provider tool-call history/);
   assert.equal(reservations, 0);
   assert.equal(geminiCalls, 0);
   assert.equal(groqCalls, 0);
@@ -107,7 +107,7 @@ test("an unsigned tool call prevents cross-provider fallback when Cloudflare res
       toolResult("cloudflare-call"),
     ] },
     mode: "generate",
-  }), /provider switching is disabled after an assistant tool call/);
+  }), /Provider switching is disabled for the rest of this user turn/);
   assert.equal(geminiCalls, 0);
   assert.equal(groqCalls, 0);
 });
