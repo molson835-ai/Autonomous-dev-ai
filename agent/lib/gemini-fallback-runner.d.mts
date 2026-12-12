@@ -2,6 +2,11 @@ import type { LanguageModelV4 } from "@ai-sdk/provider";
 
 export declare function createGeminiFallbackError(cause: unknown): Error;
 
+export declare function summarizeActiveTurnToolCalls(params: unknown): {
+  assistantToolCalls: number;
+  signedAssistantToolCalls: number;
+};
+
 export declare function reserveOrRunWithGeminiFallback(options: {
   reserve: () => Promise<string>;
   fallbackModel?: LanguageModelV4;
