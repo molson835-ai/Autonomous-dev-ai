@@ -112,6 +112,31 @@ test("an unsigned tool call prevents cross-provider fallback when Cloudflare res
   assert.equal(groqCalls, 0);
 });
 
+test("an unsigned tool-call turn remains on Cloudflare when its primary reservation succeeds", async () => {
+  let cloudflareCalls = 0, geminiCalls = 0, groqCalls = 0;
+  const decision = await reserveOrRunWithGeminiFallback({
+    reserve: async () => { cloudflareCalls++; return "cloudflare-reservation"; },
+    fallbackModel: {
+      doGenerate: async () => { geminiCalls++; return {}; },
+      doStream: async () => { throw new Error("unexpected stream"); },
+    },
+    secondaryFallbackModel: {
+      doGenerate: async () => { groqCalls++; return {}; },
+      doStream: async () => { throw new Error("unexpected stream"); },
+    },
+    params: { prompt: [
+      { role: "user", content: "Continue the Cloudflare tool loop." },
+      unsignedToolCall("cloudflare-call"),
+      toolResult("cloudflare-call"),
+    ] },
+    mode: "generate",
+  });
+  assert.deepEqual(decision, { kind: "primary", reservationId: "cloudflare-reservation" });
+  assert.equal(cloudflareCalls, 1);
+  assert.equal(geminiCalls, 0);
+  assert.equal(groqCalls, 0);
+});
+
 test("a new user message resets the active-turn affinity without retaining prior-turn tool calls", async () => {
   const profile = summarizeActiveTurnToolCalls({ prompt: [
     { role: "user", content: "Earlier task." },
