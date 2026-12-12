@@ -40,6 +40,28 @@ export function stripGeminiUnsupportedReasoningContent(body) {
 }
 
 
+/**
+ * Counts signed assistant tool calls in the outgoing Gemini-compatible request.
+ * Returns numeric-only evidence; never returns or records signature values.
+ */
+export function summarizeGeminiRequestSignatures(body) {
+  let request;
+  try {
+    request = typeof body === "string" ? JSON.parse(body) : body;
+  } catch {
+    return { assistantToolCalls: 0, signedAssistantToolCalls: 0 };
+  }
+  const calls = (Array.isArray(request?.messages) ? request.messages : []).flatMap((message) =>
+    message?.role === "assistant" && Array.isArray(message.tool_calls) ? message.tool_calls : [],
+  );
+  const signedCalls = calls.filter((call) => {
+    const signature = call?.extra_content?.google?.thought_signature;
+    return typeof signature === "string" && signature.length > 0;
+  });
+  return { assistantToolCalls: calls.length, signedAssistantToolCalls: signedCalls.length };
+}
+
+
 function parseGeminiSseFrame(frame) {
   const lines = frame.split(/\r?\n/);
   const dataLines = lines
@@ -79,7 +101,7 @@ function serializeGeminiSseFrame(lines, value) {
  * of a Gemini SSE response, then move each late signature onto that call's
  * first delta before the SDK parses it. Text-only responses remain streaming.
  */
-export function preserveGeminiLateThoughtSignatures(response) {
+export function preserveGeminiLateThoughtSignatures(response, { onTelemetry } = {}) {
   if (
     !response?.body ||
     !response.headers?.get("content-type")?.toLowerCase().includes("text/event-stream")
@@ -103,6 +125,8 @@ export function preserveGeminiLateThoughtSignatures(response) {
     const parsedFrames = bufferedToolFrames.map((frame) => parseGeminiSseFrame(frame.raw));
     const firstFrameByCall = new Map();
     const signatureByCall = new Map();
+    let toolCallDeltas = 0;
+    let signedToolCallDeltas = 0;
 
     for (let frameIndex = 0; frameIndex < parsedFrames.length; frameIndex += 1) {
       const parsed = parsedFrames[frameIndex];
@@ -113,11 +137,13 @@ export function preserveGeminiLateThoughtSignatures(response) {
         const calls = choice?.delta?.tool_calls;
         if (!Array.isArray(calls)) continue;
         for (const call of calls) {
+          toolCallDeltas += 1;
           const key = call?.index ?? call?.id;
           if (key === undefined || key === null) continue;
           if (!firstFrameByCall.has(key)) firstFrameByCall.set(key, frameIndex);
           const signature = call?.extra_content?.google?.thought_signature;
           if (typeof signature === "string" && signature.length > 0) {
+            signedToolCallDeltas += 1;
             signatureByCall.set(key, signature);
           }
         }
@@ -173,6 +199,15 @@ export function preserveGeminiLateThoughtSignatures(response) {
       output.push((changed ? serializeGeminiSseFrame(parsed.lines, value) : frame.raw) + frame.delimiter);
     }
 
+    try {
+      onTelemetry?.({
+        toolCallDeltas,
+        signedToolCallDeltas,
+        promotedSignatures: signatureByCall.size,
+      });
+    } catch {
+      // Diagnostics must never change provider response handling.
+    }
     bufferedToolFrames = [];
   };
 
