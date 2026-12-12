@@ -1172,7 +1172,6 @@ export default {
     const ownerPackageReadRoute = request.method === "GET" && (/^\/v1\/owner\/product-packages$/i.test(url.pathname) || /^\/v1\/owner\/product-packages\/[0-9a-f-]{36}$/i.test(url.pathname));
     const ownerTaskReadRoute = request.method === "GET" && /^\/v1\/owner\/tasks\/[0-9a-f-]{36}$/i.test(url.pathname);
     const ownerReadRoute = request.method === "GET" && (["/v1/owner/tasks", "/v1/owner/proposals", "/v1/owner/status", "/v1/owner/resources", "/v1/owner/quota/status", "/v1/owner/quota/calls", "/v1/owner/research/credits/status"].includes(url.pathname) || ownerArtifactReadRoute || ownerPackageReadRoute || ownerTaskReadRoute);
-    const ownerReadRoute = request.method === "GET" && (["/v1/owner/tasks", "/v1/owner/proposals", "/v1/owner/status", "/v1/owner/resources", "/v1/owner/quota/status", "/v1/owner/quota/calls", "/v1/owner/research/credits/status"].includes(url.pathname) || ownerArtifactReadRoute || ownerPackageReadRoute);
     const ownerQueueControlRoute = request.method === "POST" && url.pathname === "/v1/owner/control";
     const ownerTaskCreateRoute = request.method === "POST" && url.pathname === "/v1/owner/tasks";
     const ownerOnlyRoute = ownerApprovalRoute || ownerControlRoute || ownerMemoryDecisionRoute || ownerResourceDecisionRoute || ownerArtifactDeleteRoute || ownerPackageDeleteRoute || ownerReadRoute || ownerQueueControlRoute || ownerTaskCreateRoute;
