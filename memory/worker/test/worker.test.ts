@@ -1153,6 +1153,56 @@ describe("persistent quarantined resource catalog and owner review", () => {
   });
 });
 
+describe("owner-only task detail inspection", () => {
+  it("returns one task and queue alarm metadata only to the verified owner", async () => {
+    const created = await request("/v1/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: "TASK-OWNER-DETAIL-" + crypto.randomUUID(),
+        task_type: "development",
+        title: "Owner-only task detail test",
+        goal: "Verify exact task detail reads do not enumerate the queue",
+        approved_scope: "Isolated test only",
+      }),
+    });
+    expect(created.status).toBe(201);
+    const { task } = await created.json<{ task: { id: string } }>();
+
+    const unverified = await request("/v1/owner/tasks/" + task.id);
+    expect(unverified.status).toBe(401);
+
+    const approved = await request("/v1/tasks/" + task.id + "/approve", {
+      method: "POST",
+      body: JSON.stringify({ scope_id: "owner_review_required" }),
+    }, ownerToken);
+    expect(approved.status).toBe(200);
+
+    const paused = await request("/v1/tasks/" + task.id + "/owner-control", {
+      method: "POST",
+      body: JSON.stringify({ action: "pause" }),
+    }, ownerToken);
+    expect(paused.status).toBe(200);
+
+    const detail = await request("/v1/owner/tasks/" + task.id, {}, ownerToken);
+    expect(detail.status).toBe(200);
+    expect(await detail.json()).toMatchObject({
+      task: {
+        id: task.id,
+        status: "paused",
+        next_run_at: null,
+        owner_approved: true,
+        scope_id: "owner_review_required",
+        goal_id: null,
+        step_count: 0,
+      },
+      queue_alarm_at: null,
+    });
+
+    const missing = await request("/v1/owner/tasks/" + crypto.randomUUID(), {}, ownerToken);
+    expect(missing.status).toBe(404);
+  });
+});
+
 describe("owner-approved goal task authorization", () => {
   it("creates an eligible eBay goal task without individual owner approval and rejects scope expansion", async () => {
     const invalidGoal = await request("/v1/tasks", {

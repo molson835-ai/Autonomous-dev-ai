@@ -713,6 +713,13 @@ export class MemoryStore extends DurableObject<Env> {
       const rows = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?", limit).toArray();
       return json({ tasks: rows.map(taskFromRow) });
     }
+    const ownerTaskDetailMatch = url.pathname.match(/^\/v1\/owner\/tasks\/([0-9a-f-]{36})$/i);
+    if (request.method === "GET" && ownerTaskDetailMatch) {
+      const row = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE id=? LIMIT 1", ownerTaskDetailMatch[1]).toArray()[0];
+      if (!row) return json({ error: "Task not found." }, 404);
+      const alarmAt = await this.ctx.storage.getAlarm();
+      return json({ task: taskFromRow(row), queue_alarm_at: alarmAt === null ? null : new Date(alarmAt).toISOString() });
+    }
 
     if (request.method === "GET" && url.pathname === "/v1/owner/resources") {
       const limit = boundedLimit(url.searchParams.get("limit"), 30);
@@ -1164,7 +1171,8 @@ export default {
     const ownerPackageDeleteRoute = request.method === "POST" && /^\/v1\/owner\/product-packages\/[0-9a-f-]{36}\/delete$/i.test(url.pathname);
     const ownerPackageReadRoute = request.method === "GET" && (/^\/v1\/owner\/product-packages$/i.test(url.pathname) || /^\/v1\/owner\/product-packages\/[0-9a-f-]{36}$/i.test(url.pathname));
     const ownerArtifactReadRoute = request.method === "GET" && (/^\/v1\/owner\/artifacts$/i.test(url.pathname) || /^\/v1\/owner\/artifacts\/[0-9a-f-]{36}$/i.test(url.pathname));
-    const ownerReadRoute = request.method === "GET" && (["/v1/owner/tasks", "/v1/owner/proposals", "/v1/owner/status", "/v1/owner/resources", "/v1/owner/quota/status", "/v1/owner/quota/calls", "/v1/owner/research/credits/status"].includes(url.pathname) || ownerArtifactReadRoute || ownerPackageReadRoute);
+    const ownerTaskReadRoute = request.method === "GET" && /^\/v1\/owner\/tasks\/[0-9a-f-]{36}$/i.test(url.pathname);
+    const ownerReadRoute = request.method === "GET" && (["/v1/owner/tasks", "/v1/owner/proposals", "/v1/owner/status", "/v1/owner/resources", "/v1/owner/quota/status", "/v1/owner/quota/calls", "/v1/owner/research/credits/status"].includes(url.pathname) || ownerArtifactReadRoute || ownerPackageReadRoute || ownerTaskReadRoute);
     const ownerQueueControlRoute = request.method === "POST" && url.pathname === "/v1/owner/control";
     const ownerTaskCreateRoute = request.method === "POST" && url.pathname === "/v1/owner/tasks";
     const ownerOnlyRoute = ownerApprovalRoute || ownerControlRoute || ownerMemoryDecisionRoute || ownerResourceDecisionRoute || ownerArtifactDeleteRoute || ownerPackageDeleteRoute || ownerReadRoute || ownerQueueControlRoute || ownerTaskCreateRoute;
