@@ -125,6 +125,7 @@ export function preserveGeminiLateThoughtSignatures(response, { onTelemetry } = 
     const parsedFrames = bufferedToolFrames.map((frame) => parseGeminiSseFrame(frame.raw));
     const firstFrameByCall = new Map();
     const signatureByCall = new Map();
+    const promotedCallKeys = new Set();
     let toolCallDeltas = 0;
     let signedToolCallDeltas = 0;
 
@@ -145,6 +146,7 @@ export function preserveGeminiLateThoughtSignatures(response, { onTelemetry } = 
           if (typeof signature === "string" && signature.length > 0) {
             signedToolCallDeltas += 1;
             signatureByCall.set(key, signature);
+            if (firstFrameByCall.get(key) < frameIndex) promotedCallKeys.add(key);
           }
         }
       }
@@ -203,7 +205,7 @@ export function preserveGeminiLateThoughtSignatures(response, { onTelemetry } = 
       onTelemetry?.({
         toolCallDeltas,
         signedToolCallDeltas,
-        promotedSignatures: signatureByCall.size,
+        promotedSignatures: promotedCallKeys.size,
       });
     } catch {
       // Diagnostics must never change provider response handling.
