@@ -1170,6 +1170,7 @@ export default {
     const ownerArtifactDeleteRoute = request.method === "POST" && /^\/v1\/owner\/artifacts\/[0-9a-f-]{36}\/delete$/i.test(url.pathname);
     const ownerPackageDeleteRoute = request.method === "POST" && /^\/v1\/owner\/product-packages\/[0-9a-f-]{36}\/delete$/i.test(url.pathname);
     const ownerPackageReadRoute = request.method === "GET" && (/^\/v1\/owner\/product-packages$/i.test(url.pathname) || /^\/v1\/owner\/product-packages\/[0-9a-f-]{36}$/i.test(url.pathname));
+    const ownerArtifactReadRoute = request.method === "GET" && (/^\/v1\/owner\/artifacts$/i.test(url.pathname) || /^\/v1\/owner\/artifacts\/[0-9a-f-]{36}$/i.test(url.pathname));
     const ownerTaskReadRoute = request.method === "GET" && /^\/v1\/owner\/tasks\/[0-9a-f-]{36}$/i.test(url.pathname);
     const ownerReadRoute = request.method === "GET" && (["/v1/owner/tasks", "/v1/owner/proposals", "/v1/owner/status", "/v1/owner/resources", "/v1/owner/quota/status", "/v1/owner/quota/calls", "/v1/owner/research/credits/status"].includes(url.pathname) || ownerArtifactReadRoute || ownerPackageReadRoute || ownerTaskReadRoute);
     const ownerQueueControlRoute = request.method === "POST" && url.pathname === "/v1/owner/control";
