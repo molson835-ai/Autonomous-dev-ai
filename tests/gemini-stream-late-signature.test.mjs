@@ -8,6 +8,7 @@ import { preserveGeminiLateThoughtSignatures } from "../agent/lib/gemini-request
 test("streaming Gemini tool calls retain a thought signature arriving after the function name", async () => {
   const signature = "mock-late-gemini-thought-signature";
   const requests = [];
+  const telemetry = [];
 
   const encode = (value) => new TextEncoder().encode(`data: ${JSON.stringify(value)}
 
@@ -98,7 +99,9 @@ test("streaming Gemini tool calls retain a thought signature arriving after the 
     name: "google-gemini-free-tier",
     baseURL: "https://gemini-mock.invalid/v1",
     apiKey: "mock-only",
-    fetch: async (...args) => preserveGeminiLateThoughtSignatures(await mockFetch(...args)),
+    fetch: async (...args) => preserveGeminiLateThoughtSignatures(await mockFetch(...args), {
+      onTelemetry: (event) => telemetry.push(event),
+    }),
   });
 
   await streamText({
@@ -115,6 +118,11 @@ test("streaming Gemini tool calls retain a thought signature arriving after the 
   }).consumeStream();
 
   assert.equal(requests.length, 2, "expected one streamed tool-call request and one follow-up request");
+  assert.deepEqual(telemetry, [{
+    toolCallDeltas: 2,
+    signedToolCallDeltas: 1,
+    promotedSignatures: 1,
+  }], "telemetry must count signature presence without exposing its value");
   const replayedCall = requests[1].messages
     .filter((message) => message.role === "assistant")
     .flatMap((message) => message.tool_calls ?? [])

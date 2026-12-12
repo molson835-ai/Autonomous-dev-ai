@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stripGeminiUnsupportedReasoningContent } from "../agent/lib/gemini-request-compat.mjs";
+import { stripGeminiUnsupportedReasoningContent, summarizeGeminiRequestSignatures } from "../agent/lib/gemini-request-compat.mjs";
 
 test("removes unsupported reasoning_content from assistant history only", () => {
   const body = JSON.stringify({
@@ -55,4 +55,17 @@ test("returns malformed or non-message request bodies unchanged", () => {
   const body = JSON.stringify({ prompt: "hello" });
   assert.equal(stripGeminiUnsupportedReasoningContent(body), body);
   assert.equal(stripGeminiUnsupportedReasoningContent(undefined), undefined);
+});
+
+
+test("summarizes signed assistant tool calls without exposing signature values", () => {
+  const profile = summarizeGeminiRequestSignatures(JSON.stringify({ messages: [
+    { role: "assistant", tool_calls: [
+      { id: "call_1", extra_content: { google: { thought_signature: "secret-signature" } } },
+      { id: "call_2", extra_content: { google: { thought_signature: "" } } },
+    ] },
+    { role: "user", tool_calls: [{ id: "ignored", extra_content: { google: { thought_signature: "ignored" } } }] },
+  ] }));
+  assert.deepEqual(profile, { assistantToolCalls: 2, signedAssistantToolCalls: 1 });
+  assert.equal(JSON.stringify(profile).includes("secret-signature"), false);
 });

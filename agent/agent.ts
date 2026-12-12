@@ -10,6 +10,7 @@ import { env } from "node:process";
 import {
   stripGeminiUnsupportedReasoningContent,
   preserveGeminiLateThoughtSignatures,
+  summarizeGeminiRequestSignatures,
 } from "./lib/gemini-request-compat.mjs";
 
 const accountId = env.CLOUDFLARE_ACCOUNT_ID ?? "missing-account-id";
@@ -39,8 +40,24 @@ const gemini = geminiEnabled
         const body = typeof init?.body === "string"
           ? stripGeminiUnsupportedReasoningContent(init.body)
           : init?.body;
+        const requestProfile = summarizeGeminiRequestSignatures(typeof body === "string" ? body : {});
+        if (requestProfile.assistantToolCalls > 0) {
+          console.info("EVE_GEMINI_SIGNATURE_TRACE", {
+            provider: "gemini",
+            phase: "request",
+            ...requestProfile,
+          });
+        }
         const response = await fetch(input, { ...init, body });
-        return preserveGeminiLateThoughtSignatures(response);
+        return preserveGeminiLateThoughtSignatures(response, {
+          onTelemetry: (responseProfile) => {
+            console.info("EVE_GEMINI_SIGNATURE_TRACE", {
+              provider: "gemini",
+              phase: "response",
+              ...responseProfile,
+            });
+          },
+        });
       },
     })
   : undefined;
