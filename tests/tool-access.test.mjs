@@ -165,6 +165,11 @@ test("only the exact framework-owned schedule is classified as the scheduled wor
 });
 
 
+test("a scoped prohibition on creating goals does not become a blanket read-only instruction", () => {
+  assert.equal(isExplicitReadOnlyTurn("Do not create or widen a goal."), false);
+  assert.equal(isExplicitReadOnlyTurn("Do not write anything in this turn."), true);
+});
+
 test("the real scheduled prompt preserves task-claim tool visibility for the authorized schedule identity", () => {
   const prompt = readFileSync(new URL("../agent/prompts/owner-approved-work-loop.ts", import.meta.url), "utf8");
   const scheduled = {
