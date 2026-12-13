@@ -60,7 +60,7 @@ export function isExplicitReadOnlyTurn(input: unknown): boolean {
       if (!prohibitedWrite.test(sentence)) return false;
       if (/\b(?:another|other|unrelated)\b/i.test(sentence)) return false;
 
-      // Restrictions on creating/changing goals or scopes are not blanket
+      // Restrictions on creating/changing goals, scopes, or accounts are not blanket
       // read-only instructions; they must not hide unrelated authorized tools.
       if (/\b(?:create|widen|modify|change|delete|approve)\b[^.!?\n]{0,100}\b(?:goals?|scopes?|accounts?)\b/i.test(sentence)) {
         return false;
