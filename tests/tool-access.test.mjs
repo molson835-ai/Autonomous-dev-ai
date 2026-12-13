@@ -167,6 +167,7 @@ test("only the exact framework-owned schedule is classified as the scheduled wor
 
 test("a scoped prohibition on creating goals does not become a blanket read-only instruction", () => {
   assert.equal(isExplicitReadOnlyTurn("Do not create or widen a goal."), false);
+  assert.equal(isExplicitReadOnlyTurn("Do not create or change accounts."), false);
   assert.equal(isExplicitReadOnlyTurn("Do not write anything in this turn."), true);
 });
 
