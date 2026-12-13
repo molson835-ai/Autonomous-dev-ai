@@ -664,12 +664,22 @@ export class MemoryStore extends DurableObject<Env> {
       const existing = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE idempotency_key = ? LIMIT 1", key).toArray()[0];
       if (existing) return json({ task: taskFromRow(existing), created: false });
       const goalId = body.goal_id === undefined ? null : String(body.goal_id);
+      const approvedScope = String(body.approved_scope).trim();
+      const matchesApprovedProjectWithoutGoal = goalId === null && [
+        "ebay-inventory-audit-development", "eve-digital-product-pipeline",
+      ].some(approvedGoalId => {
+        const goal = getApprovedGoal(approvedGoalId);
+        return goal && (approvedScope === goal.project_path || approvedScope.includes(goal.project_path));
+      });
+      if (matchesApprovedProjectWithoutGoal) {
+        return json({ error: "An approved goal ID is required for this project scope.", reason_code: "goal_id_required" }, 400);
+      }
       const approvedGoal = goalId === null ? null : getApprovedGoal(goalId);
       if (goalId !== null && !approvedGoal) return json({ error: "The requested goal is not owner-authorized.", reason_code: "goal_not_approved" }, 403);
       const taskInput = {
         idempotency_key: key, task_type: String(body.task_type).trim(),
         title: String(body.title).trim(), goal: String(body.goal).trim(),
-        approved_scope: String(body.approved_scope).trim(),
+        approved_scope: approvedScope,
         scope_id: approvedGoal?.scope_id ?? "owner_review_required", goal_id: goalId,
       };
       if (goalId !== null && !isApprovedGoalTaskInput(taskInput)) {
