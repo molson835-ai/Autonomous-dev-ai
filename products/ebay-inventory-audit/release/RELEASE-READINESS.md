@@ -50,3 +50,17 @@ The separate Excel workbook generator is not listed as an included customer deli
 ## Test evidence
 
 No test result is asserted by this document. Attach the actual CI run and any manual test evidence before marking this package release-ready.
+
+## Automated package acceptance
+
+The repository CI workflow includes a dedicated package job that:
+
+- Runs the repository test suite.
+- Reconciles the bundled sample CSV pair and checks the expected issue categories.
+- Verifies the exported issue-report CSV contains those categories.
+- Assembles the customer ZIP with the app, reconciliation module, sample CSVs, customer guide, package README, and platform launchers.
+- Tests the ZIP archive and records its SHA-256 checksum.
+
+The package job is configured to run for the eBay product feature branches and on `main`. A successful job and its downloadable ZIP/checksum artifact are required evidence; a skipped job is not acceptance evidence. The artifact is temporary CI output, not a permanent customer download or publication.
+
+The current release remains an owner-review draft. Passing automated checks does not replace Android/desktop manual testing, marketplace policy and fee review, or owner approval.
