@@ -39,3 +39,43 @@ test("non-quota memory failures are categorized without exposing request paths",
   assert.equal(error.category, "memory");
   assert.doesNotMatch(error.message, /private|sensitive|recall/);
 });
+
+test("task transition conflicts preserve only allowlisted reason codes", () => {
+  const error = memoryFailureDiagnostic(
+    409,
+    { reason_code: "task_state_conflict", error: "private task payload" },
+    "/v1/tasks/123e4567-e89b-12d3-a456-426614174000/transition",
+  );
+  assert.equal(error.name, "EVETaskTransitionError");
+  assert.equal(error.category, "task_transition");
+  assert.equal(error.reason_code, "task_state_conflict");
+  assert.match(error.message, /task state changed/i);
+  assert.doesNotMatch(error.message, /private|payload|123e4567/);
+});
+
+test("paused-task resume and queue conflicts receive safe actionable diagnostics", () => {
+  const ownerApproval = memoryFailureDiagnostic(
+    409,
+    { reason_code: "owner_approval_required" },
+    "/v1/tasks/123e4567-e89b-12d3-a456-426614174000/transition",
+  );
+  const queuePaused = memoryFailureDiagnostic(
+    409,
+    { reason_code: "queue_paused" },
+    "/v1/tasks/123e4567-e89b-12d3-a456-426614174000/transition",
+  );
+  assert.match(ownerApproval.message, /owner approval/i);
+  assert.match(queuePaused.message, /queue/i);
+});
+
+test("unknown task transition reasons remain unclassified and do not expose response content", () => {
+  const error = memoryFailureDiagnostic(
+    409,
+    { reason_code: "untrusted_reason", error: "secret task details" },
+    "/v1/tasks/123e4567-e89b-12d3-a456-426614174000/transition",
+  );
+  assert.equal(error.name, "EVETaskTransitionError");
+  assert.equal(error.category, "task_transition");
+  assert.equal(error.reason_code, "unclassified");
+  assert.doesNotMatch(error.message, /untrusted_reason|secret|task details/);
+});
