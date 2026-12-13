@@ -1204,6 +1204,26 @@ describe("owner-only task detail inspection", () => {
 });
 
 describe("owner-approved goal task authorization", () => {
+  it("rejects approved project paths when the matching goal ID is omitted", async () => {
+    for (const [label, approved_scope] of [
+      ["digital", "products/digital-products/"],
+      ["ebay", "Modify and test files only under products/ebay-inventory-audit/."],
+    ]) {
+      const response = await request("/v1/tasks", {
+        method: "POST",
+        body: JSON.stringify({
+          idempotency_key: `TASK-GOAL-MISSING-${label}-${crypto.randomUUID()}`,
+          task_type: "development",
+          title: `Missing ${label} goal ID`,
+          goal: "Ensure approved project tasks cannot silently become owner-review tasks",
+          approved_scope,
+        }),
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ reason_code: "goal_id_required" });
+    }
+  });
+
   it("creates an eligible eBay goal task without individual owner approval and rejects scope expansion", async () => {
     const invalidGoal = await request("/v1/tasks", {
       method: "POST",
