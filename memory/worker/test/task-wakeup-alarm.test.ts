@@ -243,10 +243,10 @@ describe("Durable Object task wake-up alarm", () => {
     expect(Date.parse(resumedTask.next_run_at)).toBe(Date.now());
     const eligible = await request("/v1/internal/wakeup-status?task_id=" + task.id + "&next_run_at=" + encodeURIComponent(resumedTask.next_run_at));
     expect(await eligible.json()).toMatchObject({ eligible: true, queue_paused: false, running_tasks: 0 });
-    const fetchMock = vi.fn(async (input, init) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       expect(String(input)).toBe("https://autonomous-dev-ai.vercel.app/api/internal/task-wakeup");
-      expect(new Headers(init.headers).get("authorization")).toBe("Bearer " + token);
-      expect(JSON.parse(String(init.body))).toEqual({
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer " + token);
+      expect(JSON.parse(String(init?.body))).toEqual({
         task_id: task.id, next_run_at: resumedTask.next_run_at,
         operation_id: "eve-task-" + task.id + "-" + Date.parse(resumedTask.next_run_at),
       });
