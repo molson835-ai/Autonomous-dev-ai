@@ -4,6 +4,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 const NON_WORK_TOOLS = new Set([
   "task_claim_next",
+  // Tool discovery is metadata-only and must never count as task progress.
+  "eve__search",
   "task_heartbeat",
   "task_transition",
   "task_list",
