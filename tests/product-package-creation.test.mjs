@@ -53,7 +53,7 @@ const packageDraft = (overrides = {}) => ({
     },
   },
   listing_draft: {
-    target_marketplace: "undecided",
+    target_marketplace: "etsy",
     title: "Inventory Discrepancy Checker",
     description: "A spreadsheet template for comparing expected and counted quantities.",
     tags: ["inventory", "spreadsheet"],
