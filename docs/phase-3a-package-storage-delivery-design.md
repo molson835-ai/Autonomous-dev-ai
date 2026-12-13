@@ -1,6 +1,6 @@
 # Phase 3A — Product package metadata storage and owner delivery design
 
-**Status (2026-12-13):** Approved design, with Phase 3B schema validation (PR #192) and Phase 3C metadata storage/owner API (PR #193) implemented in the inspected source baseline. The dedicated XLSX generator, independent verifier, and owner-authenticated regeneration/download route are also implemented in source. The Eve-facing package-creation tool and Owner Console package-review UI remain missing. This document does not establish live Production/Worker deployment.
+**Status (2026-12-13):** Approved design, with Phase 3B schema validation (PR #192) and Phase 3C metadata storage/owner API (PR #193) implemented in the inspected source baseline. The dedicated XLSX generator, independent verifier, and owner-authenticated regeneration/download route are also implemented in source. The Eve-facing package-creation tool and Owner Console package-review UI are not present in the inspected mainline baseline; implementation is in open PRs #229 and #230, respectively, and is not merged or deployed. This document does not establish live Production/Worker deployment.
 **Parent contract:** [Phase 3 product package schema](phase-3-product-package-schema.md)
 **Decision:** Add a dedicated, bounded JSON metadata record to the existing MemoryStore Durable Object. Treat it as a third artifact type, sharing—not expanding—the current artifact count and byte budgets. Generate XLSX/PDF outputs on an explicit owner request and stream them to the owner; never persist their binary contents.
 
