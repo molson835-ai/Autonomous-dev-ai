@@ -65,10 +65,7 @@ export async function createAndVerifyXlsxProductPackage({
     return failure("xlsx_output_digest_mismatch");
   }
 
-  const originalNotes = Array.isArray(draftPackage.cost?.notes)
-    ? draftPackage.cost.notes.filter(note => typeof note === "string")
-    : [];
-  const costNotes = [...originalNotes.filter(note => note !== UNAVAILABLE_NEURON_NOTE), UNAVAILABLE_NEURON_NOTE];
+  const costNotes = [UNAVAILABLE_NEURON_NOTE];
 
   const candidate = {
     ...draftPackage,
@@ -106,6 +103,7 @@ export async function createAndVerifyXlsxProductPackage({
     },
     cost: {
       ...draftPackage.cost,
+      recorded_at: draftPackage.created_at,
       neurons_before: null,
       neurons_after: null,
       neurons_used: null,
