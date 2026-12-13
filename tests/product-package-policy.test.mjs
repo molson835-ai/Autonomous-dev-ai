@@ -40,7 +40,7 @@ const validPackage = () => ({
     },
   },
   listing_draft: {
-    target_marketplace: "undecided",
+    target_marketplace: "etsy",
     title: "Inventory Discrepancy Checker",
     description: "A spreadsheet template for comparing expected and counted quantities.",
     tags: ["inventory", "spreadsheet"],
@@ -230,4 +230,13 @@ test("an undecided marketplace or missing policy source cannot yield ready statu
   assert.equal(noSourceResult.package.status, "draft");
   assert.equal(noSourceResult.readiness.ready, false);
   assert.ok(noSourceResult.readiness.blockers.some(item => item.includes("policy source")));
+});
+
+test("a mismatched listing marketplace and compliance marketplace remain draft", () => {
+  const value = validPackage();
+  value.listing_draft.target_marketplace = "gumroad";
+  const result = validateProductPackage(value, { generators });
+  assert.equal(result.valid, true, result.errors?.join("\\n"));
+  assert.equal(result.package.status, "draft");
+  assert.equal(result.readiness.ready, false);
 });
