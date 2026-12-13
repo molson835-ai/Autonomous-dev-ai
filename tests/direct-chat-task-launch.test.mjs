@@ -20,7 +20,11 @@ test("verified owner can start approved-goal work directly from Eve chat", () =>
     "Discover `task_list` with `eve__search`",
     "Discover `task_list` with `eve__search`, invoke via `eve__tool`",
     "eve__tool",
-    "`goal_id: ebay-inventory-audit-development`",
+    "`eve-digital-product-pipeline`",
+    "`products/digital-products/`",
+    "`ebay-inventory-audit-development`",
+    "`products/ebay-inventory-audit/`",
+    "Never use the eBay goal for digital-product work",
     "`owner_approved=false`",
     "`mission_authorized=false`",
     "Let the Durable Object wake-up own claiming and execution",
@@ -37,6 +41,8 @@ test("verified owner can start approved-goal work directly from Eve chat", () =>
   assert.match(taskTool, /verified owner requests work inside the exact active goal/);
   assert.match(taskTool, /schedules its Durable Object wake-up/);
   assert.match(taskTool, /research, planning, development, testing, documentation, and maintenance/);
+  assert.match(taskTool, /A request targeting either approved project path must include its matching goal_id/);
+  assert.match(taskTool, /omitting the goal ID for an approved project path is rejected/);
   assert.match(taskTool, /owner alone handles every customer-facing and commercial action/);
   assert.match(taskTool, /approved_scope exactly products\/digital-products\//);
   assert.doesNotMatch(taskTool, /authorized truthful prospect contact|outreach preparation|sales preparation|fulfillment planning/);
