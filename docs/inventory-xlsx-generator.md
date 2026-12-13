@@ -2,9 +2,9 @@
 
 ## Purpose
 
-This step adds a deterministic in-memory XLSX generator for the inventory reconciliation engine from Phase 4.1. It uses ExcelJS 4.4.0, pinned exactly in `package.json`, under its MIT license.
+This phase provides a deterministic in-memory XLSX generator for the inventory reconciliation engine from Phase 4.1. It uses ExcelJS 4.4.0, pinned exactly in `package.json`, under its MIT license. The generator and independent verifier are implemented and covered by tests; this is a specific inventory discrepancy workbook, not a general spreadsheet product factory.
 
-The generator is registered as `xlsx-inventory-checker` version `1.0.0` for the `xlsx` format in a runtime-neutral registry. The Cloudflare Worker uses that metadata only to validate package manifests; it does not import ExcelJS or execute the generator. This registration does not yet write package metadata, store workbook bytes, expose an HTTP generation/download route, or deliver downloads. It does not publish listings, contact customers, or handle payments.
+The generator is registered as `xlsx-inventory-checker` version `1.0.0` for the `xlsx` format in a runtime-neutral registry. The Cloudflare Worker uses that metadata only to validate package manifests; it does not import ExcelJS or execute the generator. The Worker uses the registry metadata to validate package manifests; it does not import ExcelJS or execute the generator. Package metadata persistence is implemented by the Worker. An owner-authenticated route at `apps/web/app/api/owner/product-packages/[id]/download/route.ts` reads a stored ready package, regenerates and independently verifies the workbook, compares its SHA-256 to the manifest, and streams the bytes to the owner. The route does not persist workbook bytes. The inspected mainline baseline does not yet include the Eve-facing package-creation tool or Owner Console package-review UI; those are under review in PRs #229 and #230, not merged or deployed. This generator does not publish listings, contact customers, or handle payments.
 
 ## Input contract
 
@@ -55,9 +55,10 @@ These are internal implementation checks only. They do not establish customer va
 ## Not included
 
 - CSV or XLSX upload/parsing.
-- Product package creation workflow integration or metadata persistence from generated output.
-- Owner-authenticated generation/download route.
-- Owner Console UI.
+- Eve-facing product package creation/read-back tool.
+- Owner Console product-package list/detail review UI.
+- General-purpose spreadsheet generation beyond the registered inventory discrepancy workbook.
+- PDF generation or multi-file ZIP delivery.
 - Customer data or customer-facing claims.
 - Marketplace publication, outreach, sales, payments, or fulfillment.
-- PDF generation or other formats.
+- Other product formats not listed in the registered generator registry.
