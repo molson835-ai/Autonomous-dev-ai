@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canUseWriteTools, isExplicitReadOnlyTurn, isScheduledOwnerWorkLoop } from "../agent/lib/tool-access.ts";
+import { readFileSync } from "node:fs";
+import { canUseWriteTools, getTaskClaimToolAccessDecision, isExplicitReadOnlyTurn, isScheduledOwnerWorkLoop } from "../agent/lib/tool-access.ts";
 
 process.env.VERCEL_ENV = "production";
 
@@ -161,4 +162,54 @@ test("only the exact framework-owned schedule is classified as the scheduled wor
   assert.equal(isScheduledOwnerWorkLoop(wrongSchedule), false);
   assert.equal(isScheduledOwnerWorkLoop(wrongPrincipal), false);
   assert.equal(isScheduledOwnerWorkLoop(base), false);
+});
+
+
+test("a scoped prohibition on creating goals does not become a blanket read-only instruction", () => {
+  assert.equal(isExplicitReadOnlyTurn("Do not create or widen a goal."), false);
+  assert.equal(isExplicitReadOnlyTurn("Do not create or change accounts."), false);
+  assert.equal(isExplicitReadOnlyTurn("Do not write anything in this turn."), true);
+});
+
+test("the real scheduled prompt preserves task-claim tool visibility for the authorized schedule identity", () => {
+  const prompt = readFileSync(new URL("../agent/prompts/owner-approved-work-loop.ts", import.meta.url), "utf8");
+  const scheduled = {
+    session: { auth: { current: scheduleAuth }, schedule: { definition: "owner-approved-work-loop" } },
+    turn: { input: prompt },
+  };
+  assert.deepEqual(getTaskClaimToolAccessDecision(scheduled), {
+    allowed: true,
+    reason: "scheduled_owner_work_loop",
+  });
+  assert.equal(canUseWriteTools(scheduled), true);
+});
+
+test("task-claim tool visibility fails closed with actionable non-sensitive reasons", () => {
+  const scheduled = {
+    session: { auth: { current: scheduleAuth }, schedule: { definition: "owner-approved-work-loop" } },
+    turn: { input: "Continue the scheduled work loop." },
+  };
+  const readOnly = { ...scheduled, turn: { input: "Read-only diagnostic; do not write anything." } };
+  const wrongSchedule = {
+    ...scheduled,
+    session: { ...scheduled.session, schedule: { definition: "unrelated-maintenance" } },
+  };
+  assert.deepEqual(getTaskClaimToolAccessDecision(readOnly), {
+    allowed: false,
+    reason: "explicit_read_only_turn",
+  });
+  assert.deepEqual(getTaskClaimToolAccessDecision(wrongSchedule), {
+    allowed: false,
+    reason: "unauthorized_principal",
+  });
+});
+
+test("task-claim resolver emits only safe visibility reason telemetry", async () => {
+  const source = readFileSync(new URL("../agent/tools/task_claim_next.ts", import.meta.url), "utf8");
+  assert.match(source, /getTaskClaimToolAccessDecision\(ctx\)/);
+  assert.match(source, /EVE_TASK_CLAIM_TOOL_RESOLUTION/);
+  assert.match(source, /allowed: decision\.allowed/);
+  assert.match(source, /reason: decision\.reason/);
+  assert.match(source, /environment: process\.env\.VERCEL_ENV/);
+  assert.doesNotMatch(source, /console\.info\([^;]*(?:prompt|principalId|task\.id)/s);
 });

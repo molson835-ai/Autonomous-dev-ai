@@ -2,7 +2,7 @@ import { defineDynamic, defineTool } from "eve/tools";
 import { z } from "zod";
 import { memoryRequest } from "../lib/memory-client";
 import { isProductionTaskRuntime } from "../lib/task-runtime.mjs";
-import { canUseWriteTools } from "../lib/tool-access";
+import { getTaskClaimToolAccessDecision } from "../lib/tool-access";
 
 const tool = defineTool({
   deferred: true,
@@ -15,4 +15,13 @@ description:
   },
 });
 
-export default defineDynamic(ctx => canUseWriteTools(ctx) ? tool : null);
+export default defineDynamic(ctx => {
+  const decision = getTaskClaimToolAccessDecision(ctx);
+  // Numeric-free reason codes only: never log prompt text, principal IDs, or task data.
+  console.info("EVE_TASK_CLAIM_TOOL_RESOLUTION", {
+    allowed: decision.allowed,
+    reason: decision.reason,
+    environment: process.env.VERCEL_ENV ?? "unknown",
+  });
+  return decision.allowed ? tool : null;
+});

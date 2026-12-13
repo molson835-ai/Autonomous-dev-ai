@@ -14,6 +14,17 @@ type ToolAccessContext = {
   turn?: { input?: unknown } | null;
 };
 
+type ToolAccessDecision = {
+  allowed: boolean;
+  reason:
+    | "explicit_read_only_turn"
+    | "non_production_environment"
+    | "verified_owner"
+    | "trusted_service"
+    | "scheduled_owner_work_loop"
+    | "unauthorized_principal";
+};
+
 function collectText(value: unknown, depth = 0): string {
   if (depth > 6 || value == null) return "";
   if (typeof value === "string") return value.slice(0, 20_000);
@@ -49,9 +60,15 @@ export function isExplicitReadOnlyTurn(input: unknown): boolean {
       if (!prohibitedWrite.test(sentence)) return false;
       if (/\b(?:another|other|unrelated)\b/i.test(sentence)) return false;
 
+      // Restrictions on creating/changing goals, scopes, or accounts are not blanket
+      // read-only instructions; they must not hide unrelated authorized tools.
+      if (/\b(?:create|widen|modify|change|delete|approve)\b[^.!?\n]{0,100}\b(?:goals?|scopes?|accounts?)\b/i.test(sentence)) {
+        return false;
+      }
+
       // "Do not modify existing records" protects prior data but does not
-      // prohibit appending a separately authorized new record. Keep global
-      // create/write/save/record/persist prohibitions fail-closed.
+      // prohibit appending a separately authorized new record. A combined
+      // create-and-protect-existing-records prohibition remains global.
       const scopedExistingRecordProtection =
         /\b(?:modify|change|delete|overwrite|approve)\b[^.!?\n]{0,100}\bexisting\b/i.test(sentence) &&
         !/\b(?:write|save|record|create|persist)\b/i.test(sentence);
@@ -64,7 +81,7 @@ export function isExplicitReadOnlyTurn(input: unknown): boolean {
  * Identify only the framework-owned scheduled work loop. This lets read-only
  * queue inspection remain available in owner chat while preventing a schedule
  * from burning its bounded turn repeatedly enumerating tasks instead of
- * claiming exactly one eligible task.
+ * claiming exactly one task.
  */
 export function isScheduledOwnerWorkLoop(context: ToolAccessContext): boolean {
   const principal = context.session.auth?.current;
@@ -75,14 +92,16 @@ export function isScheduledOwnerWorkLoop(context: ToolAccessContext): boolean {
 }
 
 /**
- * Stateful tools are available only to the verified owner, trusted Vercel
- * service calls, or Eve's one explicitly authorized scheduled work loop.
- * The current turn's explicit read-only request always wins.
+ * Return a bounded, non-sensitive reason for stateful-tool availability.
+ * Callers may log this decision without exposing prompt text or principal IDs.
  */
-export function canUseWriteTools(context: ToolAccessContext): boolean {
-  if (isExplicitReadOnlyTurn(context.turn?.input)) return false;
-  // Preview and local deployments must never write to shared Production services.
-  if (env.VERCEL_ENV !== "production") return false;
+export function getTaskClaimToolAccessDecision(context: ToolAccessContext): ToolAccessDecision {
+  if (isExplicitReadOnlyTurn(context.turn?.input)) {
+    return { allowed: false, reason: "explicit_read_only_turn" };
+  }
+  if (env.VERCEL_ENV !== "production") {
+    return { allowed: false, reason: "non_production_environment" };
+  }
 
   const principal = context.session.auth?.current;
   const ownerId = env.OWNER_GITHUB_ID;
@@ -91,11 +110,26 @@ export function canUseWriteTools(context: ToolAccessContext): boolean {
     principal.principalType === "user" &&
     !!ownerId &&
     principal.principalId === ownerId;
+  if (verifiedOwner) return { allowed: true, reason: "verified_owner" };
 
-  const trustedService = principal?.principalType === "service";
-  // The schedule name is framework-owned provenance. Require the framework's
-  // app principal too; schedule metadata by itself is not authorization.
-  const scheduledOwnerWorkLoop = isScheduledOwnerWorkLoop(context);
+  if (principal?.principalType === "service") {
+    return { allowed: true, reason: "trusted_service" };
+  }
 
-  return verifiedOwner || trustedService || scheduledOwnerWorkLoop;
+  // Schedule metadata alone is not authorization. Require the framework's
+  // exact schedule definition and Eve app principal together.
+  if (isScheduledOwnerWorkLoop(context)) {
+    return { allowed: true, reason: "scheduled_owner_work_loop" };
+  }
+
+  return { allowed: false, reason: "unauthorized_principal" };
+}
+
+/**
+ * Stateful tools are available only to the verified owner, trusted Vercel
+ * service calls, or Eve's one explicitly authorized scheduled work loop.
+ * The current turn's explicit read-only request always wins.
+ */
+export function canUseWriteTools(context: ToolAccessContext): boolean {
+  return getTaskClaimToolAccessDecision(context).allowed;
 }
