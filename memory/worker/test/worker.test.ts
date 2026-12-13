@@ -1183,6 +1183,13 @@ describe("owner-only task detail inspection", () => {
     }, ownerToken);
     expect(paused.status).toBe(200);
 
+    const deniedResume = await request("/v1/tasks/" + task.id + "/transition", {
+      method: "POST",
+      body: JSON.stringify({ status: "queued" }),
+    });
+    expect(deniedResume.status).toBe(409);
+    expect(await deniedResume.json()).toMatchObject({ reason_code: "owner_approval_required" });
+
     const detail = await request("/v1/owner/tasks/" + task.id, {}, ownerToken);
     expect(detail.status).toBe(200);
     expect(await detail.json()).toMatchObject({

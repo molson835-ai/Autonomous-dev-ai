@@ -5,7 +5,21 @@ const SAFE_QUOTA_MESSAGES = Object.freeze({
   quota_telemetry_regressed: "Cloudflare usage telemetry moved backwards. Eve has paused model calls until usage can be verified."
 });
 
-const SAFE_REASON_CODES = new Set(Object.keys(SAFE_QUOTA_MESSAGES));
+const SAFE_TASK_TRANSITION_MESSAGES = Object.freeze({
+  owner_approval_required: "Owner approval is required before this task can be resumed.",
+  completion_evidence_required: "A completed task requires a result summary and evidence references.",
+  task_state_conflict: "The task state changed before the transition could be saved.",
+  invalid_task_transition: "The requested task status transition is not allowed.",
+  attempt_budget_exhausted: "The task retry budget is exhausted.",
+  step_budget_exhausted: "The task progress-step budget is exhausted.",
+  queue_paused: "The owner has paused the queue; scheduled continuation is blocked.",
+  transition_validation_failed: "The task transition failed validation."
+});
+
+const SAFE_REASON_CODES = new Set([
+  ...Object.keys(SAFE_QUOTA_MESSAGES),
+  ...Object.keys(SAFE_TASK_TRANSITION_MESSAGES),
+]);
 
 function safeReasonCode(payload) {
   const reason = payload && typeof payload === "object" ? payload.reason_code : undefined;
@@ -14,6 +28,9 @@ function safeReasonCode(payload) {
 
 function endpointCategory(path) {
   if (typeof path !== "string") return "memory";
+  const pathSegments = path.split("?")[0].split("/");
+  if (pathSegments.length === 5 && pathSegments[1] === "v1" && pathSegments[2] === "tasks" &&
+      /^[0-9a-f-]{36}$/i.test(pathSegments[3]) && pathSegments[4] === "transition") return "task_transition";
   if (path.startsWith("/v1/quota/reserve")) return "quota_reservation";
   if (path.startsWith("/v1/quota/settle")) return "quota_settlement";
   if (path.startsWith("/v1/quota/circuit")) return "quota_circuit";
@@ -23,8 +40,11 @@ function endpointCategory(path) {
 
 export function memoryFailureMessage(status, payload) {
   const reason = safeReasonCode(payload);
-  if (status === 429 && reason !== "unclassified") return SAFE_QUOTA_MESSAGES[reason];
-  if (status === 503 && reason !== "unclassified") return SAFE_QUOTA_MESSAGES[reason];
+  if (status === 409 && Object.hasOwn(SAFE_TASK_TRANSITION_MESSAGES, reason)) {
+    return SAFE_TASK_TRANSITION_MESSAGES[reason];
+  }
+  if (status === 429 && Object.hasOwn(SAFE_QUOTA_MESSAGES, reason)) return SAFE_QUOTA_MESSAGES[reason];
+  if (status === 503 && Object.hasOwn(SAFE_QUOTA_MESSAGES, reason)) return SAFE_QUOTA_MESSAGES[reason];
   return `Persistent memory request failed (${status}).`;
 }
 
@@ -39,8 +59,10 @@ export function memoryFailureDiagnostic(status, payload, path) {
   const suffix = `[category=${category}; reason_code=${reason}]`;
   const name = category === "quota_reservation"
     ? "EVEQuotaReservationError"
-    : category.startsWith("quota_") || category === "quota"
-      ? "EVEQuotaGuardError"
-      : "PersistentMemoryHttpError";
+    : category === "task_transition"
+      ? "EVETaskTransitionError"
+      : category.startsWith("quota_") || category === "quota"
+        ? "EVEQuotaGuardError"
+        : "PersistentMemoryHttpError";
   return { name, message: `${message} ${suffix}`, status, category, reason_code: reason };
 }
