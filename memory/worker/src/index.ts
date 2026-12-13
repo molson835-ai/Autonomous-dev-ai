@@ -179,7 +179,7 @@ export class MemoryStore extends DurableObject<Env> {
       return;
     }
     const next = this.ctx.storage.sql.exec<{ next_run_at: string }>(
-      "SELECT MIN(t.next_run_at) AS next_run_at FROM tasks t WHERE t.status='waiting' AND t.mission_authorized=0 AND (t.owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (t.goal_id='ebay-inventory-audit-development' AND t.scope_id='ebay_inventory_audit_development' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/ebay-inventory-audit/%') OR (t.goal_id='eve-digital-product-pipeline' AND t.scope_id='eve_digital_product_pipeline' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/digital-products/%')) AND t.attempt_count<t.max_attempts AND t.step_count<t.max_steps AND t.next_run_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM task_wakeup_attempts w WHERE w.task_id=t.id AND w.next_run_at=t.next_run_at)"
+      "SELECT MIN(t.next_run_at) AS next_run_at FROM tasks t WHERE t.status IN ('queued','waiting') AND t.mission_authorized=0 AND (t.owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (t.goal_id='ebay-inventory-audit-development' AND t.scope_id='ebay_inventory_audit_development' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/ebay-inventory-audit/%') OR (t.goal_id='eve-digital-product-pipeline' AND t.scope_id='eve_digital_product_pipeline' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/digital-products/%')) AND t.attempt_count<t.max_attempts AND t.step_count<t.max_steps AND t.next_run_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM task_wakeup_attempts w WHERE w.task_id=t.id AND w.next_run_at=t.next_run_at)"
     ).toArray()[0];
     if (!next?.next_run_at) {
       await this.ctx.storage.deleteAlarm();
@@ -202,7 +202,7 @@ export class MemoryStore extends DurableObject<Env> {
       return;
     }
     const due = this.ctx.storage.sql.exec<TaskRow>(
-      "SELECT t.* FROM tasks t WHERE t.status='waiting' AND t.mission_authorized=0 AND (t.owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (t.goal_id='ebay-inventory-audit-development' AND t.scope_id='ebay_inventory_audit_development' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/ebay-inventory-audit/%') OR (t.goal_id='eve-digital-product-pipeline' AND t.scope_id='eve_digital_product_pipeline' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/digital-products/%')) AND t.attempt_count<t.max_attempts AND t.step_count<t.max_steps AND t.next_run_at IS NOT NULL AND t.next_run_at<=? AND NOT EXISTS (SELECT 1 FROM task_wakeup_attempts w WHERE w.task_id=t.id AND w.next_run_at=t.next_run_at) ORDER BY t.next_run_at ASC LIMIT 1",
+      "SELECT t.* FROM tasks t WHERE t.status IN ('queued','waiting') AND t.mission_authorized=0 AND (t.owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (t.goal_id='ebay-inventory-audit-development' AND t.scope_id='ebay_inventory_audit_development' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/ebay-inventory-audit/%') OR (t.goal_id='eve-digital-product-pipeline' AND t.scope_id='eve_digital_product_pipeline' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/digital-products/%')) AND t.attempt_count<t.max_attempts AND t.step_count<t.max_steps AND t.next_run_at IS NOT NULL AND t.next_run_at<=? AND NOT EXISTS (SELECT 1 FROM task_wakeup_attempts w WHERE w.task_id=t.id AND w.next_run_at=t.next_run_at) ORDER BY t.next_run_at ASC LIMIT 1",
       now
     ).toArray()[0];
     if (!due) {
@@ -266,7 +266,7 @@ export class MemoryStore extends DurableObject<Env> {
       const row = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE id=? LIMIT 1", taskId).toArray()[0];
       const task = row ? taskFromRow(row) : null;
       const eligible = control.queue_paused === 0 && running === 0 && !!task &&
-        task.status === "waiting" && isTaskAuthorized(task) && task.mission_authorized === false &&
+        (task.status === "queued" || task.status === "waiting") && isTaskAuthorized(task) && task.mission_authorized === false &&
         task.attempt_count < task.max_attempts && task.step_count < task.max_steps &&
         task.next_run_at === expectedNextRunAt && Date.parse(expectedNextRunAt) <= Date.parse(now);
       return json({ eligible, queue_paused: control.queue_paused === 1, running_tasks: running });
@@ -906,9 +906,11 @@ export class MemoryStore extends DurableObject<Env> {
       }
       const nextStatus = body.action === "pause" ? "paused" : body.action === "cancel" ? "cancelled" : "queued";
       let next;
-      try { next = transitionTask(current, nextStatus, { now, ownerApproved: body.action === "resume" }); }
-      catch { return json({ error: "Invalid task state transition." }, 409); }
-      const updated = this.ctx.storage.sql.exec<{ id: string }>("UPDATE tasks SET status=?, owner_approved=?, updated_at=?, next_run_at=NULL, finished_at=? WHERE id=? AND status=? RETURNING id", next.status, next.owner_approved ? 1 : 0, now, next.finished_at ?? null, current.id, current.status).toArray();
+      try {
+        const transitioned = transitionTask(current, nextStatus, { now, ownerApproved: body.action === "resume" });
+        next = { ...transitioned, next_run_at: body.action === "resume" ? now : null };
+      } catch { return json({ error: "Invalid task state transition." }, 409); }
+      const updated = this.ctx.storage.sql.exec<{ id: string }>("UPDATE tasks SET status=?, owner_approved=?, updated_at=?, next_run_at=?, finished_at=? WHERE id=? AND status=? RETURNING id", next.status, next.owner_approved ? 1 : 0, now, next.next_run_at, next.finished_at ?? null, current.id, current.status).toArray();
       if (updated.length !== 1) return json({ error: "Task state conflict." }, 409);
       await this.scheduleTaskWakeup();
       return json({ task: next });
