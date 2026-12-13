@@ -1,19 +1,19 @@
 # Phase 3A — Product package metadata storage and owner delivery design
 
-**Status:** Approved technical design. Phase 3B schema validation is merged; Phase 3C metadata storage and owner routes are under review in [PR #193](https://github.com/molson835-ai/Autonomous-dev-ai/pull/193) and are not deployed. This document does not authorize or implement binary generation, storage, or delivery.
+**Status (2026-12-13):** Approved design, with Phase 3B schema validation (PR #192) and Phase 3C metadata storage/owner API (PR #193) implemented in the inspected source baseline. The dedicated XLSX generator, independent verifier, and owner-authenticated regeneration/download route are also implemented in source. The Eve-facing package-creation tool and Owner Console package-review UI remain missing. This document does not establish live Production/Worker deployment.
 **Parent contract:** [Phase 3 product package schema](phase-3-product-package-schema.md)
 **Decision:** Add a dedicated, bounded JSON metadata record to the existing MemoryStore Durable Object. Treat it as a third artifact type, sharing—not expanding—the current artifact count and byte budgets. Generate XLSX/PDF outputs on an explicit owner request and stream them to the owner; never persist their binary contents.
 
 ## 1. Repository facts this design relies on
 
-The current implementation has:
-- One Cloudflare SQLite Durable Object, `MemoryStore`, with separate `artifacts` (HTML) and `csv_artifacts` tables.
-- A combined cap of 20 stored HTML/CSV artifacts and 1 MiB aggregate content, with 64 KiB maximum source content per file.
-- UUID idempotency keys, SHA-256 integrity checks, internal agent routes, and owner-authenticated list/read/delete routes.
-- Agent-side `create_artifact` and `create_csv_artifact` tools gated by `canUseWriteTools`; the Worker independently validates both formats.
-- Owner artifact routes proxied through the existing owner-authenticated console path.
+The current source implementation has:
+- One Cloudflare SQLite Durable Object, `MemoryStore`, with `artifacts` (HTML), `csv_artifacts` (CSV), and `product_packages` (bounded package JSON metadata) tables.
+- A combined cap of 20 total records, 1 MiB aggregate content, and 64 KiB maximum UTF-8 content per record across all three tables.
+- UUID idempotency keys and SHA-256 integrity checks for artifact/package records, internal Worker routes, and owner-authenticated list/read/delete routes.
+- Agent-side `create_artifact` and `create_csv_artifact` tools gated by `canUseWriteTools`; the Worker independently validates each format. There is not yet an Eve-facing product-package creation tool.
+- Owner artifact routes are proxied through the owner-authenticated console. Package metadata owner API routes exist, but the Owner Console does not yet render package list/detail review.
 
-Relevant existing contracts: `docs/artifact-creation.md`, `docs/csv-artifact-creation.md`, and `docs/phase-4h-durable-artifact-storage.md`. The package schema in `docs/phase-3-product-package-schema.md` is a logical manifest contract, not a claim that XLSX/PDF generation or generic JSON persistence exists.
+Relevant existing contracts: `docs/artifact-creation.md`, `docs/csv-artifact-creation.md`, and `docs/phase-4h-durable-artifact-storage.md`. The package schema in `docs/phase-3-product-package-schema.md` is a logical manifest contract. Generic package JSON persistence is implemented in the Worker, and a specific XLSX inventory generator plus owner-authenticated XLSX regeneration/download route exist in source. PDF generation, an agent-facing package-create tool, and the Owner Console package-review interface are not implemented.
 
 ## 2. Metadata persistence decision
 
@@ -68,7 +68,7 @@ Every create path must calculate the combined count and byte total across all th
 
 Reuse the existing MemoryStore instance, shared-secret internal Worker transport, and owner-authenticated Vercel-to-Worker proxy. No new credential or authentication mode is proposed.
 
-| Route (proposed) | Purpose | Authorization |
+| Route | Purpose | Authorization |
 |---|---|---|
 | `POST /v1/product-packages` | Create an immutable validated package snapshot | Existing internal Worker credential; caller tool must also be gated by `canUseWriteTools` |
 | `GET /v1/product-packages/:uuid` | Agent read-back with SHA-256 verification | Existing internal Worker credential |
@@ -105,7 +105,7 @@ A generation failure must not return a partial file or claim success. Record a b
 - PDF generators remain out of scope until deterministic rendering and independent answer/content verification exist.
 - If a generated output is too large for a bounded owner response, stop and propose a separately reviewed delivery design; do not silently add binary storage or external object storage.
 
-The flow above is a target contract. It does not claim that the current application has an XLSX/PDF generator, an authenticated generated-file route, or an independent XLSX verifier.
+Implemented source path today: the owner-authenticated `POST /api/owner/product-packages/:id/download` route reads the exact stored manifest through the owner Worker API, regenerates only the registered `xlsx-inventory-checker@1.0.0`, reopens/verifies the workbook, compares its SHA-256 with the manifest, and streams it with no-store and nosniff headers. Tests cover the download helper. The route does not create a new package revision or persist binary bytes. The application still lacks an Eve-facing package-create tool and Owner Console package list/detail UI, so this is not an end-to-end workflow. PDF is unsupported.
 
 ## 5. Atomicity, idempotency, and failure handling
 
@@ -142,11 +142,13 @@ The flow above is a target contract. It does not claim that the current applicat
 
 This document proposes the smallest design that reuses current infrastructure and keeps existing storage limits unchanged. It is documentation only.
 
-Implementation must be split into separately reviewed steps:
-1. Strict package schema validator and fixture tests — merged in PR #192.
-2. Durable Object metadata table/routes and shared quota/idempotency tests — under review in PR #193.
-3. Owner Console package list/detail review — not yet implemented.
-4. XLSX generator and independent verifier using synthetic fixtures.
-5. Owner-authenticated generate-and-download route with end-to-end tests.
+Implementation status and remaining steps:
+1. Strict package schema validator and fixture tests — implemented in PR #192.
+2. Durable Object metadata table/routes and shared quota/idempotency tests — implemented in PR #193.
+3. XLSX generator and independent verifier using synthetic fixtures — implemented in source and tested.
+4. Owner-authenticated XLSX regeneration/download route — implemented in source with helper tests.
+5. Eve-facing package-create/read-back tool — not implemented.
+6. Owner Console package list/detail review UI — not implemented.
+7. End-to-end integration test covering agent package creation through owner review/download — not yet demonstrated.
 
 Each step requires its own PR and CI review. Worker and Vercel deployment remain separate owner-approved actions. No marketplace publication, customer contact, sales, payments, fulfillment, paid services, external storage, or autonomous merge/deployment is authorized.
