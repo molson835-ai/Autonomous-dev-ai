@@ -364,9 +364,14 @@ export function validateProductPackage(input, options = {}) {
   const hardBlocked = product.output.generation_status === "failed" || policy.overall === "fail" || verification.status === "failed";
   const costMeasured = cost.neurons_used !== null;
   const costUnavailableExplained = cost.neurons_used === null && cost.notes.some(note => /unavailable|not available|could not be measured/i.test(note));
+  const marketplaceSelected = policy.platform !== "undecided" &&
+    listing.target_marketplace !== "undecided" &&
+    policy.platform.toLowerCase() === listing.target_marketplace.toLowerCase();
+  const policySourcePresent = policy.policy_sources.length > 0;
   const ready = evidence.length > 0 &&
     product.output.generation_status === "generated" &&
     generatorIsRegistered(options.generators, product.generator_id, product.generator_version, product.format) &&
+    marketplaceSelected && policySourcePresent &&
     policy.overall === "pass" && policy.checks.length > 0 &&
     verification.status === "passed" && verification.checks.length > 0 &&
     (costMeasured || costUnavailableExplained);
@@ -399,6 +404,8 @@ export function validateProductPackage(input, options = {}) {
         ...(evidence.length ? [] : ["At least one evidence item is required."]),
         ...(product.output.generation_status === "generated" ? [] : ["A generated product output is required."]),
         ...(generatorIsRegistered(options.generators, product.generator_id, product.generator_version, product.format) ? [] : ["The exact generator version is not registered."]),
+        ...(marketplaceSelected ? [] : ["A specific marketplace must be selected consistently in the listing and compliance review."]),
+        ...(policySourcePresent ? [] : ["At least one platform policy source is required."]),
         ...(policy.overall === "pass" && policy.checks.length ? [] : ["All platform compliance checks must pass."]),
         ...(verification.status === "passed" && verification.checks.length ? [] : ["Independent verification must pass."]),
         ...(costMeasured || costUnavailableExplained ? [] : ["Neurons usage must be measured or explicitly recorded as unavailable."]),

@@ -40,7 +40,7 @@ const validPackage = () => ({
     },
   },
   listing_draft: {
-    target_marketplace: "undecided",
+    target_marketplace: "etsy",
     title: "Inventory Discrepancy Checker",
     description: "A spreadsheet template for comparing expected and counted quantities.",
     tags: ["inventory", "spreadsheet"],
@@ -49,10 +49,10 @@ const validPackage = () => ({
     limitations: ["Synthetic data only; validate with your own workflow."],
   },
   platform_compliance: {
-    platform: "undecided",
+    platform: "etsy",
     checked_at: "2026-12-02T12:02:00Z",
     policy_sources: [{
-      url: "https://example.com/policy",
+      url: "https://help.etsy.com/hc/en-us/articles/115015672808",
       retrieved_at: "2026-12-02T12:02:00Z",
       relevant_rule: "Official policy page checked for relevant restrictions.",
     }],
@@ -212,4 +212,31 @@ test("rejects prototype-pollution keys inside generator specifications", () => {
   const value = validPackage();
   value.product.specification = JSON.parse('{"__proto__":{"polluted":true}}');
   assert.equal(validateProductPackage(value, { generators }).valid, false);
+});
+
+test("an undecided marketplace or missing policy source cannot yield ready status", () => {
+  const undecided = validPackage();
+  undecided.platform_compliance.platform = "undecided";
+  const undecidedResult = validateProductPackage(undecided, { generators });
+  assert.equal(undecidedResult.valid, true, undecidedResult.errors?.join("\\n"));
+  assert.equal(undecidedResult.package.status, "draft");
+  assert.equal(undecidedResult.readiness.ready, false);
+  assert.ok(undecidedResult.readiness.blockers.some(item => item.includes("marketplace must be selected")));
+
+  const noSource = validPackage();
+  noSource.platform_compliance.policy_sources = [];
+  const noSourceResult = validateProductPackage(noSource, { generators });
+  assert.equal(noSourceResult.valid, true, noSourceResult.errors?.join("\\n"));
+  assert.equal(noSourceResult.package.status, "draft");
+  assert.equal(noSourceResult.readiness.ready, false);
+  assert.ok(noSourceResult.readiness.blockers.some(item => item.includes("policy source")));
+});
+
+test("a mismatched listing marketplace and compliance marketplace remain draft", () => {
+  const value = validPackage();
+  value.listing_draft.target_marketplace = "gumroad";
+  const result = validateProductPackage(value, { generators });
+  assert.equal(result.valid, true, result.errors?.join("\\n"));
+  assert.equal(result.package.status, "draft");
+  assert.equal(result.readiness.ready, false);
 });
