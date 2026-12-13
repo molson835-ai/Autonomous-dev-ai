@@ -67,15 +67,13 @@ export function isExplicitReadOnlyTurn(input: unknown): boolean {
       }
 
       // "Do not modify existing records" protects prior data but does not
-      // prohibit appending a separately authorized new record. Keep explicit
-      // protection of existing records and global write prohibitions fail-closed.
-      const protectsExistingRecords =
-        /\b(?:create|modify|change|delete|overwrite|approve)\b[^.!?\n]{0,100}\bexisting records?\b/i.test(sentence);
+      // prohibit appending a separately authorized new record. A combined
+      // create-and-protect-existing-records prohibition remains global.
       const scopedExistingRecordProtection =
         /\b(?:modify|change|delete|overwrite|approve)\b[^.!?\n]{0,100}\bexisting\b/i.test(sentence) &&
         !/\b(?:write|save|record|create|persist)\b/i.test(sentence);
 
-      return protectsExistingRecords || !scopedExistingRecordProtection;
+      return !scopedExistingRecordProtection;
     });
 }
 
