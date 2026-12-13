@@ -50,9 +50,9 @@ test("task claiming is restricted to individual approval or the exact approved g
   assert.match(tool, /The retired first-\$100 goal is not claimable/);
   assert.match(worker, /goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development'/);
   assert.match(worker, /goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline'/);
-  assert.match(worker, /owner_approved=1 OR \(t\.goal_id='ebay-inventory-audit-development'/);
+  assert.match(worker, /owner_approved=1 AND approved_scope NOT LIKE '%products\/ebay-inventory-audit\/%' AND approved_scope NOT LIKE '%products\/digital-products\/%' OR \(t\.goal_id='ebay-inventory-audit-development'/);
   assert.doesNotMatch(worker, /owner_approved=1 OR mission_authorized=1/);
-  assert.match(worker, /status='running' AND mission_authorized=0 AND \(owner_approved=1 OR/);
+  assert.match(worker, /status='running' AND mission_authorized=0 AND \(owner_approved=1 AND approved_scope NOT LIKE/);
   assert.match(heartbeat, /active goal registry/);
   assert.match(taskList, /active owner-approved goal registry/);
 });
