@@ -8,24 +8,25 @@ The owner console verifies the immutable numeric GitHub user ID, not a reusable 
 
 Eve's current purpose is to research evidence-backed opportunities, build and independently verify small deterministic digital products, and deliver ready-to-review downloadable packages to the owner. The owner handles review, publishing, customer contact, sales, payments, and fulfillment. XLSX tools are the first new product format, followed by verified PDF puzzles/printables; existing HTML tools remain supported. See [Eve product-pipeline scope](docs/eve-product-pipeline-scope.md) for boundaries and delivery requirements. This specification does not itself grant runtime permissions; actual capabilities must be verified.
 
-An Android-first software development agent intended to turn requests into researched plans and, in later permissioned milestones, tested software deliverables.
+An Android-first autonomous development and digital-product agent built around evidence-first research, bounded execution, deterministic product generation, independent verification, and owner-reviewed delivery.
 
-## Current milestone: read-only research engine
+## Current milestone: complete the product-delivery workflow
 
 - [x] Establish the Eve-based TypeScript project foundation and Android-first chat.
 - [x] Configure Cloudflare Workers AI as the model provider.
-- [x] Add a read-only Eve research tool for approved public documentation hosts.
-- [x] Enforce HTTPS host allowlisting, redirect revalidation, request timeout, response-size limits, and content-type checks.
-- [x] Add automated retrieval-security tests.
-- [x] Add calculator repeated-equals reference cases as the first learning/evaluation fixture.
-- [x] Add a persistent memory foundation with experience records, approved recall, and owner-reviewed learning proposals.
-- [x] Add a transparent revenue-opportunity evaluator with evidence confidence, cost/time weighting, risk scoring, and no-cost experiment recommendations.
-- [x] Add evidence-backed capability benchmark reporting with per-domain pass rates, baseline comparisons, and regression detection.
-- [ ] Verify the research tool in a live Eve session against current public documentation.
-- [x] Add a separately reviewed free news-search discovery method using the keyless GDELT DOC 2.0 API; results are limited discovery leads and require independent verification.
-- [ ] Add explicit review/promotion workflow for proposed knowledge records.
+- [x] Add bounded public-source retrieval and keyless GDELT discovery; discovery leads require independent verification.
+- [x] Add persistent-memory and owner-review foundations; live recall/write behavior remains a separately verified runtime capability.
+- [x] Add a transparent opportunity evaluator; its scores are heuristics, not demand or revenue forecasts.
+- [x] Add validated standalone HTML and CSV artifact creation with owner-only storage and download.
+- [x] Add the strict `eve.product-package/v1` schema validator and bounded Durable Object metadata storage with owner API routes.
+- [x] Add the deterministic `xlsx-inventory-checker@1.0.0` generator and independent workbook verifier.
+- [x] Add an owner-authenticated XLSX regeneration/download route that checks the stored package digest.
+- [ ] Add the Eve-facing product-package create/read-back tool.
+- [ ] Add Owner Console product-package list/detail review UI.
+- [ ] Verify the complete agent-to-Worker-to-owner workflow using synthetic data.
+- [ ] Add deterministic PDF generation and independent PDF content/answer-key verification.
 
-The research capability is read-only. It does not write to the repository, execute downloaded code, run shell commands, deploy, or automatically promote knowledge. Persistent memory is a separate opt-in subsystem and remains unavailable until its Worker is configured.
+A checked source implementation or passing unit test is not proof of live Production/Worker deployment or a complete end-to-end workflow. See the [current capability matrix](docs/phase-0-4-product-pipeline-capability-matrix.md) for the evidence level of each stage.
 
 ## Architecture
 
@@ -34,7 +35,7 @@ The research capability is read-only. It does not write to the repository, execu
 - Web interface: official Eve Web Chat scaffold using Next.js and React, located in `apps/web/`.
 - Sessions: Eve client wiring with URL-addressed session routes under `/s/` and `/s/[sessionId]/`.
 - Model provider: Cloudflare Workers AI direct API using `@cf/zai-org/glm-4.7-flash`.
-- Research tools: `agent/tools/repository_readonly.ts` provides bounded, unauthenticated read-only access to this public repository; `agent/tools/research_sources.ts` retrieves supplied approved documentation URLs; `agent/tools/search_news.ts` discovers limited recent news leads via the free GDELT DOC 2.0 API; the proposed `agent/tools/discover_resources.ts` searches GitHub, Hugging Face, and npm and submits inert metadata to the existing quarantined resource registry. Live invocation and Production persistence of the new resource tool still require verification.
+- Research tools: `agent/tools/repository_readonly.ts` provides bounded, unauthenticated read-only access to this public repository; `agent/tools/research_sources.ts` retrieves supplied approved documentation URLs; `agent/tools/search_news.ts` discovers limited recent news leads via the free GDELT DOC 2.0 API. Treat search results as leads and independently verify claims. Resource discovery is separately scoped and must not be treated as a product-creation or installation capability.
 - Research implementation: `agent/research/sources.ts`.
 - Technical-documentation host allowlist: `developer.mozilla.org`, `tc39.es`, `owasp.org`, `developers.cloudflare.com`, and `vercel.com`.
 - Public-research host allowlist: exact hostnames for SBA, BLS, Census, FTC, SCORE, Shopify, Square, Stripe, QuickBooks, Reddit, Hacker News, G2, Capterra, and Trustpilot (including only the explicitly listed `www` variants). These are separate from the technical-documentation allowlist; neither list permits arbitrary subdomains or wildcard matches.
@@ -103,7 +104,7 @@ The repository CI runs the Eve build, TypeScript type-check, and Node test suite
 - After revenue, EVE must reserve for refunds, taxes, fees, and liabilities, then request approval before every expense using only available cleared business revenue.
 - Never treat projected revenue, unpaid invoices, pending balances, or restricted customer funds as spendable.
 - If provider billing or free-tier limits cannot be verified, pause rather than risk a charge.
-- The research tool has no repository-write, shell-execution, deployment, purchasing, financial-account, or payment capabilities.
+- Research retrieval tools are read-only. Separate owner-scoped development tools and registered artifact/product generators have narrowly bounded capabilities; none grants shell access, protected-branch merge, Production/Worker deployment, purchasing, financial-account access, or payment handling.
 
 See [EVE's earn-before-spend policy](docs/eve-earn-before-spend-policy.md) for the complete operating rules and approval requirements. Documentation is not proof of technical enforcement; paid-action controls still require implementation and runtime verification.
 
