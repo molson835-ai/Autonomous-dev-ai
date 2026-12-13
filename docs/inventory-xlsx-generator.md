@@ -61,4 +61,4 @@ These are internal implementation checks only. They do not establish customer va
 - PDF generation or multi-file ZIP delivery.
 - Customer data or customer-facing claims.
 - Marketplace publication, outreach, sales, payments, or fulfillment.
-- PDF generation or other formats.
+- Other product formats not listed in the registered generator registry.
