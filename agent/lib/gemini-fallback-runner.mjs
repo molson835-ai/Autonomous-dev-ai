@@ -38,6 +38,32 @@ export function estimateRequestTokens(params) {
  * Counts Gemini thought-signature metadata at the fallback boundary without
  * recording signature values, prompts, or tool inputs.
  */
+export function summarizeActiveTurnToolCalls(params) {
+  const prompt = Array.isArray(params?.prompt) ? params.prompt : [];
+  let lastUserIndex = -1;
+  for (let index = prompt.length - 1; index >= 0; index--) {
+    if (prompt[index]?.role === "user") {
+      lastUserIndex = index;
+      break;
+    }
+  }
+  const activeTurnPrompt = lastUserIndex >= 0 ? prompt.slice(lastUserIndex) : prompt;
+  const calls = activeTurnPrompt.flatMap(message =>
+    message?.role === "assistant" && Array.isArray(message.content)
+      ? message.content.filter(part => part?.type === "tool-call")
+      : [],
+  );
+  const signedCalls = calls.filter(part =>
+    Object.values(part.providerOptions ?? {}).some(options =>
+      typeof options?.thoughtSignature === "string" && options.thoughtSignature.length > 0,
+    ),
+  );
+  return {
+    assistantToolCalls: calls.length,
+    signedAssistantToolCalls: signedCalls.length,
+  };
+}
+
 export function summarizeGeminiPromptSignatures(params) {
   const calls = (Array.isArray(params?.prompt) ? params.prompt : []).flatMap(message =>
     message?.role === "assistant" && Array.isArray(message.content)
@@ -85,6 +111,55 @@ function createPausedError(message, cause) {
 export async function reserveOrRunWithGeminiFallback({
   reserve, fallbackModel, secondaryFallbackModel, params, mode, onFallback, onSecondaryFallback,
 }) {
+  if (mode !== "generate" && mode !== "stream") throw new TypeError("Unsupported fallback operation.");
+
+  // Provider affinity is derived only from this request's active user turn.
+  // No module-global or session-shared state is used, so concurrent sessions
+  // cannot inherit one another's provider selection.
+  const turnProfile = summarizeActiveTurnToolCalls(params);
+  if (turnProfile.assistantToolCalls > 0 && turnProfile.signedAssistantToolCalls > 0) {
+    if (turnProfile.signedAssistantToolCalls !== turnProfile.assistantToolCalls) {
+      throw createPausedError(
+        "EVE detected mixed-provider tool-call history in the active user turn. Work is paused rather than replaying unsigned tool calls to Gemini.",
+      );
+    }
+    if (!fallbackModel) {
+      throw createPausedError(
+        "EVE cannot continue this turn with its pinned Gemini provider. Work is paused; no provider switch will be attempted.",
+      );
+    }
+    console.info("EVE_MODEL_PROVIDER_PINNED", {
+      provider: "gemini",
+      reason: "signed_tool_call_in_active_user_turn",
+      ...turnProfile,
+    });
+    try {
+      const result = mode === "generate"
+        ? await fallbackModel.doGenerate(params)
+        : await fallbackModel.doStream(params);
+      return { kind: "fallback", provider: "gemini", result };
+    } catch (geminiError) {
+      throw createGeminiFallbackError(geminiError);
+    }
+  }
+
+  if (turnProfile.assistantToolCalls > 0) {
+    // Unsigned assistant tool calls belong to a provider without Gemini
+    // thought-signature metadata. Keep Cloudflare primary if its reservation
+    // succeeds, but never switch this active tool turn to Gemini or Groq.
+    try {
+      return { kind: "primary", reservationId: await reserve() };
+    } catch (error) {
+      if (isLocalNeuronBudgetFallback(error)) {
+        throw createPausedError(
+          "EVE's Cloudflare primary is unavailable after an assistant tool call. Provider switching is disabled for the rest of this user turn; work is paused.",
+          error,
+        );
+      }
+      throw error;
+    }
+  }
+
   try {
     return { kind: "primary", reservationId: await reserve() };
   } catch (error) {
