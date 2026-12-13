@@ -136,7 +136,10 @@ test("generates, validates, stores, and reads back a verified XLSX package", asy
   assert.equal(result.package.cost.neurons_used, null);
   assert.deepEqual(result.package.cost.other_free_quota_usage, []);
   assert.equal(result.package.cost.paid_cost, "0");
-  assert.ok(result.package.cost.notes.some(note => /unavailable/i.test(note)));
+  assert.equal(result.package.cost.recorded_at, result.package.created_at);
+  assert.deepEqual(result.package.cost.notes, [
+    "unavailable: this package-creation tool has no trustworthy provider-side Neurons before/after meter; no actual Neurons usage is claimed.",
+  ]);
   assert.equal(result.metadata.sha256, result.package.product.output.sha256);
   assert.deepEqual(store.calls.map(call => [call.path, call.method]), [
     ["v1/product-packages", "POST"],
