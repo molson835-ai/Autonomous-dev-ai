@@ -45,6 +45,7 @@
 - [x] **Step 1: Write acceptance tests first.** The test suite covers successful generation/persistence/read-back, unsupported formats, invalid metadata, read-back digest mismatch, and failed independent verification.
 - [x] **Step 2: Verify RED.** GitHub Actions full-suite run failed because `agent/lib/product-package-creation.mjs` did not yet exist; this was the expected missing-implementation failure.
 - [x] **Step 3: Implement the deterministic helper.** Generate and verify XLSX bytes; derive output and verification metadata; force unmeasured Neurons to null and paid cost to zero; validate; POST the manifest; GET exact read-back; compare canonical JSON and SHA-256.
+- [x] **Step 3a: Tighten readiness policy.** Require the listing marketplace and compliance marketplace to be selected and match, and require at least one policy source before a package can be marked ready for owner review.
 - [x] **Step 4: Implement the deferred Eve tool.** Gate with `canUseWriteTools`, fetch exact task UUID, require `isAuthorizedDigitalProductTask`, and invoke the helper.
 - [ ] **Step 5: Run focused and full verification.** Run `npm test`, `npm run build`, and `npm run typecheck` through CI; expected: all pass.
 - [ ] **Step 6: Review PR diff and preserve the no-deploy/no-merge boundary.**
