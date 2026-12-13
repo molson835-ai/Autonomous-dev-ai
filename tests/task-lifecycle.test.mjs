@@ -6,6 +6,7 @@ import {
   isMissionAuthorizedTask,
   isGoalAuthorizedTask,
   isTaskAuthorized,
+  requiresApprovedGoal,
   findIdempotentTask,
   isTaskLeaseExpired,
   selectNextTask,
@@ -201,6 +202,31 @@ test("the final stale-lease recovery exhausts retries, records failure time, and
   assert.equal(failed.next_run_at, null);
   assert.equal(selectNextTask([failed], { now: Date.parse(failedAt) + 60 * 60 * 1000 }), null);
   assert.throws(() => transitionTask(failed, "running", { now: failedAt }), /invalid_task_transition/);
+});
+
+test("individual owner approval cannot bypass protected project goal authorization", () => {
+  const legacyEbay = Object.freeze({
+    ...queued({ approved_scope: "products/ebay-inventory-audit/", scope_id: "owner_review_required" }),
+    owner_approved: true,
+    goal_id: null,
+  });
+  const legacyDigital = Object.freeze({
+    ...queued({ approved_scope: "products/digital-products/", scope_id: "owner_review_required" }),
+    owner_approved: true,
+    goal_id: null,
+  });
+  const general = queued({ approved_scope: "Read repository metadata only." });
+
+  assert.equal(requiresApprovedGoal(legacyEbay), true);
+  assert.equal(requiresApprovedGoal(legacyDigital), true);
+  assert.equal(isTaskAuthorized(legacyEbay), false);
+  assert.equal(isTaskAuthorized(legacyDigital), false);
+  assert.equal(validateTaskRecord(legacyEbay).valid, false);
+  assert.equal(validateTaskRecord(legacyDigital).valid, false);
+  assert.equal(selectNextTask([legacyEbay, legacyDigital], { now: Date.parse(now) }), null);
+  assert.equal(isTaskAuthorized(general), true);
+  assert.equal(validateTaskRecord(general).valid, true);
+  assert.equal(selectNextTask([general], { now: Date.parse(now) }).id, general.id);
 });
 
 test("only the exact owner-approved eBay goal can authorize autonomous task records", () => {
