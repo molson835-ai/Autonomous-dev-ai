@@ -201,3 +201,16 @@ test("fails closed when the persisted package read-back digest differs", async (
   assert.equal(result.error, "product_package_readback_integrity_mismatch");
   assert.equal(calls, 2);
 });
+
+test("does not persist when XLSX generation or independent verification fails", async () => {
+  const store = packageStoreRequest();
+  const result = await createAndVerifyXlsxProductPackage({
+    package: packageDraft(),
+    idempotencyKey: "f4f7f92b-3f11-4d9b-9d1b-11f48e8b2b6a",
+    request: store.request,
+    generate: async () => ({ verification: { valid: false, errors: ["fixture verification failure"] } }),
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "xlsx_independent_verification_failed");
+  assert.equal(store.calls.length, 0);
+});
