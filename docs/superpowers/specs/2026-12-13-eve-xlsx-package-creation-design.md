@@ -43,6 +43,6 @@ The XLSX bytes are not persisted or returned by the tool. The existing owner-aut
 
 - Any missing/wrong task authorization stops before generation and storage.
 - Unsupported format/version, generation failure, independent-verifier failure, invalid package, storage error, or read-back mismatch returns a bounded error code and never claims success.
-- The model cannot set the package status; the existing validator derives it.
+- The model cannot set the package status; the existing validator derives it. Readiness additionally requires a selected marketplace that matches the listing target and at least one policy source; an undecided/mismatched marketplace or missing policy source remains draft.
 - A ready-for-owner-review package is not permission to publish or sell.
 - No production deployment or Worker deployment is part of this change.
