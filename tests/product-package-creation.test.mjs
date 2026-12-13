@@ -62,10 +62,10 @@ const packageDraft = (overrides = {}) => ({
     limitations: ["Synthetic data only; validate with your own workflow."],
   },
   platform_compliance: {
-    platform: "undecided",
+    platform: "etsy",
     checked_at: "2026-12-13T12:02:00Z",
     policy_sources: [{
-      url: "https://example.com/policy",
+      url: "https://help.etsy.com/hc/en-us/articles/115015672808",
       retrieved_at: "2026-12-13T12:02:00Z",
       relevant_rule: "Official policy page checked for relevant restrictions.",
     }],
