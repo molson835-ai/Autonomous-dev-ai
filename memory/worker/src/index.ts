@@ -924,7 +924,7 @@ export class MemoryStore extends DurableObject<Env> {
       const current = taskFromRow(row);
       const control = this.ctx.storage.sql.exec<{ queue_paused: number }>("SELECT queue_paused FROM task_control WHERE id=1").one();
       if (control.queue_paused === 1 && body.status === "waiting" && body.next_run_at) return json({ error: "The owner has paused the queue; scheduled continuation is blocked.", reason_code: "queue_paused" }, 409);
-      if (current.status === "paused" && body.status === "queued") return json({ error: "Owner approval is required to resume a paused task." }, 409);
+      if (current.status === "paused" && body.status === "queued") return json({ error: "Owner approval is required to resume a paused task.", reason_code: "owner_approval_required" }, 409);
       const stepBudgetExhausted = body.status === "waiting" && current.step_count >= current.max_steps;
       const nextStatus = stepBudgetExhausted ? "paused" : String(body.status);
       const checkpointSummary = stepBudgetExhausted
