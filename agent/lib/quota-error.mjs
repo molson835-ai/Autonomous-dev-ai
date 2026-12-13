@@ -28,7 +28,9 @@ function safeReasonCode(payload) {
 
 function endpointCategory(path) {
   if (typeof path !== "string") return "memory";
-  if (/^\\/v1\\/tasks\\/[0-9a-f-]{36}\\/transition(?:\\?|$)/i.test(path)) return "task_transition";
+  const pathSegments = path.split("?")[0].split("/");
+  if (pathSegments.length === 5 && pathSegments[1] === "v1" && pathSegments[2] === "tasks" &&
+      /^[0-9a-f-]{36}$/i.test(pathSegments[3]) && pathSegments[4] === "transition") return "task_transition";
   if (path.startsWith("/v1/quota/reserve")) return "quota_reservation";
   if (path.startsWith("/v1/quota/settle")) return "quota_settlement";
   if (path.startsWith("/v1/quota/circuit")) return "quota_circuit";
