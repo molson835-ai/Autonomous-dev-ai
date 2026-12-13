@@ -140,7 +140,10 @@ test("generates, validates, stores, and reads back a verified XLSX package", asy
   assert.deepEqual(result.package.cost.notes, [
     "unavailable: this package-creation tool has no trustworthy provider-side Neurons before/after meter; no actual Neurons usage is claimed.",
   ]);
-  assert.equal(result.metadata.sha256, result.package.product.output.sha256);
+  const storedManifest = validateProductPackage(result.package, { generators: PRODUCT_GENERATOR_REGISTRY });
+  assert.equal(storedManifest.valid, true);
+  assert.equal(result.metadata.sha256, createHash("sha256").update(storedManifest.canonicalJson).digest("hex"));
+  assert.notEqual(result.metadata.sha256, result.package.product.output.sha256);
   assert.deepEqual(store.calls.map(call => [call.path, call.method]), [
     ["v1/product-packages", "POST"],
     ["v1/product-packages/" + packageDraft().package_id, "GET"],
