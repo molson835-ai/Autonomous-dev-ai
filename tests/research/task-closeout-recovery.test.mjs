@@ -74,6 +74,19 @@ test("pauses when a claimed task has no completed substantive work", () => {
   assert.equal(result.status, "paused");
 });
 
+test("does not count tool discovery as substantive task progress", () => {
+  const result = scenario({
+    calls: [
+      call("task_claim_next", { output: { task } }),
+      call("eve__search", { output: { tools: ["create_product_package"] } }),
+    ],
+  });
+
+  assert.equal(result.status, "paused");
+  assert.equal(result.resumeAfterSeconds, undefined);
+  assert.match(result.checkpointSummary, /substantive_work_completed=0/);
+});
+
 test("pauses when a substantive work call failed, even if another work call completed", () => {
   const result = scenario({
     calls: [
