@@ -213,4 +213,51 @@ describe("Durable Object task wake-up alarm", () => {
     expect(paused.status).toBe(200);
   });
 
+  it("immediately wakes a queued task after owner resume", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2042-07-21T12:00:00.000Z"));
+    const created = await request("/v1/tasks", { method: "POST", body: JSON.stringify({
+      idempotency_key: "TASK-OWNER-RESUME-ALARM-" + crypto.randomUUID(),
+      task_type: "verification", title: "Owner resume alarm integration test",
+      goal: "Verify owner resume schedules an immediate queued-task wake-up",
+      approved_scope: "Isolated test only; no external side effects",
+    }) });
+    expect(created.status).toBe(201);
+    const { task } = await created.json();
+    const approved = await request("/v1/tasks/" + task.id + "/approve", {
+      method: "POST", body: JSON.stringify({ scope_id: "testing" }),
+    }, ownerToken);
+    expect(approved.status).toBe(200);
+    const claimed = await request("/v1/tasks/claim-next", { method: "POST" });
+    expect((await claimed.json()).task.id).toBe(task.id);
+    const paused = await request("/v1/tasks/" + task.id + "/owner-control", {
+      method: "POST", body: JSON.stringify({ action: "pause" }),
+    }, ownerToken);
+    expect(paused.status).toBe(200);
+    const resumed = await request("/v1/tasks/" + task.id + "/owner-control", {
+      method: "POST", body: JSON.stringify({ action: "resume" }),
+    }, ownerToken);
+    expect(resumed.status).toBe(200);
+    const resumedTask = (await resumed.json()).task;
+    expect(resumedTask).toMatchObject({ id: task.id, status: "queued", owner_approved: true });
+    expect(Date.parse(resumedTask.next_run_at)).toBe(Date.now());
+    const eligible = await request("/v1/internal/wakeup-status?task_id=" + task.id + "&next_run_at=" + encodeURIComponent(resumedTask.next_run_at));
+    expect(await eligible.json()).toMatchObject({ eligible: true, queue_paused: false, running_tasks: 0 });
+    const fetchMock = vi.fn(async (input, init) => {
+      expect(String(input)).toBe("https://autonomous-dev-ai.vercel.app/api/internal/task-wakeup");
+      expect(new Headers(init.headers).get("authorization")).toBe("Bearer " + token);
+      expect(JSON.parse(String(init.body))).toEqual({
+        task_id: task.id, next_run_at: resumedTask.next_run_at,
+        operation_id: "eve-task-" + task.id + "-" + Date.parse(resumedTask.next_run_at),
+      });
+      return Response.json({ accepted: true, session_id: "wrun_owner_resume_test" }, { status: 202 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const stub = env.MEMORY.get(env.MEMORY.idFromName("single-owner-memory"));
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const stillQueued = await request("/v1/tasks/" + task.id);
+    expect((await stillQueued.json()).task).toMatchObject({ status: "queued", next_run_at: resumedTask.next_run_at });
+  });
+
 });
