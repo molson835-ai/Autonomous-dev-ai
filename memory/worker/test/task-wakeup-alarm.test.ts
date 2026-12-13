@@ -253,6 +253,7 @@ describe("Durable Object task wake-up alarm", () => {
       return Response.json({ accepted: true, session_id: "wrun_owner_resume_test" }, { status: 202 });
     });
     vi.stubGlobal("fetch", fetchMock);
+    vi.advanceTimersByTime(2000);
     const stub = env.MEMORY.get(env.MEMORY.idFromName("single-owner-memory"));
     expect(await runDurableObjectAlarm(stub)).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
