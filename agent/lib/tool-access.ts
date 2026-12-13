@@ -60,14 +60,22 @@ export function isExplicitReadOnlyTurn(input: unknown): boolean {
       if (!prohibitedWrite.test(sentence)) return false;
       if (/\b(?:another|other|unrelated)\b/i.test(sentence)) return false;
 
+      // Restrictions on creating/changing goals or scopes are not blanket
+      // read-only instructions; they must not hide unrelated authorized tools.
+      if (/\b(?:create|widen|modify|change|delete|approve)\b[^.!?\n]{0,100}\b(?:goal|scope)\b/i.test(sentence)) {
+        return false;
+      }
+
       // "Do not modify existing records" protects prior data but does not
-      // prohibit appending a separately authorized new record. Keep global
-      // create/write/save/record/persist prohibitions fail-closed.
+      // prohibit appending a separately authorized new record. Keep explicit
+      // protection of existing records and global write prohibitions fail-closed.
+      const protectsExistingRecords =
+        /\b(?:create|modify|change|delete|overwrite|approve)\b[^.!?\n]{0,100}\bexisting records?\b/i.test(sentence);
       const scopedExistingRecordProtection =
         /\b(?:modify|change|delete|overwrite|approve)\b[^.!?\n]{0,100}\bexisting\b/i.test(sentence) &&
         !/\b(?:write|save|record|create|persist)\b/i.test(sentence);
 
-      return !scopedExistingRecordProtection;
+      return protectsExistingRecords || !scopedExistingRecordProtection;
     });
 }
 
