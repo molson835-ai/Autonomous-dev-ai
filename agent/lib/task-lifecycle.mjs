@@ -51,7 +51,15 @@ export function isGoalAuthorizedTask(task) {
       : typeof task.approved_scope === "string" && task.approved_scope.includes(goal.project_path)) &&
     task.mission_authorized === false;
 }
+export function requiresApprovedGoal(task) {
+  const scope = typeof task?.approved_scope === "string" ? task.approved_scope : "";
+  return scope.includes("products/ebay-inventory-audit/") ||
+    scope.includes("products/digital-products/");
+}
 export function isTaskAuthorized(task) {
+  // Individual owner approval remains valid for general work, but cannot
+  // replace the server-owned goal binding for either protected workspace.
+  if (requiresApprovedGoal(task)) return isGoalAuthorizedTask(task);
   return task?.owner_approved === true || isGoalAuthorizedTask(task);
 }
 // Legacy standing mission authorization remains disabled.
