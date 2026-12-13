@@ -1,6 +1,8 @@
 # Eve runtime capability inventory and revenue mission
 
-## Verified repository configuration
+> **Historical snapshot warning (2026-12-13):** The tool table and Production deployment snapshot below were authored against earlier deployments and are not a current runtime inventory. Do not use their old statements about repository writing, package storage, research configuration, or deployment state as present-day facts. For current source-level digital-product capabilities and gaps, use [the updated product-pipeline capability matrix](phase-0-4-product-pipeline-capability-matrix.md). A source definition is not proof that the capability is configured or callable in Production.
+
+## Historical repository and runtime inventory (2026-11-20)
 
 The agent definition in `agent/agent.ts` registers a Cloudflare Workers AI model. The application-defined tools in `agent/tools/` include:
 
@@ -40,7 +42,7 @@ The repository does not define tools for:
 
 - Arbitrary public website crawling
 - General repository filesystem access, local file writing/editing, or shell execution. A production trace did observe a sandbox-scoped `read_file` harness utility; it failed on `/workspace/package.json` because that path was absent. This does not establish that the repository is mounted. Eve must use only task-supplied or previously confirmed paths and must not guess workspace paths.
-- Direct GitHub repository/branch/pull-request operations
+- General-purpose GitHub repository/branch/pull-request access. A narrowly restricted `product_workspace_write` tool is now defined in source for running tasks under the exact `eve-digital-product-pipeline` goal and `products/digital-products/` path. It cannot write other paths, merge, deploy, or run shell commands. Its live availability and GitHub credential configuration remain unverified.
 - Vercel deployment control
 - Customer email, messaging, social posting, or outreach
 - Payment processing, sales checkout, or financial-account access
@@ -157,7 +159,7 @@ The branch `feat/eve-ebay-project-write-tool` adds the proposed `ebay_project_wr
 The tool is dynamically gated by the existing stateful-tool authorization policy. It cannot write `main`, delete files, force-push, merge, deploy, run shell commands, or change other repository paths. The PAT is read only from the environment variable `EVE_GITHUB_REPO_TOKEN`; no token has been connected to Vercel at this stage. The PAT itself remains repository-wide, so the path and branch boundary is enforced by Eve's tool code rather than by GitHub token permissions. See `docs/eve-ebay-project-write-access.md`.
 
 
-## Designated digital-product workspace write capability — proposed
+## Designated digital-product workspace write capability — implemented in source (2026-12-13)
 
 This change adds `product_workspace_write` for the exact server-authorized goal `eve-digital-product-pipeline`, scope `eve_digital_product_pipeline`, and `approved_scope` exactly `products/digital-products/`.
 
@@ -168,6 +170,6 @@ This change adds `product_workspace_write` for the exact server-authorized goal 
 - Expected base/head SHA checks, non-force ref updates, and a full changed-path check are required before opening a draft PR to `main`.
 - It cannot merge, deploy, write `main`, run shell commands, or access other paths. The old `first-100-revenue-development` goal is removed from the active registry; nonterminal unapproved tasks relying on it are returned to `proposed`.
 
-The writer reads `EVE_GITHUB_REPO_TOKEN` from the runtime environment. This code change does not prove that the secret is configured or that a live GitHub write has passed. CI and a separately approved post-deployment acceptance test are required. The tool code enforces the path boundary; it does not replace a narrowly scoped GitHub token.
+The writer reads `EVE_GITHUB_REPO_TOKEN` from the runtime environment. The source definition exists in `agent/tools/product_workspace_write.ts`; it dynamically gates on `canUseWriteTools`, re-fetches the exact task from the authenticated Worker, and validates the approved goal/scope/path before calling the fixed repository writer. This does not prove that the secret is configured or that a live GitHub write has passed. CI and a separately approved post-deployment acceptance test are required. The tool code enforces the path boundary; it does not replace a narrowly scoped GitHub token.
 
-**Verification boundary:** this branch is implementation code, not a live capability grant. A green CI run is required before merge. Merge and Production deployment still need separate owner approval. Adding the PAT as a Vercel secret and performing a bounded live acceptance test are separate owner-controlled steps. Until those steps are completed, Eve must not claim it can write to GitHub.
+**Verification boundary:** this is an implementation in source, not proof of Production deployment or a live capability grant. A green CI run is required before merge. Merge and Production deployment still need separate owner approval. Adding the PAT as a Vercel secret and performing a bounded live acceptance test are separate owner-controlled steps. Until those steps are completed, Eve must not claim that a live repository write is available.
