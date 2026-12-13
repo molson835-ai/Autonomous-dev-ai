@@ -37,8 +37,16 @@ test("allows only the registered, ready XLSX package with an exact verified dige
   assert.equal(result.bytes.toString(), "verified workbook");
 });
 
-test("blocks draft or blocked packages before invoking the generator", async () => {
-  for (const status of ["draft", "blocked"]) {
+test("allows generated draft packages for owner-only preview when the exact digest verifies", async () => {
+  const pkg = validPackage();
+  pkg.status = "draft";
+  const result = await prepareProductPackageDownload(pkg, async () => generated());
+  assert.equal(result.ok, true);
+  assert.equal(result.sha256, pkg.product.output.sha256);
+});
+
+test("blocks blocked packages before invoking the generator", async () => {
+  for (const status of ["blocked"]) {
     const pkg = validPackage();
     pkg.status = status;
     let called = false;
