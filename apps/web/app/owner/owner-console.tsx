@@ -537,7 +537,7 @@ export default function OwnerConsole() {
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">Owner-only controls</p>
         <h1 className="text-3xl font-semibold tracking-tight">Eve owner workspace</h1>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          Review tasks, approvals, memory, artifacts, and runtime status without leaving this Eve workspace.
+          Review tasks, approvals, memory, product packages, artifacts, and runtime status without leaving this Eve workspace.
           Your owner session is shared with Eve chat and stays in an HttpOnly cookie.
         </p>
       </header>
