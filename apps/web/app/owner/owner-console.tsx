@@ -34,6 +34,95 @@ type Proposal = {
 type Resource = { id: string; resource: Record<string, unknown> | null; trust_state: string; created_at: string; reviewer: string | null; reviewed_at: string | null; review_evidence: string[] };
 type ArtifactSummary = { id: string; name: string; filename: string; media_type: string; bytes: number; created_at: string };
 type ArtifactDetail = ArtifactSummary & { content: string };
+type ProductPackageSummary = {
+  id: string;
+  product_id: string;
+  revision: number;
+  schema_version: string;
+  status: string;
+  created_at: string;
+  bytes: number;
+  sha256: string;
+};
+type ProductPackageRecord = {
+  package_id: string;
+  created_at: string;
+  status: string;
+  opportunity: {
+    niche: string;
+    intended_user: string;
+    problem_statement: string;
+    feasibility_summary: string;
+    unknowns: string[];
+  };
+  evidence: Array<{
+    evidence_id: string;
+    url: string;
+    retrieved_at: string;
+    claim: string;
+    claim_type: string;
+    confidence: string;
+    limitations: string[];
+  }>;
+  product: {
+    product_id: string;
+    format: string;
+    generator_id: string;
+    generator_version: string;
+    specification: Record<string, unknown>;
+    output: {
+      filename: string;
+      media_type: string;
+      sha256: string | null;
+      generation_status: string;
+    };
+  };
+  listing_draft: {
+    target_marketplace: string;
+    title: string;
+    description: string;
+    tags: string[];
+    suggested_price: { amount: string; currency: string; rationale: string; status: string };
+    usage_instructions: string[];
+    limitations: string[];
+  };
+  platform_compliance: {
+    platform: string;
+    checked_at: string | null;
+    policy_sources: Array<{ url: string; retrieved_at: string; relevant_rule: string }>;
+    checks: Array<{ requirement: string; result: string; evidence: string }>;
+    overall: string;
+  };
+  verification: {
+    status: string;
+    method: string;
+    independent_checker: string;
+    checker_version: string;
+    checks: Array<{ name: string; result: string; details: string }>;
+    limitations: string[];
+  };
+  cost: {
+    recorded_at: string;
+    neurons_before: number | null;
+    neurons_after: number | null;
+    neurons_used: number | null;
+    other_free_quota_usage: unknown[];
+    paid_cost: string;
+    notes: string[];
+  };
+};
+type ProductPackageDetail = {
+  package: ProductPackageRecord;
+  metadata: {
+    id: string;
+    product_id: string;
+    revision: number;
+    schema_version: string;
+    created_at: string;
+    bytes: number;
+    sha256: string;
+  };
+};
 type QueueStatus = { queue_paused: boolean; reason: string | null; running_tasks: number; queued_tasks: number; updated_at: string };
 type TavilyCreditStatus = {
   month: string;
@@ -147,6 +236,9 @@ export default function OwnerConsole() {
   const [resources, setResources] = useState<Resource[]>([]);
   const [artifacts, setArtifacts] = useState<ArtifactSummary[]>([]);
   const [artifactStoreAvailable, setArtifactStoreAvailable] = useState(true);
+  const [productPackages, setProductPackages] = useState<ProductPackageSummary[]>([]);
+  const [productPackageStoreAvailable, setProductPackageStoreAvailable] = useState(true);
+  const [selectedProductPackage, setSelectedProductPackage] = useState<ProductPackageDetail | null>(null);
   const [queueStatus, setQueueStatus] = useState<QueueStatus | null>(null);
   const [quotaStatus, setQuotaStatus] = useState<QuotaStatus | null>(null);
   const [quotaCalls, setQuotaCalls] = useState<QuotaCalls | null>(null);
@@ -165,12 +257,13 @@ export default function OwnerConsole() {
     setBusy("load");
     setMessage("");
     try {
-      const [taskData, proposalData, statusData, resourceData, artifactData, quotaData, quotaCallData, tavilyData] = await Promise.all([
+      const [taskData, proposalData, statusData, resourceData, artifactData, packageData, quotaData, quotaCallData, tavilyData] = await Promise.all([
         ownerRequest<{ tasks: Task[] }>("/v1/owner/tasks?limit=30"),
         ownerRequest<{ proposals: Proposal[] }>("/v1/owner/proposals?limit=30"),
         ownerRequest<QueueStatus>("/v1/owner/status"),
         ownerRequest<{ resources: Resource[] }>("/v1/owner/resources?limit=50"),
         ownerRequest<{ artifacts: ArtifactSummary[] }>("/v1/owner/artifacts?limit=20").catch(() => null),
+        ownerRequest<{ packages: ProductPackageSummary[] }>("/v1/owner/product-packages?limit=20").catch(() => null),
         ownerRequest<QuotaStatus>("/v1/owner/quota/status").catch(() => null),
         ownerRequest<QuotaCalls>("/v1/owner/quota/calls?limit=50").catch(() => null),
         ownerRequest<TavilyCreditStatus>("/v1/owner/research/credits/status").catch(() => null),
@@ -180,6 +273,8 @@ export default function OwnerConsole() {
       setResources(resourceData.resources);
       setArtifacts(artifactData?.artifacts ?? []);
       setArtifactStoreAvailable(artifactData !== null);
+      setProductPackages(packageData?.packages ?? []);
+      setProductPackageStoreAvailable(packageData !== null);
       setQueueStatus(statusData);
       setQuotaStatus(quotaData);
       setQuotaCalls(quotaCallData);
@@ -342,6 +437,59 @@ export default function OwnerConsole() {
     await perform(id, "/v1/owner/artifacts/" + encodeURIComponent(id) + "/delete", "POST");
   }
 
+  async function reviewProductPackage(id: string) {
+    setBusy("package-review");
+    setMessage("");
+    try {
+      const result = await ownerRequest<ProductPackageDetail>(
+        "/v1/owner/product-packages/" + encodeURIComponent(id),
+      );
+      setSelectedProductPackage(result);
+      setMessage("Product package manifest and integrity metadata loaded for owner review.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not load the product package.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function downloadProductPackage(id: string) {
+    setBusy("package-download");
+    setMessage("");
+    try {
+      const response = await fetch("/api/owner/product-packages/" + encodeURIComponent(id) + "/download", {
+        method: "POST",
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        let reason = "Product package download failed (" + response.status + ").";
+        try {
+          const payload: unknown = await response.json();
+          if (payload && typeof payload === "object" && "error" in payload) {
+            reason = String((payload as { error: unknown }).error);
+          }
+        } catch { /* Keep the bounded status message. */ }
+        throw new Error(reason);
+      }
+      const blob = await response.blob();
+      if (blob.size === 0) throw new Error("The verified workbook download was empty.");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "inventory-discrepancy-report.xlsx";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      const digest = response.headers.get("x-eve-output-sha256");
+      setMessage("Private owner workbook download started and digest-verified." + (digest ? " SHA-256: " + digest : ""));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not download the product package.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function createTaskProposal() {
     setBusy("create-task");
     setMessage("");
@@ -372,6 +520,9 @@ export default function OwnerConsole() {
     setResources([]);
     setArtifacts([]);
     setArtifactStoreAvailable(true);
+    setProductPackages([]);
+    setProductPackageStoreAvailable(true);
+    setSelectedProductPackage(null);
     setQueueStatus(null);
     setQuotaStatus(null);
     setTavilyCreditStatus(null);
@@ -727,6 +878,120 @@ export default function OwnerConsole() {
                 </div>
               </article>
             ))}
+          </section>
+
+          <section className="space-y-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-xl font-semibold">Product packages</h2>
+              <span className="text-sm text-muted-foreground">{productPackages.length} stored</span>
+            </div>
+            <p className="text-sm text-muted-foreground">Private owner review of Eve-generated product manifests. XLSX downloads are regenerated and independently verified against the stored digest. Draft downloads are previews for you only; they are not publication approval.</p>
+            {!productPackageStoreAvailable && <p role="status" className="rounded-lg border bg-muted p-3 text-sm">Product-package metadata is unavailable from the Worker. No package action was performed; verify the matching Worker deployment before relying on this section.</p>}
+            {productPackages.length === 0 && <p className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">No product packages have been saved yet.</p>}
+            {productPackages.map(item => (
+              <article key={item.id} className="space-y-3 rounded-xl border bg-card p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold">Product {item.product_id}</h3>
+                  <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">{item.status}</span>
+                </div>
+                <p className="text-xs text-muted-foreground">Revision {item.revision} · {item.bytes.toLocaleString()} manifest bytes · {new Date(item.created_at).toLocaleString()}</p>
+                <p className="break-all text-xs text-muted-foreground">Package ID {item.id}</p>
+                <p className="break-all text-xs text-muted-foreground">Manifest SHA-256 {item.sha256}</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy !== null} onClick={() => void reviewProductPackage(item.id)} className="rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50">
+                    {busy === "package-review" ? "Loading…" : "Review details"}
+                  </button>
+                  <button type="button" disabled={busy !== null || (item.status !== "draft" && item.status !== "ready_for_owner_review")} onClick={() => void downloadProductPackage(item.id)} className="rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50">
+                    {busy === "package-download" ? "Verifying…" : item.status === "draft" ? "Download draft preview" : "Download verified XLSX"}
+                  </button>
+                </div>
+              </article>
+            ))}
+            {selectedProductPackage && (
+              <article className="space-y-4 rounded-xl border bg-card p-4" aria-live="polite">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-semibold">Package review · revision {selectedProductPackage.metadata.revision}</h3>
+                    <p className="text-xs text-muted-foreground">Status: {selectedProductPackage.package.status} · Schema: {selectedProductPackage.metadata.schema_version}</p>
+                  </div>
+                  <button type="button" disabled={busy !== null} onClick={() => setSelectedProductPackage(null)} className="rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50">Close details</button>
+                </div>
+                {selectedProductPackage.package.status === "draft" && <p className="rounded-lg border bg-muted p-3 text-sm">Draft package: the workbook can be privately downloaded for owner inspection, but the package is not marked ready for owner review. Check marketplace selection, policy sources, and compliance results below.</p>}
+                {selectedProductPackage.package.status === "blocked" && <p className="rounded-lg border border-destructive p-3 text-sm">This package is blocked. Its workbook cannot be downloaded through this interface.</p>}
+                <div className="space-y-2">
+                  <h4 className="font-semibold">Opportunity</h4>
+                  <p className="text-sm"><strong>Niche:</strong> {selectedProductPackage.package.opportunity.niche}</p>
+                  <p className="text-sm"><strong>Intended user:</strong> {selectedProductPackage.package.opportunity.intended_user}</p>
+                  <p className="text-sm">{selectedProductPackage.package.opportunity.problem_statement}</p>
+                  <p className="text-sm">{selectedProductPackage.package.opportunity.feasibility_summary}</p>
+                  {selectedProductPackage.package.opportunity.unknowns.length > 0 && <p className="text-sm"><strong>Unknowns:</strong> {selectedProductPackage.package.opportunity.unknowns.join("; ")}</p>}
+                </div>
+                <div className="space-y-2">
+                  <h4 className="font-semibold">Evidence</h4>
+                  {selectedProductPackage.package.evidence.length === 0 && <p className="text-sm text-muted-foreground">No evidence records.</p>}
+                  {selectedProductPackage.package.evidence.map(item => (
+                    <div key={item.evidence_id} className="rounded-lg border p-3">
+                      <p className="text-sm">{item.claim}</p>
+                      <p className="text-xs text-muted-foreground">{item.claim_type} · {item.confidence} confidence · {new Date(item.retrieved_at).toLocaleString()}</p>
+                      <a className="break-all text-xs underline" href={item.url} target="_blank" rel="noreferrer">{item.url}</a>
+                      {item.limitations.length > 0 && <p className="mt-1 text-xs text-muted-foreground">Limitations: {item.limitations.join("; ")}</p>}
+                    </div>
+                  ))}
+                </div>
+                <div className="space-y-2">
+                  <h4 className="font-semibold">Product output</h4>
+                  <p className="text-sm">{selectedProductPackage.package.listing_draft.title}</p>
+                  <p className="text-sm text-muted-foreground">{selectedProductPackage.package.product.format.toUpperCase()} · {selectedProductPackage.package.product.generator_id}@{selectedProductPackage.package.product.generator_version} · {selectedProductPackage.package.product.output.generation_status}</p>
+                  <p className="break-all text-xs text-muted-foreground">Output SHA-256: {selectedProductPackage.package.product.output.sha256 ?? "Not generated"}</p>
+                  <details className="rounded-lg border p-3">
+                    <summary className="cursor-pointer text-sm font-medium">Workbook specification</summary>
+                    <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(selectedProductPackage.package.product.specification, null, 2)}</pre>
+                  </details>
+                </div>
+                <div className="space-y-2">
+                  <h4 className="font-semibold">Listing draft</h4>
+                  <p className="text-sm"><strong>Target marketplace:</strong> {selectedProductPackage.package.listing_draft.target_marketplace}</p>
+                  <p className="text-sm">{selectedProductPackage.package.listing_draft.description}</p>
+                  <p className="text-sm"><strong>Suggested price hypothesis:</strong> {selectedProductPackage.package.listing_draft.suggested_price.amount} {selectedProductPackage.package.listing_draft.suggested_price.currency} ({selectedProductPackage.package.listing_draft.suggested_price.status})</p>
+                  <p className="text-xs text-muted-foreground">{selectedProductPackage.package.listing_draft.suggested_price.rationale}</p>
+                  <p className="text-sm"><strong>Tags:</strong> {selectedProductPackage.package.listing_draft.tags.join(", ")}</p>
+                  <p className="text-sm"><strong>Instructions:</strong> {selectedProductPackage.package.listing_draft.usage_instructions.join(" ")}</p>
+                  <p className="text-sm"><strong>Limitations:</strong> {selectedProductPackage.package.listing_draft.limitations.join("; ")}</p>
+                </div>
+                <div className="space-y-2">
+                  <h4 className="font-semibold">Marketplace compliance</h4>
+                  <p className="text-sm">Marketplace: {selectedProductPackage.package.platform_compliance.platform} · Result: {selectedProductPackage.package.platform_compliance.overall}</p>
+                  {selectedProductPackage.package.platform_compliance.policy_sources.map((source, index) => (
+                    <div key={source.url + index} className="text-xs">
+                      <a className="break-all underline" href={source.url} target="_blank" rel="noreferrer">{source.url}</a>
+                      <p className="text-muted-foreground">{source.relevant_rule} · Retrieved {new Date(source.retrieved_at).toLocaleString()}</p>
+                    </div>
+                  ))}
+                  {selectedProductPackage.package.platform_compliance.checks.map((check, index) => (
+                    <div key={check.requirement + index} className="rounded-lg border p-2 text-sm">
+                      <p>{check.requirement} · {check.result}</p>
+                      <p className="text-xs text-muted-foreground">{check.evidence}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="space-y-2">
+                  <h4 className="font-semibold">Independent verification</h4>
+                  <p className="text-sm">{selectedProductPackage.package.verification.status} · {selectedProductPackage.package.verification.independent_checker}@{selectedProductPackage.package.verification.checker_version}</p>
+                  <p className="text-sm">{selectedProductPackage.package.verification.method}</p>
+                  {selectedProductPackage.package.verification.checks.map((check, index) => <p key={check.name + index} className="text-sm">{check.name}: {check.result} — {check.details}</p>)}
+                  {selectedProductPackage.package.verification.limitations.map((limitation, index) => <p key={limitation + index} className="text-xs text-muted-foreground">Limitation: {limitation}</p>)}
+                </div>
+                <div className="space-y-2">
+                  <h4 className="font-semibold">Cost and integrity</h4>
+                  <p className="text-sm">Paid cost recorded: {selectedProductPackage.package.cost.paid_cost}</p>
+                  <p className="text-sm">Neurons used: {selectedProductPackage.package.cost.neurons_used === null ? "Unavailable — not measured by the package tool" : selectedProductPackage.package.cost.neurons_used}</p>
+                  <p className="text-sm">Other free-quota usage records: {selectedProductPackage.package.cost.other_free_quota_usage.length}</p>
+                  {selectedProductPackage.package.cost.notes.map((note, index) => <p key={note + index} className="text-xs text-muted-foreground">{note}</p>)}
+                  <p className="break-all text-xs text-muted-foreground">Manifest SHA-256: {selectedProductPackage.metadata.sha256}</p>
+                </div>
+                <p className="text-xs text-muted-foreground">Owner review only. This page does not approve publication, pricing, customer contact, sales, payments, or fulfillment.</p>
+              </article>
+            )}
           </section>
 
           <section className="space-y-3">
