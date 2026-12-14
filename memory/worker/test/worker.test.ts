@@ -1439,6 +1439,63 @@ describe("owner-approved goal task authorization", () => {
       goal_id: "eve-digital-product-pipeline", scope_id: "eve_digital_product_pipeline",
       status: "queued", mission_authorized: false,
     });
+
+  it("requires an explicit exact selector before claiming any approved-goal task", async () => {
+    const createGoalTask = async (goalId: string, scope: string, title: string) => {
+      const response = await request("/v1/tasks", {
+        method: "POST",
+        body: JSON.stringify({
+          idempotency_key: `TASK-CLAIM-ISOLATION-${goalId}-${crypto.randomUUID()}`,
+          task_type: "testing",
+          title,
+          goal: "Verify unscoped claims cannot cross approved project boundaries.",
+          approved_scope: scope,
+          goal_id: goalId,
+        }),
+      });
+      expect(response.status).toBe(201);
+      return (await response.json<{ task: { id: string; status: string } }>()).task;
+    };
+
+    const ebay = await createGoalTask(
+      "ebay-inventory-audit-development",
+      "products/ebay-inventory-audit/",
+      "eBay claim isolation fixture",
+    );
+    const digital = await createGoalTask(
+      "eve-digital-product-pipeline",
+      "products/digital-products/",
+      "Digital-product claim isolation fixture",
+    );
+
+    const unscoped = await request("/v1/tasks/claim-next", { method: "POST" });
+    expect(await unscoped.json()).toMatchObject({ task: null });
+
+    const scoped = await request("/v1/tasks/claim-next", {
+      method: "POST",
+      body: JSON.stringify({
+        goal_id: "ebay-inventory-audit-development",
+        scope_id: "ebay_inventory_audit_development",
+        project_path: "products/ebay-inventory-audit/",
+      }),
+    });
+    expect((await scoped.json<{ task: { id: string; goal_id: string; scope_id: string } }>()).task)
+      .toMatchObject({
+        id: ebay.id,
+        goal_id: "ebay-inventory-audit-development",
+        scope_id: "ebay_inventory_audit_development",
+      });
+
+    const ebayAfter = await request("/v1/tasks/" + ebay.id);
+    expect((await ebayAfter.json()).task.status).toBe("running");
+    const digitalAfter = await request("/v1/tasks/" + digital.id);
+    expect((await digitalAfter.json()).task.status).toBe("queued");
+
+    await request("/v1/tasks/" + ebay.id + "/owner-control", {
+      method: "POST",
+      body: JSON.stringify({ action: "pause" }),
+    }, ownerToken);
+  });
   });
 });
 
