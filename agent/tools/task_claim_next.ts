@@ -60,9 +60,11 @@ export default defineDynamic(ctx => {
   // Numeric-free reason codes only: never log prompt text, principal IDs, or task data.
   console.info("EVE_TASK_CLAIM_TOOL_RESOLUTION", {
     allowed: decision.allowed || canUseTaskLifecycleTools(ctx),
-    reason: exactSingleTest
-      ? "explicit_single_test_task_lifecycle_scoped_claim"
-      : decision.allowed ? decision.reason : (lifecycleAllowed ? "explicit_single_test_task_lifecycle" : decision.reason),
+    reason: decision.allowed
+      ? decision.reason
+      : exactSingleTest
+        ? "explicit_single_test_task_lifecycle_scoped_claim"
+        : (lifecycleAllowed ? "explicit_single_test_task_lifecycle" : decision.reason),
     environment: process.env.VERCEL_ENV ?? "unknown",
   });
   if (exactSingleTest) return singleEbayTestTool;
