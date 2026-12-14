@@ -247,3 +247,40 @@ test("task lifecycle exception fails closed without exact scope, owner identity,
   assert.equal(canUseTaskLifecycleTools(broad), false);
   assert.equal(canUseTaskLifecycleTools(wrongScope), false);
 });
+
+
+test("the owner's exact single-prompt authorization exposes the bounded task lifecycle", () => {
+  process.env.OWNER_GITHUB_ID = "341732270";
+  const prompt = [
+    "OWNER AUTHORIZATION — ONE CONTROLLED PRODUCTION TEST",
+    "I explicitly authorize exactly ONE new production test task.",
+    'Task type: "testing" Goal: "ebay-inventory-audit-development" Approved project path: "products/ebay-inventory-audit/"',
+    "Verify the production task lifecycle and automatic continuation behavior following the deployments.",
+    "First discover task_claim_next using eve__search; invoke it exactly once using eve__tool.",
+    "Do not call task_list or enumerate the queue. Do not create additional tasks.",
+    "Follow the normal production task lifecycle and checkpoint operations.",
+    "Stop if authorization, scope, or budget checks fail.",
+    "No purchases, spending, publishing, customer contact, or unrelated changes are authorized.",
+  ].join("\\n");
+  const context = {
+    ...base,
+    session: { auth: { current: { authenticator: "github-owner", principalType: "user", principalId: "341732270" } } },
+    turn: { input: prompt },
+  };
+  assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt), true);
+  assert.equal(canUseTaskLifecycleTools(context), true);
+  assert.equal(canUseWriteTools(context), false);
+});
+
+test("single-test lifecycle authorization rejects altered goal, path, task type, or multiple tasks", () => {
+  process.env.OWNER_GITHUB_ID = "341732270";
+  const prompt = [
+    "I explicitly authorize exactly ONE new production test task.",
+    'Task type: "testing" Goal: "ebay-inventory-audit-development" Approved project path: "products/ebay-inventory-audit/"',
+    "Follow the normal production task lifecycle and checkpoint operations.",
+  ].join("\\n");
+  assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("exactly ONE", "multiple")), false);
+  assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("ebay-inventory-audit-development", "eve-digital-product-pipeline")), false);
+  assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("products/ebay-inventory-audit/", "products/digital-products/")), false);
+  assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace('"testing"', '"research"')), false);
+});
