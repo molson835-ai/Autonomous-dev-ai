@@ -432,7 +432,6 @@ export default function OwnerConsole() {
               const alert = new Notification("Eve task " + event.status, {
                 body: event.title + (event.summary ? "\n" + event.summary : ""),
                 tag: event.key,
-                renotify: false,
               });
               alert.onclick = () => window.focus();
             }
