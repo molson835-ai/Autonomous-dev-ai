@@ -269,11 +269,28 @@ export class MemoryStore extends DurableObject<Env> {
       const running = this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM tasks WHERE status='running'").one().count;
       const row = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE id=? LIMIT 1", taskId).toArray()[0];
       const task = row ? taskFromRow(row) : null;
-      const eligible = control.queue_paused === 0 && running === 0 && !!task &&
+      const dueAndAuthorized = control.queue_paused === 0 && running === 0 && !!task &&
         (task.status === "queued" || task.status === "waiting") && isTaskAuthorized(task) && task.mission_authorized === false &&
         task.attempt_count < task.max_attempts && task.step_count < task.max_steps &&
         task.next_run_at === expectedNextRunAt && Date.parse(expectedNextRunAt) <= Date.parse(now);
-      return json({ eligible, queue_paused: control.queue_paused === 1, running_tasks: running });
+      const approvedGoal = task?.goal_id ? getApprovedGoal(task.goal_id) : null;
+      const claimSelector = task && task.goal_id === null
+        ? { task_id: task.id }
+        : task && approvedGoal && task.scope_id === approvedGoal.scope_id && task.approved_scope.includes(approvedGoal.project_path)
+          ? {
+              task_id: task.id,
+              goal_id: approvedGoal.id,
+              scope_id: approvedGoal.scope_id,
+              project_path: approvedGoal.project_path,
+            }
+          : null;
+      const eligible = dueAndAuthorized && claimSelector !== null;
+      return json({
+        eligible,
+        queue_paused: control.queue_paused === 1,
+        running_tasks: running,
+        ...(eligible && claimSelector ? { claim_selector: claimSelector } : {}),
+      });
     }
 
     if (request.method === "POST" && url.pathname === "/v1/research/credits/reserve") {
@@ -884,13 +901,18 @@ export class MemoryStore extends DurableObject<Env> {
       const claimBody = await readBody(request);
       if (request.body && !claimBody) return json({ error: "Invalid task claim selector." }, 400);
       const claimKeys = claimBody ? Object.keys(claimBody) : [];
-      if (claimKeys.some(key => !["goal_id", "scope_id", "project_path"].includes(key))) {
+      if (claimKeys.some(key => !["task_id", "goal_id", "scope_id", "project_path"].includes(key))) {
         return json({ error: "Task claim selector contains unsupported fields." }, 400);
       }
-      const hasClaimSelector = claimKeys.length > 0;
+      const hasTaskId = claimKeys.includes("task_id");
+      const hasGoalSelector = claimKeys.some(key => key !== "task_id");
+      const taskId = claimBody?.task_id;
+      if (hasTaskId && (typeof taskId !== "string" || !/^[0-9a-f-]{36}$/i.test(taskId))) {
+        return json({ error: "Task claim selector requires a valid task_id." }, 400);
+      }
       let scopedGoal: ReturnType<typeof getApprovedGoal> = null;
-      if (hasClaimSelector) {
-        if (claimKeys.length !== 3 ||
+      if (hasGoalSelector) {
+        if (claimKeys.length !== (hasTaskId ? 4 : 3) ||
             typeof claimBody?.goal_id !== "string" ||
             typeof claimBody?.scope_id !== "string" ||
             typeof claimBody?.project_path !== "string") {
@@ -906,12 +928,22 @@ export class MemoryStore extends DurableObject<Env> {
       }
       // Protected approved-goal tasks are never eligible for an unscoped claim.
       // A caller must provide the exact server-owned goal/scope/path tuple.
+      // Scheduled work also supplies task_id so the alarm can claim only the
+      // exact due record, not another task from the same approved goal.
       const scopeFilter = scopedGoal
-        ? " AND goal_id=? AND scope_id=? AND approved_scope LIKE ?"
-        : " AND goal_id IS NULL";
+        ? hasTaskId
+          ? " AND id=? AND goal_id=? AND scope_id=? AND approved_scope LIKE ?"
+          : " AND goal_id=? AND scope_id=? AND approved_scope LIKE ?"
+        : hasTaskId
+          ? " AND id=? AND goal_id IS NULL"
+          : " AND goal_id IS NULL";
       const scopeFilterParams = scopedGoal
-        ? [scopedGoal.id, scopedGoal.scope_id, `%${scopedGoal.project_path}%`]
-        : [];
+        ? hasTaskId
+          ? [taskId, scopedGoal.id, scopedGoal.scope_id, `%${scopedGoal.project_path}%`]
+          : [scopedGoal.id, scopedGoal.scope_id, `%${scopedGoal.project_path}%`]
+        : hasTaskId
+          ? [taskId]
+          : [];
 
       // Do not consume a task attempt when the next model call is already blocked.
       // This is a best-effort preflight; quota can still change after this check.
