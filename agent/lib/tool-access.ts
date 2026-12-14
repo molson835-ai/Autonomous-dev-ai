@@ -126,6 +126,39 @@ export function getTaskClaimToolAccessDecision(context: ToolAccessContext): Tool
 }
 
 /**
+ * A read-only repository inspection may still need a narrowly authorized
+ * task lifecycle to create and run one test. This exception is deliberately
+ * limited to the verified owner, one test task, the active eBay project path,
+ * and the task lifecycle tools; it never exposes general write tools.
+ */
+export function hasExplicitSingleTestTaskLifecycleAuthorization(input: unknown): boolean {
+  const text = collectText(input);
+  const authorizesOneTestTask =
+    /\b(?:authorized|authorised|approve)\b[^.!?\n]{0,160}\bexactly one\b[^.!?\n]{0,60}\bnew test task\b/i.test(text);
+  const authorizesLifecycle =
+    /\b(?:authorized|authorised)\b[^.!?\n]{0,180}\b(?:task[- ]claim|claim)\b[^.!?\n]{0,120}\b(?:task[- ]checkpoint|checkpoint)\b[^.!?\n]{0,80}\b(?:lifecycle|operations)\b/i.test(text);
+  const exactTestScope =
+    /\btask_type\b[^.!?\n]{0,40}\btesting\b/i.test(text) &&
+    /\bproducts\/ebay-inventory-audit\//i.test(text) &&
+    /\bebay-inventory-audit-development\b/i.test(text);
+  return authorizesOneTestTask && authorizesLifecycle && exactTestScope;
+}
+
+/**
+ * Task lifecycle tools may be exposed for one explicitly authorized test
+ * without exposing unrelated stateful tools during a read-only inspection.
+ */
+export function canUseTaskLifecycleTools(context: ToolAccessContext): boolean {
+  if (canUseWriteTools(context)) return true;
+  if (env.VERCEL_ENV !== "production") return false;
+  const principal = context.session.auth?.current;
+  const ownerId = env.OWNER_GITHUB_ID;
+  const verifiedOwner = principal?.authenticator === "github-owner" &&
+    principal.principalType === "user" && !!ownerId && principal.principalId === ownerId;
+  return verifiedOwner && hasExplicitSingleTestTaskLifecycleAuthorization(context.turn?.input);
+}
+
+/**
  * Stateful tools are available only to the verified owner, trusted Vercel
  * service calls, or Eve's one explicitly authorized scheduled work loop.
  * The current turn's explicit read-only request always wins.
