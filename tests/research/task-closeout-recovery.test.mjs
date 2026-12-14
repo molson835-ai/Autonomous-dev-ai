@@ -50,9 +50,24 @@ test("automatically checkpoints a claimed approved task after useful completed w
   assert.match(result.checkpointSummary, /turn-1/);
 });
 
-test("pauses instead of scheduling continuation when the turn did not complete", () => {
+test("continues after a failed model turn when the substantive work call completed safely", () => {
   const result = scenario({
     outcome: "failed",
+    calls: [
+      call("task_claim_next", { output: { task } }),
+      call("research_revenue_opportunity"),
+    ],
+  });
+
+  assert.equal(result.status, "waiting");
+  assert.equal(result.resumeAfterSeconds, 5);
+  assert.match(result.checkpointSummary, /turn_outcome=failed/);
+  assert.match(result.checkpointSummary, /schedule the next bounded step/i);
+});
+
+test("does not continue after an explicit cancellation, even if work completed", () => {
+  const result = scenario({
+    outcome: "cancelled",
     calls: [
       call("task_claim_next", { output: { task } }),
       call("research_revenue_opportunity"),
@@ -74,7 +89,7 @@ test("pauses when a claimed task has no completed substantive work", () => {
   assert.equal(result.status, "paused");
 });
 
-test("does not count tool discovery as substantive task progress", () => {
+test("continues after successful tool discovery without counting it as substantive work", () => {
   const result = scenario({
     calls: [
       call("task_claim_next", { output: { task } }),
@@ -82,9 +97,23 @@ test("does not count tool discovery as substantive task progress", () => {
     ],
   });
 
-  assert.equal(result.status, "paused");
-  assert.equal(result.resumeAfterSeconds, undefined);
+  assert.equal(result.status, "waiting");
+  assert.equal(result.resumeAfterSeconds, 5);
   assert.match(result.checkpointSummary, /substantive_work_completed=0/);
+  assert.match(result.checkpointSummary, /successful tool-discovery call/i);
+});
+
+test("continues after failed turn outcome when tool discovery succeeded and no work failed", () => {
+  const result = scenario({
+    outcome: "failed",
+    calls: [
+      call("task_claim_next", { output: { task } }),
+      call("eve__search", { output: { tools: ["create_product_package"] } }),
+    ],
+  });
+
+  assert.equal(result.status, "waiting");
+  assert.equal(result.resumeAfterSeconds, 5);
 });
 
 test("pauses when a substantive work call failed, even if another work call completed", () => {
