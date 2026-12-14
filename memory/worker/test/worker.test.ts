@@ -1352,3 +1352,104 @@ describe("owner-approved goal task authorization", () => {
     });
   });
 });
+
+
+describe("owner-only linked retry for failed digital-product tasks", () => {
+  it("creates one authorized retry, preserves checkpoint and budgets, and rejects non-owner or duplicate retries", async () => {
+    const created = await request("/v1/owner/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: "TASK-RETRY-SOURCE-" + crypto.randomUUID(),
+        task_type: "testing",
+        title: "First XLSX product pipeline acceptance test",
+        goal: "Create and independently verify one XLSX package.",
+        approved_scope: "products/digital-products/",
+        goal_id: "eve-digital-product-pipeline",
+      }),
+    }, ownerToken);
+    expect(created.status).toBe(201);
+    const source = (await created.json<{ task: { id: string } }>()).task;
+
+    const failedSource = await request("/v1/tasks/" + source.id + "/transition", {
+      method: "POST",
+      body: JSON.stringify({
+        status: "failed",
+        checkpoint_summary: "Manifest validation failed at phase 4",
+        result_summary: "Tool validation rejected all manifest attempts.",
+        evidence_refs: ["test://xlsx-manifest-attempt"],
+      }),
+    });
+    expect(failedSource.status).toBe(200);
+
+    const denied = await request("/v1/owner/tasks/" + source.id + "/retry", { method: "POST", body: "{}" });
+    expect(denied.status).toBe(401);
+
+    const response = await request("/v1/owner/tasks/" + source.id + "/retry", { method: "POST", body: "{}" }, ownerToken);
+    expect(response.status).toBe(201);
+    const first = await response.json<{ task: { id: string; status: string; retry_of_task_id: string; step_count: number; max_steps: number; attempt_count: number; max_attempts: number; checkpoint_summary: string; evidence_refs: string[] }; created: boolean }>();
+    expect(first.created).toBe(true);
+    expect(first.task).toMatchObject({
+      status: "queued",
+      retry_of_task_id: source.id,
+      step_count: 0,
+      max_steps: 10,
+      attempt_count: 0,
+      max_attempts: 3,
+    });
+    expect(first.task.checkpoint_summary).toContain("Manifest validation failed at phase 4");
+    expect(first.task.checkpoint_summary).toContain("Tool validation rejected all manifest attempts.");
+    expect(first.task.evidence_refs).toEqual(["test://xlsx-manifest-attempt"]);
+    const original = await request("/v1/owner/tasks/" + source.id, {}, ownerToken);
+    expect((await original.json()).task).toMatchObject({ status: "failed", step_count: 0, retry_of_task_id: null });
+
+    const duplicate = await request("/v1/owner/tasks/" + source.id + "/retry", { method: "POST", body: "{}" }, ownerToken);
+    expect(duplicate.status).toBe(200);
+    expect(await duplicate.json()).toMatchObject({
+      created: false,
+      duplicate: true,
+      task: { id: first.task.id, retry_of_task_id: source.id, step_count: 0, attempt_count: 0 },
+    });
+
+    const linked = await request("/v1/owner/tasks/" + first.task.id, {}, ownerToken);
+    expect((await linked.json()).task).toMatchObject({ id: first.task.id, retry_of_task_id: source.id });
+  });
+
+  it("rejects retries for non-failed tasks and tasks without the exact approved goal", async () => {
+    const proposed = await request("/v1/owner/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: "TASK-RETRY-INVALID-" + crypto.randomUUID(),
+        task_type: "testing",
+        title: "Invalid retry fixture",
+        goal: "Must not be retried.",
+        approved_scope: "General review only",
+      }),
+    }, ownerToken);
+    expect(proposed.status).toBe(201);
+    const id = (await proposed.json<{ task: { id: string } }>()).task.id;
+    const notFailed = await request("/v1/owner/tasks/" + id + "/retry", { method: "POST", body: "{}" }, ownerToken);
+    expect(notFailed.status).toBe(409);
+
+    const general = await request("/v1/owner/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: "TASK-RETRY-WRONG-GOAL-" + crypto.randomUUID(),
+        task_type: "testing",
+        title: "Wrong-goal retry fixture",
+        goal: "A general task must not inherit digital-product authority.",
+        approved_scope: "General review only",
+      }),
+    }, ownerToken);
+    const generalId = (await general.json<{ task: { id: string } }>()).task.id;
+    await request("/v1/tasks/" + generalId + "/approve", {
+      method: "POST", body: JSON.stringify({ scope_id: "owner_review_required" }),
+    }, ownerToken);
+    const failGeneral = await request("/v1/tasks/" + generalId + "/transition", {
+      method: "POST", body: JSON.stringify({ status: "failed", result_summary: "Fixture failure" }),
+    });
+    expect(failGeneral.status).toBe(200);
+    const wrongGoal = await request("/v1/owner/tasks/" + generalId + "/retry", { method: "POST", body: "{}" }, ownerToken);
+    expect(wrongGoal.status).toBe(403);
+    expect(await wrongGoal.json()).toMatchObject({ reason_code: "approved_goal_required" });
+  });
+});

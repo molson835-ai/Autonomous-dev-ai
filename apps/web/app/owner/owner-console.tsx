@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 type Task = {
   id: string;
+  retry_of_task_id: string | null;
   title: string;
   goal: string;
   approved_scope: string;
@@ -791,7 +792,7 @@ export default function OwnerConsole() {
                     Succeeded records the task run&apos;s terminal state only. It does not certify that the product, package, release checklist, or publication is complete. Review the checkpoint and evidence before treating the deliverable as ready.
                   </p>
                 )}
-                <p className="text-xs text-muted-foreground">Steps: {task.step_count}/{task.max_steps} · stale retries: {task.attempt_count}/{task.max_attempts} · {task.mission_authorized ? "Blocked: legacy authorization" : task.owner_approved ? "Owner approved" : task.goal_id === "ebay-inventory-audit-development" && task.scope_id === "ebay_inventory_audit_development" ? "Approved goal: eBay inventory-audit development" : "Awaiting owner approval"} · ID {task.id}</p>
+                <p className="text-xs text-muted-foreground">Steps: {task.step_count}/{task.max_steps} · stale retries: {task.attempt_count}/{task.max_attempts} · {task.mission_authorized ? "Blocked: legacy authorization" : task.owner_approved ? "Owner approved" : task.goal_id === "ebay-inventory-audit-development" && task.scope_id === "ebay_inventory_audit_development" ? "Approved goal: eBay inventory-audit development" : task.goal_id === "eve-digital-product-pipeline" && task.scope_id === "eve_digital_product_pipeline" ? "Approved goal: digital-product pipeline" : "Awaiting owner approval"} · ID {task.id}</p>
                 <div className="flex flex-wrap gap-2">
                   {task.status === "proposed" && (
                     <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-end">
@@ -832,6 +833,30 @@ export default function OwnerConsole() {
                       className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
                     >
                       {busy === task.id ? "Resuming…" : "Resume this task now"}
+                    </button>
+                  )}
+                  {task.retry_of_task_id && (
+                    <p className="w-full text-xs text-muted-foreground">Linked retry of failed task {task.retry_of_task_id}</p>
+                  )}
+                  {task.status === "failed" &&
+                    task.goal_id === "eve-digital-product-pipeline" &&
+                    task.scope_id === "eve_digital_product_pipeline" &&
+                    !task.mission_authorized &&
+                    task.step_count < task.max_steps &&
+                    task.attempt_count < task.max_attempts &&
+                    task.retry_of_task_id === null &&
+                    !tasks.some(candidate => candidate.retry_of_task_id === task.id) && (
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={() => {
+                        if (window.confirm("Create exactly one linked retry for this failed digital-product task? The original record remains failed. The retry keeps the approved goal and scope, checkpoint, evidence, and existing step/attempt counters; it will be queued immediately. No budget is reset or expanded.")) {
+                          void perform(task.id, "/v1/owner/tasks/" + task.id + "/retry", "POST", {});
+                        }
+                      }}
+                      className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+                    >
+                      {busy === task.id ? "Creating retry…" : "Create linked retry"}
                     </button>
                   )}
                   {task.status === "paused" && (

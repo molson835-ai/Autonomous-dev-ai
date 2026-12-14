@@ -29,7 +29,7 @@ type MemoryRow = {
   id: string; kind: string; content: string; source: string;
   confidence: number; status: string; created_at: string; updated_at: string;
 };
-type TaskRow = { id: string; idempotency_key: string; task_type: string; title: string; goal: string; approved_scope: string; scope_id: string; goal_id: string | null; status: string; owner_approved: number; mission_authorized: number; created_at: string; updated_at: string; attempt_count: number; max_attempts: number; step_count: number; max_steps: number; next_run_at: string | null; checkpoint_summary: string | null; result_summary: string | null; evidence_refs: string; started_at: string | null; finished_at: string | null; };
+type TaskRow = { retry_of_task_id: string | null; id: string; idempotency_key: string; task_type: string; title: string; goal: string; approved_scope: string; scope_id: string; goal_id: string | null; status: string; owner_approved: number; mission_authorized: number; created_at: string; updated_at: string; attempt_count: number; max_attempts: number; step_count: number; max_steps: number; next_run_at: string | null; checkpoint_summary: string | null; result_summary: string | null; evidence_refs: string; started_at: string | null; finished_at: string | null; };
 type ResourceRow = { id: string; resource_json: string; trust_state: string; created_at: string; updated_at: string; reviewer: string | null; reviewed_at: string | null; review_evidence: string; };
 type ExperienceRow = {
   id: string; external_id: string | null; task: string; outcome: string; result: string;
@@ -107,7 +107,7 @@ export class MemoryStore extends DurableObject<Env> {
       );
       ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS experiences_created ON experiences(created_at DESC)");
       ensureExperienceExternalIdColumn(ctx.storage.sql);
-      ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE, task_type TEXT NOT NULL, title TEXT NOT NULL, goal TEXT NOT NULL, approved_scope TEXT NOT NULL, scope_id TEXT NOT NULL DEFAULT 'owner_review_required', status TEXT NOT NULL CHECK (status IN ('proposed','queued','running','waiting','paused','succeeded','failed','cancelled')), owner_approved INTEGER NOT NULL CHECK (owner_approved IN (0,1)), mission_authorized INTEGER NOT NULL DEFAULT 0 CHECK (mission_authorized IN (0,1)), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, attempt_count INTEGER NOT NULL, max_attempts INTEGER NOT NULL CHECK (max_attempts BETWEEN 1 AND 3), step_count INTEGER NOT NULL DEFAULT 0, max_steps INTEGER NOT NULL DEFAULT 10 CHECK (max_steps BETWEEN 1 AND 10), next_run_at TEXT, checkpoint_summary TEXT, result_summary TEXT, evidence_refs TEXT NOT NULL DEFAULT '[]', started_at TEXT, finished_at TEXT)");
+      ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE, task_type TEXT NOT NULL, title TEXT NOT NULL, goal TEXT NOT NULL, approved_scope TEXT NOT NULL, scope_id TEXT NOT NULL DEFAULT 'owner_review_required', status TEXT NOT NULL CHECK (status IN ('proposed','queued','running','waiting','paused','succeeded','failed','cancelled')), owner_approved INTEGER NOT NULL CHECK (owner_approved IN (0,1)), mission_authorized INTEGER NOT NULL DEFAULT 0 CHECK (mission_authorized IN (0,1)), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, attempt_count INTEGER NOT NULL, max_attempts INTEGER NOT NULL CHECK (max_attempts BETWEEN 1 AND 3), step_count INTEGER NOT NULL DEFAULT 0, max_steps INTEGER NOT NULL DEFAULT 10 CHECK (max_steps BETWEEN 1 AND 10), next_run_at TEXT, checkpoint_summary TEXT, result_summary TEXT, evidence_refs TEXT NOT NULL DEFAULT '[]', started_at TEXT, finished_at TEXT, retry_of_task_id TEXT)");
       const taskColumns = ctx.storage.sql.exec<{ name: string }>("PRAGMA table_info(tasks)").toArray();
       if (!taskColumns.some(column => column.name === "step_count")) {
         ctx.storage.sql.exec("ALTER TABLE tasks ADD COLUMN step_count INTEGER NOT NULL DEFAULT 0");
@@ -126,6 +126,10 @@ export class MemoryStore extends DurableObject<Env> {
       if (!taskColumns.some(column => column.name === "goal_id")) {
         ctx.storage.sql.exec("ALTER TABLE tasks ADD COLUMN goal_id TEXT");
       }
+      if (!taskColumns.some(column => column.name === "retry_of_task_id")) {
+        ctx.storage.sql.exec("ALTER TABLE tasks ADD COLUMN retry_of_task_id TEXT");
+      }
+      ctx.storage.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS tasks_retry_parent ON tasks(retry_of_task_id) WHERE retry_of_task_id IS NOT NULL");
       // Revoke all legacy mission authorization until trusted owner delegation exists.
       // Preserve history; stop every nonterminal unapproved task by returning it to proposed.
       ctx.storage.sql.exec(
@@ -731,6 +735,68 @@ export class MemoryStore extends DurableObject<Env> {
       return json({ task: taskFromRow(row), queue_alarm_at: alarmAt === null ? null : new Date(alarmAt).toISOString() });
     }
 
+    const ownerTaskRetryMatch = url.pathname.match(/^\/v1\/owner\/tasks\/([0-9a-f-]{36})\/retry$/i);
+    if (request.method === "POST" && ownerTaskRetryMatch) {
+      const body = await readBody(request);
+      if (!body || Object.keys(body).length > 0) return json({ error: "Retry request body must be empty." }, 400);
+      const sourceRow = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE id=? LIMIT 1", ownerTaskRetryMatch[1]).toArray()[0];
+      if (!sourceRow) return json({ error: "Task not found." }, 404);
+      const source = taskFromRow(sourceRow);
+      if (source.status !== "failed") return json({ error: "Only a failed task can be retried." }, 409);
+      if (source.retry_of_task_id !== null) return json({ error: "A linked retry cannot itself be retried; only the original failed task may have one retry." }, 409);
+      const existingRetry = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE retry_of_task_id=? LIMIT 1", source.id).toArray()[0];
+      if (existingRetry) return json({ task: taskFromRow(existingRetry), created: false, duplicate: true });
+      const approvedGoal = getApprovedGoal(source.goal_id);
+      if (source.mission_authorized || source.goal_id !== "eve-digital-product-pipeline" ||
+          !approvedGoal || source.scope_id !== approvedGoal.scope_id ||
+          source.approved_scope !== approvedGoal.project_path ||
+          !isApprovedGoalTaskInput(source) || !isTaskAuthorized(source)) {
+        return json({ error: "The failed task no longer has the exact approved digital-product goal and scope required for retry.", reason_code: "approved_goal_required" }, 403);
+      }
+      if (source.attempt_count >= source.max_attempts || source.step_count >= source.max_steps) {
+        return json({ error: "The failed task has exhausted its existing retry or progress budget.", reason_code: "retry_budget_exhausted" }, 409);
+      }
+      const idempotencyKey = "owner-retry:" + source.id;
+      const existingByKey = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE idempotency_key=? LIMIT 1", idempotencyKey).toArray()[0];
+      if (existingByKey) return json({ task: taskFromRow(existingByKey), created: false, duplicate: true });
+      const retryRecord = createTaskRecord({
+        id: crypto.randomUUID(),
+        idempotency_key: idempotencyKey,
+        task_type: source.task_type,
+        title: ("Retry: " + source.title).slice(0, 200),
+        goal: source.goal,
+        approved_scope: source.approved_scope,
+        scope_id: source.scope_id,
+        goal_id: source.goal_id,
+      }, { now, maxAttempts: source.max_attempts, maxSteps: source.max_steps, missionAuthorized: false });
+      const retryTask = {
+        ...retryRecord,
+        attempt_count: source.attempt_count,
+        step_count: source.step_count,
+        next_run_at: now,
+        checkpoint_summary: [
+          source.checkpoint_summary,
+          source.result_summary ? "Previous failure result: " + source.result_summary : null,
+          "Linked retry of failed task " + source.id + ". Existing checkpoint, evidence, and attempt/progress counters are retained; continue from this checkpoint without repeating completed work.",
+        ].filter(Boolean).join("\n").slice(0, 2000),
+        evidence_refs: source.evidence_refs,
+        result_summary: null,
+        started_at: null,
+        finished_at: null,
+        retry_of_task_id: source.id,
+      };
+      this.ctx.storage.sql.exec(
+        "INSERT INTO tasks (id,idempotency_key,task_type,title,goal,approved_scope,scope_id,goal_id,status,owner_approved,mission_authorized,created_at,updated_at,attempt_count,max_attempts,step_count,max_steps,next_run_at,checkpoint_summary,result_summary,evidence_refs,started_at,finished_at,retry_of_task_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        retryTask.id, retryTask.idempotency_key, retryTask.task_type, retryTask.title, retryTask.goal,
+        retryTask.approved_scope, retryTask.scope_id, retryTask.goal_id, retryTask.status, 0, 0,
+        retryTask.created_at, retryTask.updated_at, retryTask.attempt_count, retryTask.max_attempts,
+        retryTask.step_count, retryTask.max_steps, retryTask.next_run_at, retryTask.checkpoint_summary,
+        null, JSON.stringify(retryTask.evidence_refs), null, null, retryTask.retry_of_task_id
+      );
+      await this.scheduleTaskWakeup();
+      return json({ task: retryTask, created: true, duplicate: false }, 201);
+    }
+
     if (request.method === "GET" && url.pathname === "/v1/owner/resources") {
       const limit = boundedLimit(url.searchParams.get("limit"), 30);
       const rows = this.ctx.storage.sql.exec<ResourceRow>("SELECT * FROM resources ORDER BY created_at DESC LIMIT ?", limit).toArray();
@@ -1187,10 +1253,11 @@ export default {
     const ownerPackageReadRoute = request.method === "GET" && (/^\/v1\/owner\/product-packages$/i.test(url.pathname) || /^\/v1\/owner\/product-packages\/[0-9a-f-]{36}$/i.test(url.pathname));
     const ownerArtifactReadRoute = request.method === "GET" && (/^\/v1\/owner\/artifacts$/i.test(url.pathname) || /^\/v1\/owner\/artifacts\/[0-9a-f-]{36}$/i.test(url.pathname));
     const ownerTaskReadRoute = request.method === "GET" && /^\/v1\/owner\/tasks\/[0-9a-f-]{36}$/i.test(url.pathname);
+    const ownerTaskRetryRoute = request.method === "POST" && /^\/v1\/owner\/tasks\/[0-9a-f-]{36}\/retry$/i.test(url.pathname);
     const ownerReadRoute = request.method === "GET" && (["/v1/owner/tasks", "/v1/owner/proposals", "/v1/owner/status", "/v1/owner/resources", "/v1/owner/quota/status", "/v1/owner/quota/calls", "/v1/owner/research/credits/status"].includes(url.pathname) || ownerArtifactReadRoute || ownerPackageReadRoute || ownerTaskReadRoute);
     const ownerQueueControlRoute = request.method === "POST" && url.pathname === "/v1/owner/control";
     const ownerTaskCreateRoute = request.method === "POST" && url.pathname === "/v1/owner/tasks";
-    const ownerOnlyRoute = ownerApprovalRoute || ownerControlRoute || ownerMemoryDecisionRoute || ownerResourceDecisionRoute || ownerArtifactDeleteRoute || ownerPackageDeleteRoute || ownerReadRoute || ownerQueueControlRoute || ownerTaskCreateRoute;
+    const ownerOnlyRoute = ownerApprovalRoute || ownerControlRoute || ownerMemoryDecisionRoute || ownerResourceDecisionRoute || ownerArtifactDeleteRoute || ownerPackageDeleteRoute || ownerReadRoute || ownerQueueControlRoute || ownerTaskCreateRoute || ownerTaskRetryRoute;
     const ownerOrigin = "https://autonomous-dev-ai.vercel.app";
     const origin = request.headers.get("origin");
     const withOwnerCors = (response: Response) => {
