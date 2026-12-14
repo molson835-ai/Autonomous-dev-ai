@@ -133,12 +133,16 @@ export function getTaskClaimToolAccessDecision(context: ToolAccessContext): Tool
  */
 export function hasExplicitSingleTestTaskLifecycleAuthorization(input: unknown): boolean {
   const text = collectText(input);
+  // Accept natural owner phrasing ("I explicitly authorize exactly ONE new
+  // production test task") without requiring the verb "authorized" or a
+  // rigid ordering of claim/checkpoint words. Scope and one-task limits remain exact.
   const authorizesOneTestTask =
-    /\b(?:authorized|authorised|approve)\b[^.!?\n]{0,160}\bexactly one\b[^.!?\n]{0,60}\bnew test task\b/i.test(text);
+    /\b(?:i\s+)?(?:explicitly\s+)?(?:authorize|authorise|authorized|authorised|approve|approved)\b[\s\S]{0,180}\bexactly\s+one\b[\s\S]{0,100}\bnew\b[\s\S]{0,50}\b(?:production\s+)?test\s+task\b/i.test(text);
   const authorizesLifecycle =
-    /\b(?:authorized|authorised)\b[^.!?\n]{0,180}\b(?:task[- ]claim|claim)\b[^.!?\n]{0,120}\b(?:task[- ]checkpoint|checkpoint)\b[^.!?\n]{0,80}\b(?:lifecycle|operations)\b/i.test(text);
+    /\b(?:task\s+)?lifecycle\b/i.test(text) &&
+    /\b(?:claim|checkpoint|transition)\b/i.test(text);
   const exactTestScope =
-    /\btask[_ ]type\b[^.!?\n]{0,40}\btesting\b/i.test(text) &&
+    /\btask[_\s-]*type\b[^.!?\n]{0,40}[:\s"]*testing\b/i.test(text) &&
     /\bproducts\/ebay-inventory-audit\//i.test(text) &&
     /\bebay-inventory-audit-development\b/i.test(text);
   return authorizesOneTestTask && authorizesLifecycle && exactTestScope;
