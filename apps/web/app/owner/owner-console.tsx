@@ -445,6 +445,7 @@ export default function OwnerConsole() {
       }
     };
 
+    void pollTaskStatuses();
     const interval = window.setInterval(() => void pollTaskStatuses(), 30000);
     return () => {
       active = false;
