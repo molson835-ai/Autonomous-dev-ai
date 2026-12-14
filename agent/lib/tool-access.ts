@@ -126,6 +126,41 @@ export function getTaskClaimToolAccessDecision(context: ToolAccessContext): Tool
 }
 
 /**
+ * Permit task-lifecycle tools during a narrowly scoped repository-inspection
+ * turn only when the verified owner explicitly authorizes a bounded task action.
+ * This exception never enables repository writes or unrelated stateful tools.
+ */
+export function canUseTaskLifecycleTools(context: ToolAccessContext): boolean {
+  const ordinaryDecision = getTaskClaimToolAccessDecision(context);
+  if (ordinaryDecision.allowed) return true;
+  if (ordinaryDecision.reason !== "explicit_read_only_turn") return false;
+
+  const principal = context.session.auth?.current;
+  const ownerId = env.OWNER_GITHUB_ID;
+  const verifiedOwner =
+    principal?.authenticator === "github-owner" &&
+    principal.principalType === "user" &&
+    !!ownerId &&
+    principal.principalId === ownerId;
+  if (!verifiedOwner || env.VERCEL_ENV !== "production") return false;
+
+  const text = collectText(context.turn?.input);
+  const explicitlyAuthorized =
+    /\\bexplicitly\\s+authoriz(?:e|es|ed)\\b[\\s\\S]{0,500}\\b(?:task|tasks)\\b/i.test(text) &&
+    /\\b(?:create|creation|propose|claim|run|execute)\\b[\\s\\S]{0,120}\\btask\\b|\\btask\\b[\\s\\S]{0,120}\\b(?:create|creation|propose|claim|run|execute)\\b/i.test(text);
+  const repositoryOnlyRestriction =
+    /\\b(?:repository|repo|files?)\\b[\\s\\S]{0,120}\\b(?:read[\\s-]?only|inspection\\s+only|inspect\\s+only)\\b/i.test(text) ||
+    /\\bdo\\s+not\\s+(?:write|modify|change|delete|overwrite)\\b[^.!?\\n]{0,80}\\b(?:files?|repository|repo)\\b/i.test(text) ||
+    /\\bonly\\s+(?:inspect|read)\\s+(?:the\\s+)?(?:repository|repo|files?)\\b/i.test(text);
+
+  // An explicit global prohibition still wins over the scoped exception.
+  const globalProhibition =
+    /\\bno\\s+(?:writes?|writing|mutations?|changes?)\\b|\\bdo\\s+not\\s+(?:write|save|record|persist|create)\\s+anything\\b|\\bwithout\\s+(?:writing|saving|recording|persisting)\\b/i.test(text);
+
+  return explicitlyAuthorized && repositoryOnlyRestriction && !globalProhibition;
+}
+
+/**
  * Stateful tools are available only to the verified owner, trusted Vercel
  * service calls, or Eve's one explicitly authorized scheduled work loop.
  * The current turn's explicit read-only request always wins.
