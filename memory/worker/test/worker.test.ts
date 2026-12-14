@@ -808,6 +808,98 @@ describe("persistent memory Worker HTTP contract", () => {
     expect(finish.status).toBe(200);
   });
 
+  it("claims only the exact goal selected by a scoped one-task authorization", async () => {
+    const digital = await request("/v1/tasks", { method: "POST", body: JSON.stringify({
+      idempotency_key: `CLAIM-SCOPE-DIGITAL-${crypto.randomUUID()}`,
+      task_type: "testing",
+      title: "Earlier digital pipeline task",
+      goal: "Verify a digital-product task cannot satisfy an eBay-scoped claim",
+      approved_scope: "products/digital-products/",
+      scope_id: "eve_digital_product_pipeline",
+      goal_id: "eve-digital-product-pipeline",
+    }) });
+    expect(digital.status).toBe(201);
+    const { task: digitalTask } = await digital.json<{ task: { id: string } }>();
+
+    const ebay = await request("/v1/tasks", { method: "POST", body: JSON.stringify({
+      idempotency_key: `CLAIM-SCOPE-EBAY-${crypto.randomUUID()}`,
+      task_type: "testing",
+      title: "Exact eBay scope task",
+      goal: "Verify the selected eBay task is the only task eligible for this claim",
+      approved_scope: "products/ebay-inventory-audit/",
+      scope_id: "ebay_inventory_audit_development",
+      goal_id: "ebay-inventory-audit-development",
+    }) });
+    expect(ebay.status).toBe(201);
+    const { task: ebayTask } = await ebay.json<{ task: { id: string } }>();
+
+    const claim = await request("/v1/tasks/claim-next", {
+      method: "POST",
+      body: JSON.stringify({
+        goal_id: "ebay-inventory-audit-development",
+        scope_id: "ebay_inventory_audit_development",
+        project_path: "products/ebay-inventory-audit/",
+      }),
+    });
+    expect(claim.status).toBe(200);
+    expect(await claim.json()).toMatchObject({
+      task: {
+        id: ebayTask.id,
+        goal_id: "ebay-inventory-audit-development",
+        scope_id: "ebay_inventory_audit_development",
+        status: "running",
+      },
+    });
+
+    const untouchedDigital = await request(`/v1/tasks/${digitalTask.id}`);
+    expect((await untouchedDigital.json<{ task: { status: string; step_count: number } }>()).task)
+      .toMatchObject({ status: "queued", step_count: 0 });
+
+    await request(`/v1/tasks/${ebayTask.id}/owner-control`, {
+      method: "POST", body: JSON.stringify({ action: "pause" }),
+    }, ownerToken);
+    await request(`/v1/tasks/${digitalTask.id}/owner-control`, {
+      method: "POST", body: JSON.stringify({ action: "pause" }),
+    }, ownerToken);
+  });
+
+  it("rejects partial or mismatched scoped claim selectors without claiming queued tasks", async () => {
+    const created = await request("/v1/tasks", { method: "POST", body: JSON.stringify({
+      idempotency_key: `CLAIM-SCOPE-INVALID-${crypto.randomUUID()}`,
+      task_type: "testing",
+      title: "Selector validation test",
+      goal: "Verify a mismatched project path cannot fall back to an unscoped claim",
+      approved_scope: "products/digital-products/",
+      scope_id: "eve_digital_product_pipeline",
+      goal_id: "eve-digital-product-pipeline",
+    }) });
+    expect(created.status).toBe(201);
+    const { task } = await created.json<{ task: { id: string } }>();
+
+    const partial = await request("/v1/tasks/claim-next", {
+      method: "POST", body: JSON.stringify({ goal_id: "eve-digital-product-pipeline" }),
+    });
+    expect(partial.status).toBe(400);
+
+    const mismatched = await request("/v1/tasks/claim-next", {
+      method: "POST",
+      body: JSON.stringify({
+        goal_id: "eve-digital-product-pipeline",
+        scope_id: "eve_digital_product_pipeline",
+        project_path: "products/ebay-inventory-audit/",
+      }),
+    });
+    expect(mismatched.status).toBe(400);
+    expect(await mismatched.json()).toMatchObject({ reason_code: "claim_scope_mismatch" });
+
+    const unchanged = await request(`/v1/tasks/${task.id}`);
+    expect((await unchanged.json<{ task: { status: string; step_count: number } }>()).task)
+      .toMatchObject({ status: "queued", step_count: 0 });
+    await request(`/v1/tasks/${task.id}/owner-control`, {
+      method: "POST", body: JSON.stringify({ action: "pause" }),
+    }, ownerToken);
+  });
+
   it("refreshes only an actively running owner-approved task lease", async () => {
     const create = await request("/v1/tasks", { method: "POST", body: JSON.stringify({
       idempotency_key: `TASK-HEARTBEAT-${crypto.randomUUID()}`, task_type: "repo_maintenance",
