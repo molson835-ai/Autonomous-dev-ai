@@ -238,7 +238,7 @@ test("one explicitly authorized eBay test task exposes only task lifecycle tools
 
 test("task lifecycle exception fails closed without exact scope, owner identity, or one-task authorization", () => {
   process.env.OWNER_GITHUB_ID = "341732270";
-  const prompt = "You are authorized to create exactly one new test task and use the normal production task-claim and task-checkpoint lifecycle operations. Task type: testing. Approved goal: ebay-inventory-audit-development. Approved path: products/ebay-inventory-audit/.";
+  const prompt = "Repository inspection is read-only. You are authorized to create exactly one new test task and use the normal production task-claim and task-checkpoint lifecycle operations. Task type: testing. Approved goal: ebay-inventory-audit-development. Approved path: products/ebay-inventory-audit/.";
   const owner = { ...base, session: { auth: { current: { authenticator: "github-owner", principalType: "user", principalId: "341732270" } } }, turn: { input: prompt } };
   const anonymous = { ...owner, session: { auth: { current: null } } };
   const broad = { ...owner, turn: { input: prompt.replace("exactly one", "several") } };
