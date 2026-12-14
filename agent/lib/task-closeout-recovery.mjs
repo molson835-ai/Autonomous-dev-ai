@@ -78,7 +78,18 @@ export function recoverableTaskCloseout({
   const workCalls = turnCalls.filter(call => !NON_WORK_TOOLS.has(call.name));
   const hasCompletedWork = workCalls.some(call => call.state === "completed");
   const hasFailedWork = workCalls.some(call => call.state === "failed");
-  const canContinue = outcome === "completed" && hasCompletedWork && !hasFailedWork &&
+  // Tool discovery is a safe preparation step: if a turn ends after discovery,
+  // the next bounded session can continue without asking the owner to resume.
+  const preparationCalls = turnCalls.filter(call => call.name === "eve__search");
+  const hasCompletedPreparation = preparationCalls.some(call => call.state === "completed");
+  const hasFailedPreparation = preparationCalls.some(call => call.state === "failed");
+  // A provider/model turn can fail after a work tool has already completed.
+  // Continue from that checkpoint rather than making the owner resume manually.
+  // Never continue after a failed substantive call or an explicit cancellation.
+  const recoverableOutcome = outcome === "completed" || outcome === "failed";
+  const hasSafeProgress = hasCompletedWork || hasCompletedPreparation;
+  const canContinue = recoverableOutcome && hasSafeProgress &&
+    !hasFailedWork && !hasFailedPreparation &&
     task.step_count < task.max_steps && task.attempt_count < task.max_attempts;
 
   const status = canContinue ? "waiting" : "paused";
