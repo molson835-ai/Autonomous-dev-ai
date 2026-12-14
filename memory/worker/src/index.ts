@@ -778,6 +778,7 @@ export class MemoryStore extends DurableObject<Env> {
           source.result_summary ? "Previous failure result: " + source.result_summary : null,
           "Linked retry of failed task " + source.id + ". Existing checkpoint, evidence, and attempt/progress counters are retained; continue from this checkpoint without repeating completed work.",
         ].filter(Boolean).join("\n").slice(0, 2000),
+        evidence_refs: source.evidence_refs,
         retry_of_task_id: source.id,
       };
       this.ctx.storage.sql.exec(
@@ -786,7 +787,7 @@ export class MemoryStore extends DurableObject<Env> {
         retryTask.approved_scope, retryTask.scope_id, retryTask.goal_id, retryTask.status, 0, 0,
         retryTask.created_at, retryTask.updated_at, retryTask.attempt_count, retryTask.max_attempts,
         retryTask.step_count, retryTask.max_steps, retryTask.next_run_at, retryTask.checkpoint_summary,
-        null, "[]", null, null, retryTask.retry_of_task_id
+        null, JSON.stringify(retryTask.evidence_refs), null, null, retryTask.retry_of_task_id
       );
       await this.scheduleTaskWakeup();
       return json({ task: retryTask, created: true, duplicate: false }, 201);
