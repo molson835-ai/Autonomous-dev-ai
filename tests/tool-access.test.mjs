@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { canUseTaskLifecycleTools, canUseWriteTools, getTaskClaimToolAccessDecision, isExplicitReadOnlyTurn, isScheduledOwnerWorkLoop } from "../agent/lib/tool-access.ts";
+import { canUseTaskLifecycleTools, canUseWriteTools, getTaskClaimToolAccessDecision, getTaskLifecycleToolAccessDecision, isExplicitReadOnlyTurn, isScheduledOwnerWorkLoop } from "../agent/lib/tool-access.ts";
 
 process.env.VERCEL_ENV = "production";
 
@@ -228,6 +228,10 @@ test("explicit owner-authorized task lifecycle remains available during reposito
   };
   assert.equal(isExplicitReadOnlyTurn(owner.turn.input), true);
   assert.equal(canUseTaskLifecycleTools(owner), true);
+  assert.deepEqual(getTaskLifecycleToolAccessDecision(owner), {
+    allowed: true,
+    reason: "explicit_task_lifecycle_authorization",
+  });
   assert.equal(canUseWriteTools(owner), false);
 });
 
@@ -251,13 +255,14 @@ test("task lifecycle exception does not apply to non-owner principals or unrestr
 test("task lifecycle resolver is used only by task proposal, claim, heartbeat, and transition tools", () => {
   for (const path of [
     "../agent/tools/task_propose.ts",
-    "../agent/tools/task_claim_next.ts",
     "../agent/tools/task_heartbeat.ts",
     "../agent/tools/task_transition.ts",
   ]) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
     assert.match(source, /canUseTaskLifecycleTools\\(ctx\\)/, path);
   }
+  const claimTool = readFileSync(new URL("../agent/tools/task_claim_next.ts", import.meta.url), "utf8");
+  assert.match(claimTool, /getTaskLifecycleToolAccessDecision\\(ctx\\)/);
   const unrelatedWriteTool = readFileSync(new URL("../agent/tools/create_product_package.ts", import.meta.url), "utf8");
   assert.match(unrelatedWriteTool, /canUseWriteTools\\(ctx\\)/);
   assert.doesNotMatch(unrelatedWriteTool, /canUseTaskLifecycleTools/);
