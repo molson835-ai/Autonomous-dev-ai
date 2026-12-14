@@ -5,6 +5,7 @@ import { buildXlsxAcceptancePackage } from "../agent/lib/xlsx-acceptance-package
 import { createAndVerifyXlsxProductPackage } from "../agent/lib/product-package-creation.mjs";
 import { validateProductPackage } from "../agent/lib/product-package-policy.mjs";
 import { PRODUCT_GENERATOR_REGISTRY } from "../agent/lib/product-generator-registry.mjs";
+import { parseXlsxAcceptanceSpecification } from "../agent/lib/xlsx-acceptance-input.mjs";
 
 const input = () => ({
   packageId: "f4f7f92b-3f11-4d9b-9d1b-11f48e8b2b6a",
@@ -71,4 +72,73 @@ test("typed acceptance input completes generation, canonical storage, and exact 
   assert.equal(result.package.cost.paid_cost, "0");
   assert.equal(result.package.cost.neurons_used, null);
   assert.deepEqual(result.package.evidence, []);
+});
+
+
+test("acceptance parser limits are aligned with canonical manifest limits", () => {
+  const specification = input().specification;
+  const maxRecords = {
+    ...specification,
+    expectedRecords: Array.from({ length: 50 }, (_, index) => ({
+      sku: String(index).padStart(5, "0"),
+      ...Object.fromEntries(Array.from({ length: 11 }, (_, field) => [`expected_${field}`, index + field])),
+    })),
+    countedRecords: Array.from({ length: 50 }, (_, index) => ({
+      item_code: String(index).padStart(5, "0"),
+      ...Object.fromEntries(Array.from({ length: 11 }, (_, field) => [`counted_${field}`, index + field])),
+    })),
+  };
+  const parsed = parseXlsxAcceptanceSpecification(maxRecords);
+  assert.equal(parsed.ok, true, JSON.stringify(parsed));
+  const draft = buildXlsxAcceptancePackage({ ...input(), specification: parsed.specification });
+  const validated = validateProductPackage(draft, { generators: PRODUCT_GENERATOR_REGISTRY });
+  assert.equal(validated.valid, true, validated.errors?.join("\\n"));
+});
+
+test("acceptance parser rejects record counts and shapes that the manifest cannot store", () => {
+  const tooMany = {
+    ...input().specification,
+    expectedRecords: Array.from({ length: 51 }, (_, index) => ({ sku: String(index) })),
+  };
+  const countResult = parseXlsxAcceptanceSpecification(tooMany);
+  assert.equal(countResult.ok, false);
+  assert.ok(countResult.details.some(detail => detail.path === "expectedRecords"));
+
+  const tooManyFields = {
+    ...input().specification,
+    expectedRecords: [Object.fromEntries(Array.from({ length: 13 }, (_, index) => [`field_${index}`, index]))],
+  };
+  const fieldResult = parseXlsxAcceptanceSpecification(tooManyFields);
+  assert.equal(fieldResult.ok, false);
+  assert.ok(fieldResult.details.some(detail => detail.path === "expectedRecords.0"));
+
+  const tooLongValue = {
+    ...input().specification,
+    expectedRecords: [{ sku: "x".repeat(4_001) }],
+  };
+  const stringResult = parseXlsxAcceptanceSpecification(tooLongValue);
+  assert.equal(stringResult.ok, false);
+  assert.ok(stringResult.details.some(detail => detail.path === "expectedRecords.0.sku"));
+});
+
+test("acceptance parser rejects specifications too large for the canonical package envelope", () => {
+  const oversized = {
+    ...input().specification,
+    expectedRecords: [{ sku: "x".repeat(4_000), expected_qty: 1 }],
+    countedRecords: [{ item_code: "y".repeat(4_000), on_hand: 1 }],
+    title: "z".repeat(100),
+  };
+  // Repeat bounded records until the aggregate specification exceeds 48 KiB.
+  oversized.expectedRecords = Array.from({ length: 7 }, (_, index) => ({
+    sku: String(index),
+    notes: "x".repeat(4_000),
+  }));
+  oversized.countedRecords = Array.from({ length: 7 }, (_, index) => ({
+    item_code: String(index),
+    notes: "y".repeat(4_000),
+  }));
+  const result = parseXlsxAcceptanceSpecification(oversized);
+  assert.equal(result.ok, false);
+  assert.equal(result.details[0].path, "specification");
+  assert.equal(result.details[0].code, "too_big");
 });
