@@ -779,6 +779,9 @@ export class MemoryStore extends DurableObject<Env> {
           "Linked retry of failed task " + source.id + ". Existing checkpoint, evidence, and attempt/progress counters are retained; continue from this checkpoint without repeating completed work.",
         ].filter(Boolean).join("\n").slice(0, 2000),
         evidence_refs: source.evidence_refs,
+        result_summary: null,
+        started_at: null,
+        finished_at: null,
         retry_of_task_id: source.id,
       };
       this.ctx.storage.sql.exec(
