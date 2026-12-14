@@ -1509,6 +1509,55 @@ describe("owner-approved goal task authorization", () => {
       body: JSON.stringify({ action: "pause" }),
     }, ownerToken);
   });
+  it("binds a scheduled approved-goal claim to the exact due task ID", async () => {
+    const create = async (title: string) => {
+      const response = await request("/v1/tasks", {
+        method: "POST",
+        body: JSON.stringify({
+          idempotency_key: `TASK-SCHEDULED-EXACT-${crypto.randomUUID()}`,
+          task_type: "testing",
+          title,
+          goal: "Verify scheduled claims cannot substitute another task.",
+          approved_scope: "products/ebay-inventory-audit/",
+          goal_id: "ebay-inventory-audit-development",
+        }),
+      });
+      expect(response.status).toBe(201);
+      return (await response.json<{ task: { id: string } }>()).task;
+    };
+
+    const earlier = await create("Earlier eBay task");
+    const due = await create("Exact scheduled eBay task");
+
+    const withoutGoal = await request("/v1/tasks/claim-next", {
+      method: "POST",
+      body: JSON.stringify({ task_id: due.id }),
+    });
+    expect(await withoutGoal.json()).toMatchObject({ task: null });
+
+    const exact = await request("/v1/tasks/claim-next", {
+      method: "POST",
+      body: JSON.stringify({
+        task_id: due.id,
+        goal_id: "ebay-inventory-audit-development",
+        scope_id: "ebay_inventory_audit_development",
+        project_path: "products/ebay-inventory-audit/",
+      }),
+    });
+    expect((await exact.json<{ task: { id: string } }>()).task).toMatchObject({ id: due.id });
+
+    const earlierState = await request("/v1/tasks/" + earlier.id);
+    expect((await earlierState.json()).task.status).toBe("queued");
+    await request("/v1/tasks/" + due.id + "/owner-control", {
+      method: "POST",
+      body: JSON.stringify({ action: "pause" }),
+    }, ownerToken);
+    await request("/v1/tasks/" + earlier.id + "/owner-control", {
+      method: "POST",
+      body: JSON.stringify({ action: "pause" }),
+    }, ownerToken);
+  });
+
 });
 
 
