@@ -1483,6 +1483,7 @@ describe("owner-approved goal task authorization", () => {
     const scoped = await request("/v1/tasks/claim-next", {
       method: "POST",
       body: JSON.stringify({
+        task_id: ebay.id,
         goal_id: "ebay-inventory-audit-development",
         scope_id: "ebay_inventory_audit_development",
         project_path: "products/ebay-inventory-audit/",
