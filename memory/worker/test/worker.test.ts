@@ -1371,8 +1371,12 @@ describe("owner-only linked retry for failed digital-product tasks", () => {
     const source = (await created.json<{ task: { id: string } }>()).task;
 
     for (let step = 1; step <= 4; step += 1) {
-      const claim = await request("/v1/tasks/claim-next", { method: "POST" });
-      expect((await claim.json<{ task: { id: string; step_count: number } }>()).task)
+      const started = await request("/v1/tasks/" + source.id + "/transition", {
+        method: "POST",
+        body: JSON.stringify({ status: "running" }),
+      });
+      expect(started.status).toBe(200);
+      expect((await started.json<{ task: { id: string; step_count: number } }>()).task)
         .toMatchObject({ id: source.id, step_count: step });
       const transition = await request("/v1/tasks/" + source.id + "/transition", {
         method: "POST",
