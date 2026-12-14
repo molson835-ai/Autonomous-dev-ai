@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getTaskStatusNotifications } from "../../lib/task-notifications.mjs";
 
 
 type Task = {
@@ -22,6 +23,18 @@ type Task = {
   result_summary?: string | null;
   created_at: string;
 };
+
+type TaskNotification = {
+  key: string;
+  taskId: string;
+  title: string;
+  status: string;
+  summary: string;
+  createdAt: string;
+};
+
+const TASK_NOTIFICATION_STORAGE_KEY = "eve-owner-task-notifications-v1";
+const TASK_STATUS_SNAPSHOT_STORAGE_KEY = "eve-owner-task-status-snapshot-v1";
 
 type Proposal = {
   id: string;
@@ -232,6 +245,10 @@ async function ownerRequest<T>(path: string, method = "GET", body?: unknown): Pr
 export default function OwnerConsole() {
   const [authenticated, setAuthenticated] = useState(false);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const tasksRef = useRef<Task[]>([]);
+  tasksRef.current = tasks;
+  const [taskNotifications, setTaskNotifications] = useState<TaskNotification[]>([]);
+  const [browserNotificationPermission, setBrowserNotificationPermission] = useState<NotificationPermission | "unsupported">("unsupported");
   const [selectedTaskScopes, setSelectedTaskScopes] = useState<Record<string, string>>({});
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [resources, setResources] = useState<Resource[]>([]);
@@ -339,8 +356,123 @@ export default function OwnerConsole() {
   }, []);
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(TASK_NOTIFICATION_STORAGE_KEY);
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (Array.isArray(parsed)) setTaskNotifications(parsed.slice(0, 10) as TaskNotification[]);
+      }
+    } catch {
+      // In-app notifications remain available for this session if storage is unavailable.
+    }
+    setBrowserNotificationPermission(typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported");
+  }, []);
+
+  useEffect(() => {
     if (authenticated) void load();
   }, [authenticated, load]);
+
+  useEffect(() => {
+    if (!authenticated || !loaded) return;
+    let active = true;
+    let inFlight = false;
+    let previousStatuses = new Map(tasksRef.current.map(task => [task.id, task.status] as const));
+    try {
+      const savedStatuses = window.localStorage.getItem(TASK_STATUS_SNAPSHOT_STORAGE_KEY);
+      if (savedStatuses) {
+        const parsed: unknown = JSON.parse(savedStatuses);
+        if (Array.isArray(parsed)) {
+          const validEntries = parsed.filter((entry: unknown) =>
+            Array.isArray(entry) && entry.length === 2 && typeof entry[0] === "string" && typeof entry[1] === "string"
+          );
+          if (validEntries.length > 0) previousStatuses = new Map(validEntries as [string, string][]);
+        }
+      }
+    } catch {
+      // Fall back to the current task snapshot when browser storage is unavailable.
+    }
+
+    const pollTaskStatuses = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const data = await ownerRequest<{ tasks: Task[] }>("/v1/owner/tasks?limit=30");
+        if (!active) return;
+        const notifications = getTaskStatusNotifications(previousStatuses, data.tasks);
+        previousStatuses = new Map(data.tasks.map(task => [task.id, task.status] as const));
+        try {
+          window.localStorage.setItem(TASK_STATUS_SNAPSHOT_STORAGE_KEY, JSON.stringify([...previousStatuses.entries()]));
+        } catch {
+          // Task refresh and in-session notification detection remain available without storage.
+        }
+        tasksRef.current = data.tasks;
+        setTasks(data.tasks);
+
+        if (notifications.length > 0) {
+          setTaskNotifications(current => {
+            const next = [...notifications, ...current.filter(item => !notifications.some(event => event.key === item.key))].slice(0, 10);
+            try {
+              window.localStorage.setItem(TASK_NOTIFICATION_STORAGE_KEY, JSON.stringify(next));
+            } catch {
+              // Do not fail task-status refresh when browser storage is unavailable.
+            }
+            return next;
+          });
+
+          for (const event of notifications) {
+            const alreadyDeliveredKey = "eve-task-alert:" + event.key;
+            let alreadyDelivered = false;
+            try {
+              alreadyDelivered = window.localStorage.getItem(alreadyDeliveredKey) === "1";
+              if (!alreadyDelivered) window.localStorage.setItem(alreadyDeliveredKey, "1");
+            } catch {
+              // Session-level duplicate suppression is still provided by the status transition baseline.
+            }
+            if (!alreadyDelivered && document.visibilityState === "hidden" && "Notification" in window && Notification.permission === "granted") {
+              const alert = new Notification("Eve task " + event.status, {
+                body: event.title + (event.summary ? "\n" + event.summary : ""),
+                tag: event.key,
+              });
+              alert.onclick = () => window.focus();
+            }
+          }
+        }
+      } catch {
+        // A transient polling failure must not interrupt Eve or replace the owner's current message.
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void pollTaskStatuses();
+    const interval = window.setInterval(() => void pollTaskStatuses(), 30000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [authenticated, loaded]);
+
+  async function enableBrowserNotifications() {
+    if (!("Notification" in window)) {
+      setBrowserNotificationPermission("unsupported");
+      return;
+    }
+    try {
+      const permission = await Notification.requestPermission();
+      setBrowserNotificationPermission(permission);
+    } catch {
+      setMessage("This browser could not request notification permission.");
+    }
+  }
+
+  function clearTaskNotifications() {
+    setTaskNotifications([]);
+    try {
+      window.localStorage.removeItem(TASK_NOTIFICATION_STORAGE_KEY);
+    } catch {
+      // Clearing the in-memory list still works if storage is unavailable.
+    }
+  }
 
   async function runApprovedTaskNow() {
     setBusy("run-now");
@@ -560,6 +692,40 @@ export default function OwnerConsole() {
       </section>
 
       {authenticated && (
+        <section className="space-y-3 rounded-xl border bg-card p-4 shadow-sm" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <h2 className="font-semibold">Task completion notifications</h2>
+              <p className="text-sm text-muted-foreground">Checks task status every 30 seconds while this owner workspace is open. Success, failure, and paused-for-owner-review transitions are saved in this browser.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {browserNotificationPermission === "default" && (
+                <button type="button" onClick={() => void enableBrowserNotifications()} className="rounded-lg border px-3 py-2 text-sm font-medium">Enable browser alerts</button>
+              )}
+              {browserNotificationPermission === "granted" && <span className="self-center text-xs text-muted-foreground">Browser alerts enabled</span>}
+              {browserNotificationPermission === "denied" && <span className="self-center text-xs text-muted-foreground">Browser alerts blocked in browser settings</span>}
+              {browserNotificationPermission === "unsupported" && <span className="self-center text-xs text-muted-foreground">Browser alerts unavailable</span>}
+              {taskNotifications.length > 0 && <button type="button" onClick={clearTaskNotifications} className="rounded-lg border px-3 py-2 text-sm">Clear</button>}
+            </div>
+          </div>
+          {taskNotifications.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No new task completion events detected yet.</p>
+          ) : (
+            <ul className="space-y-2">
+              {taskNotifications.map(event => (
+                <li key={event.key} className="rounded-lg border p-3">
+                  <a href={"#task-" + event.taskId} className="font-medium underline underline-offset-2">{event.title} · {event.status}</a>
+                  {event.summary && <p className="mt-1 break-words text-sm text-muted-foreground">{event.summary}</p>}
+                  <p className="mt-1 text-xs text-muted-foreground">{new Date(event.createdAt).toLocaleString()}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs text-muted-foreground">Browser alerts require permission and this page to remain open in the background. They do not work after the browser or page is closed; web push is not included.</p>
+        </section>
+      )}
+
+      {authenticated && (
         <section className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
           <div className="space-y-1">
             <h2 className="font-semibold">Persistent memory connection test</h2>
@@ -767,7 +933,7 @@ export default function OwnerConsole() {
             </div>
             {tasks.length === 0 && <p className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">No task records yet.</p>}
             {tasks.map(task => (
-              <article key={task.id} className="space-y-3 rounded-xl border bg-card p-4">
+              <article id={"task-" + task.id} key={task.id} className="space-y-3 rounded-xl border bg-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-semibold">{task.title}</h3>
                   <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium">{task.status}</span>
