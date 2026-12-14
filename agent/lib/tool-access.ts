@@ -18,6 +18,7 @@ type ToolAccessDecision = {
   allowed: boolean;
   reason:
     | "explicit_read_only_turn"
+    | "explicit_task_lifecycle_authorization"
     | "non_production_environment"
     | "verified_owner"
     | "trusted_service"
@@ -130,10 +131,10 @@ export function getTaskClaimToolAccessDecision(context: ToolAccessContext): Tool
  * turn only when the verified owner explicitly authorizes a bounded task action.
  * This exception never enables repository writes or unrelated stateful tools.
  */
-export function canUseTaskLifecycleTools(context: ToolAccessContext): boolean {
+export function getTaskLifecycleToolAccessDecision(context: ToolAccessContext): ToolAccessDecision {
   const ordinaryDecision = getTaskClaimToolAccessDecision(context);
-  if (ordinaryDecision.allowed) return true;
-  if (ordinaryDecision.reason !== "explicit_read_only_turn") return false;
+  if (ordinaryDecision.allowed) return ordinaryDecision;
+  if (ordinaryDecision.reason !== "explicit_read_only_turn") return ordinaryDecision;
 
   const principal = context.session.auth?.current;
   const ownerId = env.OWNER_GITHUB_ID;
@@ -142,7 +143,7 @@ export function canUseTaskLifecycleTools(context: ToolAccessContext): boolean {
     principal.principalType === "user" &&
     !!ownerId &&
     principal.principalId === ownerId;
-  if (!verifiedOwner || env.VERCEL_ENV !== "production") return false;
+  if (!verifiedOwner || env.VERCEL_ENV !== "production") return { allowed: false, reason: ordinaryDecision.reason };
 
   const text = collectText(context.turn?.input);
   const explicitlyAuthorized =
@@ -157,7 +158,13 @@ export function canUseTaskLifecycleTools(context: ToolAccessContext): boolean {
   const globalProhibition =
     /\\bno\\s+(?:writes?|writing|mutations?|changes?)\\b|\\bdo\\s+not\\s+(?:write|save|record|persist|create)\\s+anything\\b|\\bwithout\\s+(?:writing|saving|recording|persisting)\\b/i.test(text);
 
-  return explicitlyAuthorized && repositoryOnlyRestriction && !globalProhibition;
+  return explicitlyAuthorized && repositoryOnlyRestriction && !globalProhibition
+    ? { allowed: true, reason: "explicit_task_lifecycle_authorization" }
+    : { allowed: false, reason: ordinaryDecision.reason };
+}
+
+export function canUseTaskLifecycleTools(context: ToolAccessContext): boolean {
+  return getTaskLifecycleToolAccessDecision(context).allowed;
 }
 
 /**
