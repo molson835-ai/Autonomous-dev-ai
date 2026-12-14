@@ -224,7 +224,7 @@ test("one explicitly authorized eBay test task exposes only task lifecycle tools
     "Task type: testing.",
     "Approved goal: ebay-inventory-audit-development.",
     "Approved path: products/ebay-inventory-audit/.",
-  ].join("\\n");
+  ].join("\n");
   const context = {
     ...base,
     session: { auth: { current: { authenticator: "github-owner", principalType: "user", principalId: "341732270" } } },
