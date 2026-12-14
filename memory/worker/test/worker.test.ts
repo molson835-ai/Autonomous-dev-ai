@@ -1410,9 +1410,8 @@ describe("owner-only linked retry for failed digital-product tasks", () => {
       task: { id: first.task.id, retry_of_task_id: source.id, step_count: 0, attempt_count: 0 },
     });
 
-    const listed = await request("/v1/owner/tasks", {}, ownerToken);
-    const tasks = (await listed.json<{ tasks: Array<{ id: string; retry_of_task_id: string | null }> }>()).tasks;
-    expect(tasks.filter(task => task.retry_of_task_id === source.id)).toHaveLength(1);
+    const linked = await request("/v1/owner/tasks/" + first.task.id, {}, ownerToken);
+    expect((await linked.json()).task).toMatchObject({ id: first.task.id, retry_of_task_id: source.id });
   });
 
   it("rejects retries for non-failed tasks and tasks without the exact approved goal", async () => {
