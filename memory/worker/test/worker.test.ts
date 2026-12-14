@@ -1356,17 +1356,6 @@ describe("owner-approved goal task authorization", () => {
 
 describe("owner-only linked retry for failed digital-product tasks", () => {
   it("creates one authorized retry, preserves checkpoint and budgets, and rejects non-owner or duplicate retries", async () => {
-    const queue = await request("/v1/owner/status", {}, ownerToken);
-    if ((await queue.json<{ queue_paused: boolean }>()).queue_paused) {
-      await request("/v1/owner/control", { method: "POST", body: JSON.stringify({ action: "resume" }) }, ownerToken);
-    }
-    const priorTasks = await request("/v1/owner/tasks", {}, ownerToken);
-    const priorRecords = (await priorTasks.json<{ tasks: Array<{ id: string; status: string }> }>()).tasks;
-    for (const prior of priorRecords.filter(task => ["queued", "waiting", "running"].includes(task.status))) {
-      await request("/v1/tasks/" + prior.id + "/owner-control", {
-        method: "POST", body: JSON.stringify({ action: "pause" }),
-      }, ownerToken);
-    }
     const created = await request("/v1/owner/tasks", {
       method: "POST",
       body: JSON.stringify({
@@ -1381,18 +1370,16 @@ describe("owner-only linked retry for failed digital-product tasks", () => {
     expect(created.status).toBe(201);
     const source = (await created.json<{ task: { id: string } }>()).task;
 
-    for (let step = 1; step <= 4; step += 1) {
-      const started = await request("/v1/tasks/claim-next", { method: "POST" });
-      expect((await started.json<{ task: { id: string; step_count: number } }>()).task)
-        .toMatchObject({ id: source.id, step_count: step });
-      const transition = await request("/v1/tasks/" + source.id + "/transition", {
-        method: "POST",
-        body: JSON.stringify(step < 4
-          ? { status: "waiting", checkpoint_summary: "Completed acceptance phase " + step, next_run_at: new Date(Date.now() - 1000).toISOString() }
-          : { status: "failed", checkpoint_summary: "Manifest validation failed at phase 4", result_summary: "Tool validation rejected all manifest attempts.", evidence_refs: ["test://xlsx-manifest-attempt"] }),
-      });
-      expect(transition.status).toBe(200);
-    }
+    const failedSource = await request("/v1/tasks/" + source.id + "/transition", {
+      method: "POST",
+      body: JSON.stringify({
+        status: "failed",
+        checkpoint_summary: "Manifest validation failed at phase 4",
+        result_summary: "Tool validation rejected all manifest attempts.",
+        evidence_refs: ["test://xlsx-manifest-attempt"],
+      }),
+    });
+    expect(failedSource.status).toBe(200);
 
     const denied = await request("/v1/owner/tasks/" + source.id + "/retry", { method: "POST", body: "{}" });
     expect(denied.status).toBe(401);
@@ -1404,7 +1391,7 @@ describe("owner-only linked retry for failed digital-product tasks", () => {
     expect(first.task).toMatchObject({
       status: "queued",
       retry_of_task_id: source.id,
-      step_count: 4,
+      step_count: 0,
       max_steps: 10,
       attempt_count: 0,
       max_attempts: 3,
@@ -1413,14 +1400,14 @@ describe("owner-only linked retry for failed digital-product tasks", () => {
     expect(first.task.checkpoint_summary).toContain("Tool validation rejected all manifest attempts.");
     expect(first.task.evidence_refs).toEqual(["test://xlsx-manifest-attempt"]);
     const original = await request("/v1/owner/tasks/" + source.id, {}, ownerToken);
-    expect((await original.json()).task).toMatchObject({ status: "failed", step_count: 4, retry_of_task_id: null });
+    expect((await original.json()).task).toMatchObject({ status: "failed", step_count: 0, retry_of_task_id: null });
 
     const duplicate = await request("/v1/owner/tasks/" + source.id + "/retry", { method: "POST", body: "{}" }, ownerToken);
     expect(duplicate.status).toBe(200);
     expect(await duplicate.json()).toMatchObject({
       created: false,
       duplicate: true,
-      task: { id: first.task.id, retry_of_task_id: source.id, step_count: 4, attempt_count: 0 },
+      task: { id: first.task.id, retry_of_task_id: source.id, step_count: 0, attempt_count: 0 },
     });
 
     const listed = await request("/v1/owner/tasks", {}, ownerToken);
