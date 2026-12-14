@@ -2,7 +2,7 @@ import { defineDynamic, defineTool } from "eve/tools";
 import { z } from "zod";
 import { memoryRequest } from "../lib/memory-client";
 import { isProductionTaskRuntime } from "../lib/task-runtime.mjs";
-import { getTaskClaimToolAccessDecision } from "../lib/tool-access";
+import { canUseTaskLifecycleTools, getTaskClaimToolAccessDecision } from "../lib/tool-access";
 
 const tool = defineTool({
   deferred: true,
