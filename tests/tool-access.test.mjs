@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { canUseWriteTools, getTaskClaimToolAccessDecision, isExplicitReadOnlyTurn, isScheduledOwnerWorkLoop } from "../agent/lib/tool-access.ts";
+import { canUseTaskLifecycleTools, canUseWriteTools, getTaskClaimToolAccessDecision, isExplicitReadOnlyTurn, isScheduledOwnerWorkLoop } from "../agent/lib/tool-access.ts";
 
 process.env.VERCEL_ENV = "production";
 
@@ -212,4 +212,53 @@ test("task-claim resolver emits only safe visibility reason telemetry", async ()
   assert.match(source, /reason: decision\.reason/);
   assert.match(source, /environment: process\.env\.VERCEL_ENV/);
   assert.doesNotMatch(source, /console\.info\([^;]*(?:prompt|principalId|task\.id)/s);
+});
+
+
+test("explicit owner-authorized task lifecycle remains available during repository-only inspection", () => {
+  process.env.OWNER_GITHUB_ID = "341732270";
+  const owner = {
+    ...base,
+    session: { auth: { current: { authenticator: "github-owner", principalType: "user", principalId: "341732270" } } },
+    turn: { input: [
+      "I explicitly authorize creation of exactly one bounded testing task.",
+      "Keep repository access to inspection only.",
+      "Do not modify files or existing tasks.",
+    ].join("\\n") },
+  };
+  assert.equal(isExplicitReadOnlyTurn(owner.turn.input), true);
+  assert.equal(canUseTaskLifecycleTools(owner), true);
+  assert.equal(canUseWriteTools(owner), false);
+});
+
+test("task lifecycle exception does not apply to non-owner principals or unrestricted write prohibitions", () => {
+  process.env.OWNER_GITHUB_ID = "341732270";
+  const input = [
+    "I explicitly authorize creation of exactly one bounded testing task.",
+    "Keep repository access to inspection only.",
+    "Do not write anything in this turn.",
+  ].join("\\n");
+  const owner = {
+    ...base,
+    session: { auth: { current: { authenticator: "github-owner", principalType: "user", principalId: "341732270" } } },
+    turn: { input },
+  };
+  const anonymous = { ...owner, session: { auth: { current: null } } };
+  assert.equal(canUseTaskLifecycleTools(owner), false);
+  assert.equal(canUseTaskLifecycleTools(anonymous), false);
+});
+
+test("task lifecycle resolver is used only by task proposal, claim, heartbeat, and transition tools", () => {
+  for (const path of [
+    "../agent/tools/task_propose.ts",
+    "../agent/tools/task_claim_next.ts",
+    "../agent/tools/task_heartbeat.ts",
+    "../agent/tools/task_transition.ts",
+  ]) {
+    const source = readFileSync(new URL(path, import.meta.url), "utf8");
+    assert.match(source, /canUseTaskLifecycleTools\\(ctx\\)/, path);
+  }
+  const unrelatedWriteTool = readFileSync(new URL("../agent/tools/create_product_package.ts", import.meta.url), "utf8");
+  assert.match(unrelatedWriteTool, /canUseWriteTools\\(ctx\\)/);
+  assert.doesNotMatch(unrelatedWriteTool, /canUseTaskLifecycleTools/);
 });
