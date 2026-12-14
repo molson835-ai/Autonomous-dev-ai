@@ -209,7 +209,7 @@ test("task-claim resolver emits only safe visibility reason telemetry", async ()
   assert.match(source, /getTaskClaimToolAccessDecision\(ctx\)/);
   assert.match(source, /EVE_TASK_CLAIM_TOOL_RESOLUTION/);
   assert.match(source, /allowed: decision\.allowed \|\| canUseTaskLifecycleTools\(ctx\)/);
-  assert.match(source, /reason: decision\.reason/);
+  assert.match(source, /reason: decision\.allowed \? decision\.reason/);
   assert.match(source, /environment: process\.env\.VERCEL_ENV/);
   assert.doesNotMatch(source, /console\.info\([^;]*(?:prompt|principalId|task\.id)/s);
 });
