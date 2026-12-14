@@ -815,7 +815,6 @@ describe("persistent memory Worker HTTP contract", () => {
       title: "Earlier digital pipeline task",
       goal: "Verify a digital-product task cannot satisfy an eBay-scoped claim",
       approved_scope: "products/digital-products/",
-      scope_id: "eve_digital_product_pipeline",
       goal_id: "eve-digital-product-pipeline",
     }) });
     expect(digital.status).toBe(201);
@@ -827,7 +826,6 @@ describe("persistent memory Worker HTTP contract", () => {
       title: "Exact eBay scope task",
       goal: "Verify the selected eBay task is the only task eligible for this claim",
       approved_scope: "products/ebay-inventory-audit/",
-      scope_id: "ebay_inventory_audit_development",
       goal_id: "ebay-inventory-audit-development",
     }) });
     expect(ebay.status).toBe(201);
@@ -870,7 +868,6 @@ describe("persistent memory Worker HTTP contract", () => {
       title: "Selector validation test",
       goal: "Verify a mismatched project path cannot fall back to an unscoped claim",
       approved_scope: "products/digital-products/",
-      scope_id: "eve_digital_product_pipeline",
       goal_id: "eve-digital-product-pipeline",
     }) });
     expect(created.status).toBe(201);
