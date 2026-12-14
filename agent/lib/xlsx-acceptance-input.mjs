@@ -1,12 +1,18 @@
 import { z } from "zod";
 
-const scalar = z.union([z.string(), z.number().finite(), z.boolean(), z.null()]);
-const record = z.record(z.string(), scalar);
+const MAX_RECORDS = 50;
+const MAX_RECORD_FIELDS = 12;
+const MAX_SPECIFICATION_BYTES = 48 * 1024;
+const scalar = z.union([z.string().max(4_000), z.number().finite(), z.boolean(), z.null()]);
+const record = z.record(z.string().max(100), scalar).refine(
+  value => Object.keys(value).length >= 1 && Object.keys(value).length <= MAX_RECORD_FIELDS,
+  `Each record must contain between 1 and ${MAX_RECORD_FIELDS} fields.`,
+);
 
 export const xlsxAcceptanceSpecificationSchema = z.object({
   title: z.string().min(1).max(100),
-  expectedRecords: z.array(record).min(1).max(500),
-  countedRecords: z.array(record).min(1).max(500),
+  expectedRecords: z.array(record).min(1).max(MAX_RECORDS),
+  countedRecords: z.array(record).min(1).max(MAX_RECORDS),
   expectedIdentifierField: z.string().min(1).max(80),
   countedIdentifierField: z.string().min(1).max(80),
   comparisons: z.array(z.object({
@@ -24,7 +30,21 @@ export const xlsxAcceptanceSpecificationSchema = z.object({
  */
 export function parseXlsxAcceptanceSpecification(value) {
   const parsed = xlsxAcceptanceSpecificationSchema.safeParse(value);
-  if (parsed.success) return { ok: true, specification: parsed.data };
+  if (parsed.success) {
+    const bytes = new TextEncoder().encode(JSON.stringify(parsed.data)).byteLength;
+    if (bytes > MAX_SPECIFICATION_BYTES) {
+      return {
+        ok: false,
+        error: "invalid_xlsx_specification",
+        details: [{
+          path: "specification",
+          code: "too_big",
+          message: "The canonical specification exceeds the 48 KiB manifest-safe limit.",
+        }],
+      };
+    }
+    return { ok: true, specification: parsed.data };
+  }
 
   const details = [];
   for (const issue of parsed.error.issues) {
