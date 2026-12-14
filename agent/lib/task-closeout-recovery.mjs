@@ -88,8 +88,8 @@ export function recoverableTaskCloseout({
     `Recovery trace: session ${sessionId}, turn ${turnId}.`,
     recoveryDiagnostics(turnCalls, outcome),
     canContinue
-      ? "A completed work call was recorded and no work-call failure was recorded; schedule the next bounded step."
-      : "Automatic continuation was withheld because the turn failed or was cancelled, no completed work call was recorded, a work call failed, or a task budget was exhausted. Owner review is required.",
+      ? "A completed work call or successful tool-discovery call was recorded; no substantive work or discovery call failed. Schedule the next bounded step."
+      : "Automatic continuation was withheld because the turn was cancelled, no safe work or discovery progress was recorded, a substantive work or discovery call failed, or a task budget was exhausted. Owner review is required.",
   ].join(" ");
 
   return {
