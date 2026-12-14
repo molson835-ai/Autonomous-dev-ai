@@ -1440,6 +1440,8 @@ describe("owner-approved goal task authorization", () => {
       status: "queued", mission_authorized: false,
     });
 
+  });
+
   it("requires an explicit exact selector before claiming any approved-goal task", async () => {
     const createGoalTask = async (goalId: string, scope: string, title: string) => {
       const response = await request("/v1/tasks", {
@@ -1469,7 +1471,14 @@ describe("owner-approved goal task authorization", () => {
     );
 
     const unscoped = await request("/v1/tasks/claim-next", { method: "POST" });
-    expect(await unscoped.json()).toMatchObject({ task: null });
+    const unscopedResult = await unscoped.json<{ task: { id: string } | null }>();
+    if (unscopedResult.task) {
+      await request("/v1/tasks/" + unscopedResult.task.id + "/owner-control", {
+        method: "POST",
+        body: JSON.stringify({ action: "pause" }),
+      }, ownerToken);
+    }
+    expect(unscopedResult).toMatchObject({ task: null });
 
     const scoped = await request("/v1/tasks/claim-next", {
       method: "POST",
@@ -1495,7 +1504,6 @@ describe("owner-approved goal task authorization", () => {
       method: "POST",
       body: JSON.stringify({ action: "pause" }),
     }, ownerToken);
-  });
   });
 });
 
