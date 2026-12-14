@@ -25,13 +25,23 @@ export const xlsxAcceptanceSpecificationSchema = z.object({
 export function parseXlsxAcceptanceSpecification(value) {
   const parsed = xlsxAcceptanceSpecificationSchema.safeParse(value);
   if (parsed.success) return { ok: true, specification: parsed.data };
-  return {
-    ok: false,
-    error: "invalid_xlsx_specification",
-    details: parsed.error.issues.slice(0, 30).map(issue => ({
-      path: issue.path.map(part => typeof part === "number" ? part : String(part)).join("."),
-      code: issue.code,
-      message: issue.message.slice(0, 240),
-    })),
-  };
+
+  const details = [];
+  for (const issue of parsed.error.issues) {
+    // Zod reports strict-object unknown keys at the containing object's path.
+    // Expand each key so callers receive the exact rejected field path.
+    const paths = issue.code === "unrecognized_keys" && Array.isArray(issue.keys)
+      ? issue.keys.map(key => [...issue.path, key])
+      : [issue.path];
+    for (const pathParts of paths) {
+      if (details.length >= 30) break;
+      details.push({
+        path: pathParts.map(part => typeof part === "number" ? part : String(part)).join("."),
+        code: issue.code,
+        message: issue.message.slice(0, 240),
+      });
+    }
+    if (details.length >= 30) break;
+  }
+  return { ok: false, error: "invalid_xlsx_specification", details };
 }
