@@ -81,13 +81,11 @@ test("acceptance parser limits are aligned with canonical manifest limits", () =
     ...specification,
     expectedRecords: Array.from({ length: 50 }, (_, index) => ({
       sku: String(index).padStart(5, "0"),
-      expected_qty: index + 1,
-      expected_cost: index + 0.25,
+      ...Object.fromEntries(Array.from({ length: 11 }, (_, field) => [`expected_${field}`, index + field])),
     })),
     countedRecords: Array.from({ length: 50 }, (_, index) => ({
       item_code: String(index).padStart(5, "0"),
-      on_hand: index,
-      unit_cost: index + 0.5,
+      ...Object.fromEntries(Array.from({ length: 11 }, (_, field) => [`counted_${field}`, index + field])),
     })),
   };
   const parsed = parseXlsxAcceptanceSpecification(maxRecords);
