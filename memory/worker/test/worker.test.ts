@@ -1378,7 +1378,7 @@ describe("owner-only linked retry for failed digital-product tasks", () => {
         method: "POST",
         body: JSON.stringify(step < 4
           ? { status: "waiting", checkpoint_summary: "Completed acceptance phase " + step, next_run_at: new Date(Date.now() - 1000).toISOString() }
-          : { status: "failed", checkpoint_summary: "Manifest validation failed at phase 4", result_summary: "Tool validation rejected all manifest attempts." }),
+          : { status: "failed", checkpoint_summary: "Manifest validation failed at phase 4", result_summary: "Tool validation rejected all manifest attempts.", evidence_refs: ["test://xlsx-manifest-attempt"] }),
       });
       expect(transition.status).toBe(200);
     }
@@ -1388,7 +1388,7 @@ describe("owner-only linked retry for failed digital-product tasks", () => {
 
     const response = await request("/v1/owner/tasks/" + source.id + "/retry", { method: "POST", body: "{}" }, ownerToken);
     expect(response.status).toBe(201);
-    const first = await response.json<{ task: { id: string; status: string; retry_of_task_id: string; step_count: number; max_steps: number; attempt_count: number; max_attempts: number; checkpoint_summary: string }; created: boolean }>();
+    const first = await response.json<{ task: { id: string; status: string; retry_of_task_id: string; step_count: number; max_steps: number; attempt_count: number; max_attempts: number; checkpoint_summary: string; evidence_refs: string[] }; created: boolean }>();
     expect(first.created).toBe(true);
     expect(first.task).toMatchObject({
       status: "queued",
@@ -1400,6 +1400,7 @@ describe("owner-only linked retry for failed digital-product tasks", () => {
     });
     expect(first.task.checkpoint_summary).toContain("Manifest validation failed at phase 4");
     expect(first.task.checkpoint_summary).toContain("Tool validation rejected all manifest attempts.");
+    expect(first.task.evidence_refs).toEqual(["test://xlsx-manifest-attempt"]);
 
     const duplicate = await request("/v1/owner/tasks/" + source.id + "/retry", { method: "POST", body: "{}" }, ownerToken);
     expect(duplicate.status).toBe(200);
