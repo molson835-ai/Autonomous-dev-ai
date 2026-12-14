@@ -224,7 +224,7 @@ test("explicit owner-authorized task lifecycle remains available during reposito
       "I explicitly authorize creation of exactly one bounded testing task.",
       "Keep repository access to inspection only.",
       "Do not modify files or existing tasks.",
-    ].join("\\n") },
+    ].join("\n") },
   };
   assert.equal(isExplicitReadOnlyTurn(owner.turn.input), true);
   assert.equal(canUseTaskLifecycleTools(owner), true);
@@ -241,7 +241,7 @@ test("task lifecycle exception does not apply to non-owner principals or unrestr
     "I explicitly authorize creation of exactly one bounded testing task.",
     "Keep repository access to inspection only.",
     "Do not write anything in this turn.",
-  ].join("\\n");
+  ].join("\n");
   const owner = {
     ...base,
     session: { auth: { current: { authenticator: "github-owner", principalType: "user", principalId: "341732270" } } },
@@ -259,11 +259,11 @@ test("task lifecycle resolver is used only by task proposal, claim, heartbeat, a
     "../agent/tools/task_transition.ts",
   ]) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
-    assert.match(source, /canUseTaskLifecycleTools\\(ctx\\)/, path);
+    assert.match(source, /canUseTaskLifecycleTools\(ctx\)/, path);
   }
   const claimTool = readFileSync(new URL("../agent/tools/task_claim_next.ts", import.meta.url), "utf8");
-  assert.match(claimTool, /getTaskLifecycleToolAccessDecision\\(ctx\\)/);
+  assert.match(claimTool, /getTaskLifecycleToolAccessDecision\(ctx\)/);
   const unrelatedWriteTool = readFileSync(new URL("../agent/tools/create_product_package.ts", import.meta.url), "utf8");
-  assert.match(unrelatedWriteTool, /canUseWriteTools\\(ctx\\)/);
+  assert.match(unrelatedWriteTool, /canUseWriteTools\(ctx\)/);
   assert.doesNotMatch(unrelatedWriteTool, /canUseTaskLifecycleTools/);
 });
