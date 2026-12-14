@@ -91,8 +91,8 @@ export async function POST(request: Request) {
     // Bind this internal session to the exact task that caused the alarm. The
     // deferred tool resolver turns this trusted marker into a literal schema.
     const scheduledMessage = OWNER_APPROVED_MANUAL_RUN_PROMPT +
-      "\\n\\nSCHEDULED_TASK_CLAIM_SELECTOR: " + JSON.stringify(status.claim_selector) +
-      "\\nPass every selector field exactly as provided. Do not omit task_id.";
+      "\n\nSCHEDULED_TASK_CLAIM_SELECTOR: " + JSON.stringify(status.claim_selector) +
+      "\nPass every selector field exactly as provided. Do not omit task_id.";
     // Vercel injects a short-lived OIDC identity into this Production Function.
     // Eve independently validates that identity through its vercelOidc channel.
     const oidcToken = await getVercelOidcToken();
