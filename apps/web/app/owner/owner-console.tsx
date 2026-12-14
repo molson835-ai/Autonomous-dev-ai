@@ -34,6 +34,7 @@ type TaskNotification = {
 };
 
 const TASK_NOTIFICATION_STORAGE_KEY = "eve-owner-task-notifications-v1";
+const TASK_STATUS_SNAPSHOT_STORAGE_KEY = "eve-owner-task-status-snapshot-v1";
 
 type Proposal = {
   id: string;
@@ -375,7 +376,21 @@ export default function OwnerConsole() {
     if (!authenticated || !loaded) return;
     let active = true;
     let inFlight = false;
-    let previousStatuses = new Map(tasksRef.current.map(task => [task.id, task.status]));
+    let previousStatuses = new Map(tasksRef.current.map(task => [task.id, task.status] as const));
+    try {
+      const savedStatuses = window.localStorage.getItem(TASK_STATUS_SNAPSHOT_STORAGE_KEY);
+      if (savedStatuses) {
+        const parsed: unknown = JSON.parse(savedStatuses);
+        if (Array.isArray(parsed)) {
+          const validEntries = parsed.filter((entry: unknown) =>
+            Array.isArray(entry) && entry.length === 2 && typeof entry[0] === "string" && typeof entry[1] === "string"
+          );
+          if (validEntries.length > 0) previousStatuses = new Map(validEntries as [string, string][]);
+        }
+      }
+    } catch {
+      // Fall back to the current task snapshot when browser storage is unavailable.
+    }
 
     const pollTaskStatuses = async () => {
       if (inFlight) return;
@@ -384,7 +399,12 @@ export default function OwnerConsole() {
         const data = await ownerRequest<{ tasks: Task[] }>("/v1/owner/tasks?limit=30");
         if (!active) return;
         const notifications = getTaskStatusNotifications(previousStatuses, data.tasks);
-        previousStatuses = new Map(data.tasks.map(task => [task.id, task.status]));
+        previousStatuses = new Map(data.tasks.map(task => [task.id, task.status] as const));
+        try {
+          window.localStorage.setItem(TASK_STATUS_SNAPSHOT_STORAGE_KEY, JSON.stringify([...previousStatuses.entries()]));
+        } catch {
+          // Task refresh and in-session notification detection remain available without storage.
+        }
         tasksRef.current = data.tasks;
         setTasks(data.tasks);
 
