@@ -1504,6 +1504,10 @@ describe("owner-approved goal task authorization", () => {
       method: "POST",
       body: JSON.stringify({ action: "pause" }),
     }, ownerToken);
+    await request("/v1/tasks/" + digital.id + "/owner-control", {
+      method: "POST",
+      body: JSON.stringify({ action: "pause" }),
+    }, ownerToken);
   });
 });
 
