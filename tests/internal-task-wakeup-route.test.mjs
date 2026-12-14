@@ -21,6 +21,9 @@ test("internal wake-up route authenticates, rechecks eligibility, and starts onl
   assert.match(route, /operationId:\s*value\.operation_id/);
   assert.match(route, /typeof payload\.sessionId !== "string"/);
   assert.match(route, /Task claim and completion remain unconfirmed/);
+  assert.match(route, /claim_selector/);
+  assert.match(route, /SCHEDULED_TASK_CLAIM_SELECTOR/);
+  assert.match(route, /No Eve session was started/);
   assert.doesNotMatch(route, /\/v1\/tasks\/[^\n]*\/transition/);
 });
 
