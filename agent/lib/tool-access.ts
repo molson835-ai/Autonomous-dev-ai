@@ -137,7 +137,7 @@ export function hasExplicitSingleTestTaskLifecycleAuthorization(input: unknown):
   // production test task") without requiring the verb "authorized" or a
   // rigid ordering of claim/checkpoint words. Scope and one-task limits remain exact.
   const authorizesOneTestTask =
-    /\b(?:i\s+)?(?:explicitly\s+)?(?:authorize|authorise|authorized|authorised|approve|approved)\b[\s\S]{0,180}\bexactly\s+one\b[\s\S]{0,100}\bnew\b[\s\S]{0,50}\b(?:production\s+)?test\s+task\b/i.test(text);
+    /\b(?:i\s+)?(?:explicitly\s+)?(?:authorize|authorise|authorized|authorised|approve|approved)\b[\s\S]{0,180}\bexactly\s+one\b[\s\S]{0,100}(?:\bnew\s+)?\b(?:production\s+)?test\s+task\b/i.test(text);
   const authorizesLifecycle =
     /\b(?:task\s+)?lifecycle\b/i.test(text) &&
     /\b(?:claim|checkpoint|transition)\b/i.test(text);
