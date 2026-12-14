@@ -1405,6 +1405,8 @@ describe("owner-only linked retry for failed digital-product tasks", () => {
     expect(first.task.checkpoint_summary).toContain("Manifest validation failed at phase 4");
     expect(first.task.checkpoint_summary).toContain("Tool validation rejected all manifest attempts.");
     expect(first.task.evidence_refs).toEqual(["test://xlsx-manifest-attempt"]);
+    const original = await request("/v1/owner/tasks/" + source.id, {}, ownerToken);
+    expect((await original.json()).task).toMatchObject({ status: "failed", step_count: 4, retry_of_task_id: null });
 
     const duplicate = await request("/v1/owner/tasks/" + source.id + "/retry", { method: "POST", body: "{}" }, ownerToken);
     expect(duplicate.status).toBe(200);
@@ -1434,5 +1436,27 @@ describe("owner-only linked retry for failed digital-product tasks", () => {
     const id = (await proposed.json<{ task: { id: string } }>()).task.id;
     const notFailed = await request("/v1/owner/tasks/" + id + "/retry", { method: "POST", body: "{}" }, ownerToken);
     expect(notFailed.status).toBe(409);
+
+    const general = await request("/v1/owner/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: "TASK-RETRY-WRONG-GOAL-" + crypto.randomUUID(),
+        task_type: "testing",
+        title: "Wrong-goal retry fixture",
+        goal: "A general task must not inherit digital-product authority.",
+        approved_scope: "General review only",
+      }),
+    }, ownerToken);
+    const generalId = (await general.json<{ task: { id: string } }>()).task.id;
+    await request("/v1/tasks/" + generalId + "/approve", {
+      method: "POST", body: JSON.stringify({ scope_id: "owner_review_required" }),
+    }, ownerToken);
+    const failGeneral = await request("/v1/tasks/" + generalId + "/transition", {
+      method: "POST", body: JSON.stringify({ status: "failed", result_summary: "Fixture failure" }),
+    });
+    expect(failGeneral.status).toBe(200);
+    const wrongGoal = await request("/v1/owner/tasks/" + generalId + "/retry", { method: "POST", body: "{}" }, ownerToken);
+    expect(wrongGoal.status).toBe(403);
+    expect(await wrongGoal.json()).toMatchObject({ reason_code: "approved_goal_required" });
   });
 });
