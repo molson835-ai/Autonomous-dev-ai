@@ -126,7 +126,15 @@ describe("Durable Object task wake-up alarm", () => {
     const { task } = await created.json<{ task: { id: string; status: string; owner_approved: boolean; mission_authorized: boolean } }>();
     expect(task).toMatchObject({ status: "queued", owner_approved: false, mission_authorized: false });
 
-    const claimed = await request("/v1/tasks/claim-next", { method: "POST" });
+    const claimed = await request("/v1/tasks/claim-next", {
+      method: "POST",
+      body: JSON.stringify({
+        task_id: task.id,
+        goal_id: "ebay-inventory-audit-development",
+        scope_id: "ebay_inventory_audit_development",
+        project_path: "products/ebay-inventory-audit/",
+      }),
+    });
     expect(claimed.status).toBe(200);
     expect((await claimed.json<{ task: { id: string; owner_approved: boolean } }>()).task)
       .toMatchObject({ id: task.id, owner_approved: false });
@@ -145,7 +153,14 @@ describe("Durable Object task wake-up alarm", () => {
       `/v1/internal/wakeup-status?task_id=${task.id}&next_run_at=${encodeURIComponent(dueAt)}`,
     );
     expect(eligible.status).toBe(200);
-    expect(await eligible.json()).toMatchObject({ eligible: true, queue_paused: false, running_tasks: 0 });
+    expect(await eligible.json()).toMatchObject({
+      eligible: true, queue_paused: false, running_tasks: 0,
+      claim_selector: { task_id: task.id },
+    });
+    const scheduledClaim = await request("/v1/tasks/claim-next", {
+      method: "POST", body: JSON.stringify({ task_id: task.id }),
+    });
+    expect((await scheduledClaim.json()).task).toMatchObject({ id: task.id, status: "running" });
 
     const paused = await request(`/v1/tasks/${task.id}/transition`, {
       method: "POST",
@@ -173,7 +188,15 @@ describe("Durable Object task wake-up alarm", () => {
     const { task } = await created.json<{ task: { id: string; status: string; owner_approved: boolean; mission_authorized: boolean } }>();
     expect(task).toMatchObject({ status: "queued", owner_approved: false, mission_authorized: false });
 
-    const claimed = await request("/v1/tasks/claim-next", { method: "POST" });
+    const claimed = await request("/v1/tasks/claim-next", {
+      method: "POST",
+      body: JSON.stringify({
+        task_id: task.id,
+        goal_id: "eve-digital-product-pipeline",
+        scope_id: "eve_digital_product_pipeline",
+        project_path: "products/digital-products/",
+      }),
+    });
     expect(claimed.status).toBe(200);
     expect((await claimed.json<{ task: { id: string; owner_approved: boolean } }>()).task)
       .toMatchObject({ id: task.id, owner_approved: false });
@@ -205,6 +228,16 @@ describe("Durable Object task wake-up alarm", () => {
     const fired = await runDurableObjectAlarm(stub);
     expect(fired).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    expect(await eligible.json()).toMatchObject({
+      eligible: true, queue_paused: false, running_tasks: 0,
+      claim_selector: {
+        task_id: task.id,
+        goal_id: "eve-digital-product-pipeline",
+        scope_id: "eve_digital_product_pipeline",
+        project_path: "products/digital-products/",
+      },
+    });
 
     const paused = await request(`/v1/tasks/${task.id}/transition`, {
       method: "POST",
@@ -242,7 +275,15 @@ describe("Durable Object task wake-up alarm", () => {
     expect(resumedTask).toMatchObject({ id: task.id, status: "queued", owner_approved: true });
     expect(Date.parse(resumedTask.next_run_at)).toBe(Date.now());
     const eligible = await request("/v1/internal/wakeup-status?task_id=" + task.id + "&next_run_at=" + encodeURIComponent(resumedTask.next_run_at));
-    expect(await eligible.json()).toMatchObject({ eligible: true, queue_paused: false, running_tasks: 0 });
+    expect(await eligible.json()).toMatchObject({
+      eligible: true, queue_paused: false, running_tasks: 0,
+      claim_selector: {
+        task_id: task.id,
+        goal_id: "ebay-inventory-audit-development",
+        scope_id: "ebay_inventory_audit_development",
+        project_path: "products/ebay-inventory-audit/",
+      },
+    });
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       expect(String(input)).toBe("https://autonomous-dev-ai.vercel.app/api/internal/task-wakeup");
       expect(new Headers(init?.headers).get("authorization")).toBe("Bearer " + token);
