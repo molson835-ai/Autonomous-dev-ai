@@ -743,6 +743,7 @@ export class MemoryStore extends DurableObject<Env> {
       if (!sourceRow) return json({ error: "Task not found." }, 404);
       const source = taskFromRow(sourceRow);
       if (source.status !== "failed") return json({ error: "Only a failed task can be retried." }, 409);
+      if (source.retry_of_task_id !== null) return json({ error: "A linked retry cannot itself be retried; only the original failed task may have one retry." }, 409);
       const existingRetry = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE retry_of_task_id=? LIMIT 1", source.id).toArray()[0];
       if (existingRetry) return json({ task: taskFromRow(existingRetry), created: false, duplicate: true });
       const approvedGoal = getApprovedGoal(source.goal_id);
