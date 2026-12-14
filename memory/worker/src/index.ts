@@ -878,6 +878,37 @@ export class MemoryStore extends DurableObject<Env> {
     }
 
     if (request.method === "POST" && url.pathname === "/v1/tasks/claim-next") {
+      // A caller may narrow a claim to one exact server-owned goal. This is
+      // required for an explicitly authorized one-task test so another
+      // otherwise-approved goal cannot be selected from the shared queue.
+      const claimBody = await readBody(request);
+      if (request.body && !claimBody) return json({ error: "Invalid task claim selector." }, 400);
+      const claimKeys = claimBody ? Object.keys(claimBody) : [];
+      if (claimKeys.some(key => !["goal_id", "scope_id", "project_path"].includes(key))) {
+        return json({ error: "Task claim selector contains unsupported fields." }, 400);
+      }
+      const hasClaimSelector = claimKeys.length > 0;
+      let scopedGoal: ReturnType<typeof getApprovedGoal> = null;
+      if (hasClaimSelector) {
+        if (claimKeys.length !== 3 ||
+            typeof claimBody?.goal_id !== "string" ||
+            typeof claimBody?.scope_id !== "string" ||
+            typeof claimBody?.project_path !== "string") {
+          return json({ error: "A scoped claim requires goal_id, scope_id, and project_path together." }, 400);
+        }
+        const requestedGoal = getApprovedGoal(claimBody.goal_id);
+        if (!requestedGoal ||
+            claimBody.scope_id !== requestedGoal.scope_id ||
+            claimBody.project_path !== requestedGoal.project_path) {
+          return json({ error: "Task claim selector does not match an active approved goal.", reason_code: "claim_scope_mismatch" }, 400);
+        }
+        scopedGoal = requestedGoal;
+      }
+      const scopeFilter = scopedGoal ? " AND goal_id=? AND scope_id=? AND approved_scope LIKE ?" : "";
+      const scopeFilterParams = scopedGoal
+        ? [scopedGoal.id, scopedGoal.scope_id, `%${scopedGoal.project_path}%`]
+        : [];
+
       // Do not consume a task attempt when the next model call is already blocked.
       // This is a best-effort preflight; quota can still change after this check.
       const quotaDay = now.slice(0, 10);
@@ -922,13 +953,16 @@ export class MemoryStore extends DurableObject<Env> {
       const stillRunning = this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM tasks WHERE status='running'").one().count;
       if (stillRunning > 0) return json({ task: null });
       const rows = this.ctx.storage.sql.exec<TaskRow>(
-        "SELECT * FROM tasks WHERE mission_authorized=0 AND (owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/digital-products/%')) AND attempt_count<max_attempts AND step_count<max_steps AND ((status='queued' AND (next_run_at IS NULL OR next_run_at<=?)) OR (status='waiting' AND next_run_at IS NOT NULL AND next_run_at<=?)) ORDER BY COALESCE(next_run_at,created_at) ASC LIMIT 500",
-        now, now
+        `SELECT * FROM tasks WHERE mission_authorized=0 AND (owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/digital-products/%'))${scopeFilter} AND attempt_count<max_attempts AND step_count<max_steps AND ((status='queued' AND (next_run_at IS NULL OR next_run_at<=?)) OR (status='waiting' AND next_run_at IS NOT NULL AND next_run_at<=?)) ORDER BY COALESCE(next_run_at,created_at) ASC LIMIT 500`,
+        ...scopeFilterParams, now, now
       ).toArray();
       const selected = selectNextTask(rows.map(taskFromRow), { now: Date.parse(now) });
       if (!selected) return json({ task: null });
       const claimed = transitionTask(selected, "running", { now });
-      const updated = this.ctx.storage.sql.exec<{ id: string }>("UPDATE tasks SET status='running', step_count=?, updated_at=?, started_at=COALESCE(started_at,?), next_run_at=NULL WHERE id=? AND status=? AND mission_authorized=0 AND (owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/digital-products/%')) AND attempt_count<max_attempts AND step_count<max_steps RETURNING id", claimed.step_count, now, now, selected.id, selected.status).toArray();
+      const updated = this.ctx.storage.sql.exec<{ id: string }>(
+        `UPDATE tasks SET status='running', step_count=?, updated_at=?, started_at=COALESCE(started_at,?), next_run_at=NULL WHERE id=? AND status=? AND mission_authorized=0 AND (owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/digital-products/%'))${scopeFilter} AND attempt_count<max_attempts AND step_count<max_steps RETURNING id`,
+        claimed.step_count, now, now, selected.id, selected.status, ...scopeFilterParams
+      ).toArray();
       if (updated.length !== 1) return json({ error: "Task claim state conflict." }, 409);
       await this.scheduleTaskWakeup();
       return json({ task: claimed });
