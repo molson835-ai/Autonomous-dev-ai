@@ -48,7 +48,7 @@ type ScheduledTaskClaimSelector = {
 
 function scheduledSelectorFromInput(input: unknown): ScheduledTaskClaimSelector | null {
   const serialized = typeof input === "string" ? input : JSON.stringify(input ?? "");
-  const marker = serialized.match(/SCHEDULED_TASK_CLAIM_SELECTOR:\\s*(\\{[^\\r\\n]+\\})/);
+  const marker = serialized.match(/SCHEDULED_TASK_CLAIM_SELECTOR:\s*(\{[^\r\n]+\})/);
   if (!marker) return null;
   try {
     const value = JSON.parse(marker[1]) as Record<string, unknown>;
