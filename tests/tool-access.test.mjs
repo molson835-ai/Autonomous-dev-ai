@@ -261,7 +261,7 @@ test("the owner's exact single-prompt authorization exposes the bounded task lif
     "Follow the normal production task lifecycle and checkpoint operations.",
     "Stop if authorization, scope, or budget checks fail.",
     "No purchases, spending, publishing, customer contact, or unrelated changes are authorized.",
-  ].join("\\n");
+  ].join("\n");
   const context = {
     ...base,
     session: { auth: { current: { authenticator: "github-owner", principalType: "user", principalId: "341732270" } } },
@@ -278,7 +278,7 @@ test("single-test lifecycle authorization rejects altered goal, path, task type,
     "I explicitly authorize exactly ONE new production test task.",
     'Task type: "testing" Goal: "ebay-inventory-audit-development" Approved project path: "products/ebay-inventory-audit/"',
     "Follow the normal production task lifecycle and checkpoint operations.",
-  ].join("\\n");
+  ].join("\n");
   assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("exactly ONE", "multiple")), false);
   assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("ebay-inventory-audit-development", "eve-digital-product-pipeline")), false);
   assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("products/ebay-inventory-audit/", "products/digital-products/")), false);
