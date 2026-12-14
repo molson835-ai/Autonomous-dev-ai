@@ -904,7 +904,11 @@ export class MemoryStore extends DurableObject<Env> {
         }
         scopedGoal = requestedGoal;
       }
-      const scopeFilter = scopedGoal ? " AND goal_id=? AND scope_id=? AND approved_scope LIKE ?" : "";
+      // Protected approved-goal tasks are never eligible for an unscoped claim.
+      // A caller must provide the exact server-owned goal/scope/path tuple.
+      const scopeFilter = scopedGoal
+        ? " AND goal_id=? AND scope_id=? AND approved_scope LIKE ?"
+        : " AND goal_id IS NULL";
       const scopeFilterParams = scopedGoal
         ? [scopedGoal.id, scopedGoal.scope_id, `%${scopedGoal.project_path}%`]
         : [];
