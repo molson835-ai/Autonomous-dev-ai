@@ -147,16 +147,16 @@ export function getTaskLifecycleToolAccessDecision(context: ToolAccessContext): 
 
   const text = collectText(context.turn?.input);
   const explicitlyAuthorized =
-    /\\bexplicitly\\s+authoriz(?:e|es|ed)\\b[\\s\\S]{0,500}\\b(?:task|tasks)\\b/i.test(text) &&
-    /\\b(?:create|creation|propose|claim|run|execute)\\b[\\s\\S]{0,120}\\btask\\b|\\btask\\b[\\s\\S]{0,120}\\b(?:create|creation|propose|claim|run|execute)\\b/i.test(text);
+    /\bexplicitly\s+authoriz(?:e|es|ed)\b[\s\S]{0,500}\b(?:task|tasks)\b/i.test(text) &&
+    /\b(?:create|creation|propose|claim|run|execute)\b[\s\S]{0,120}\btask\b|\btask\b[\s\S]{0,120}\b(?:create|creation|propose|claim|run|execute)\b/i.test(text);
   const repositoryOnlyRestriction =
-    /\\b(?:repository|repo|files?)\\b[\\s\\S]{0,120}\\b(?:read[\\s-]?only|inspection\\s+only|inspect\\s+only)\\b/i.test(text) ||
-    /\\bdo\\s+not\\s+(?:write|modify|change|delete|overwrite)\\b[^.!?\\n]{0,80}\\b(?:files?|repository|repo)\\b/i.test(text) ||
-    /\\bonly\\s+(?:inspect|read)\\s+(?:the\\s+)?(?:repository|repo|files?)\\b/i.test(text);
+    /\b(?:repository|repo|files?)\b[\s\S]{0,120}\b(?:read[\s-]?only|inspection\s+only|inspect\s+only)\b/i.test(text) ||
+    /\bdo\s+not\s+(?:write|modify|change|delete|overwrite)\b[^.!?\n]{0,80}\b(?:files?|repository|repo)\b/i.test(text) ||
+    /\bonly\s+(?:inspect|read)\s+(?:the\s+)?(?:repository|repo|files?)\b/i.test(text);
 
   // An explicit global prohibition still wins over the scoped exception.
   const globalProhibition =
-    /\\bno\\s+(?:writes?|writing|mutations?|changes?)\\b|\\bdo\\s+not\\s+(?:write|save|record|persist|create)\\s+anything\\b|\\bwithout\\s+(?:writing|saving|recording|persisting)\\b/i.test(text);
+    /\bno\s+(?:writes?|writing|mutations?|changes?)\b|\bdo\s+not\s+(?:write|save|record|persist|create)\s+anything\b|\bwithout\s+(?:writing|saving|recording|persisting)\b/i.test(text);
 
   return explicitlyAuthorized && repositoryOnlyRestriction && !globalProhibition
     ? { allowed: true, reason: "explicit_task_lifecycle_authorization" }
