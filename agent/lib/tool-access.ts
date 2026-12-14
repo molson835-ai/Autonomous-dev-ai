@@ -138,7 +138,7 @@ export function hasExplicitSingleTestTaskLifecycleAuthorization(input: unknown):
   const authorizesLifecycle =
     /\b(?:authorized|authorised)\b[^.!?\n]{0,180}\b(?:task[- ]claim|claim)\b[^.!?\n]{0,120}\b(?:task[- ]checkpoint|checkpoint)\b[^.!?\n]{0,80}\b(?:lifecycle|operations)\b/i.test(text);
   const exactTestScope =
-    /\btask_type\b[^.!?\n]{0,40}\btesting\b/i.test(text) &&
+    /\btask[_ ]type\b[^.!?\n]{0,40}\btesting\b/i.test(text) &&
     /\bproducts\/ebay-inventory-audit\//i.test(text) &&
     /\bebay-inventory-audit-development\b/i.test(text);
   return authorizesOneTestTask && authorizesLifecycle && exactTestScope;
