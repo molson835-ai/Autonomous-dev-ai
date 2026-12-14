@@ -1356,6 +1356,17 @@ describe("owner-approved goal task authorization", () => {
 
 describe("owner-only linked retry for failed digital-product tasks", () => {
   it("creates one authorized retry, preserves checkpoint and budgets, and rejects non-owner or duplicate retries", async () => {
+    const queue = await request("/v1/owner/status", {}, ownerToken);
+    if ((await queue.json<{ queue_paused: boolean }>()).queue_paused) {
+      await request("/v1/owner/control", { method: "POST", body: JSON.stringify({ action: "resume" }) }, ownerToken);
+    }
+    const priorTasks = await request("/v1/owner/tasks", {}, ownerToken);
+    const priorRecords = (await priorTasks.json<{ tasks: Array<{ id: string; status: string }> }>()).tasks;
+    for (const prior of priorRecords.filter(task => ["queued", "waiting", "running"].includes(task.status))) {
+      await request("/v1/tasks/" + prior.id + "/owner-control", {
+        method: "POST", body: JSON.stringify({ action: "pause" }),
+      }, ownerToken);
+    }
     const created = await request("/v1/owner/tasks", {
       method: "POST",
       body: JSON.stringify({
@@ -1371,11 +1382,7 @@ describe("owner-only linked retry for failed digital-product tasks", () => {
     const source = (await created.json<{ task: { id: string } }>()).task;
 
     for (let step = 1; step <= 4; step += 1) {
-      const started = await request("/v1/tasks/" + source.id + "/transition", {
-        method: "POST",
-        body: JSON.stringify({ status: "running" }),
-      });
-      expect(started.status).toBe(200);
+      const started = await request("/v1/tasks/claim-next", { method: "POST" });
       expect((await started.json<{ task: { id: string; step_count: number } }>()).task)
         .toMatchObject({ id: source.id, step_count: step });
       const transition = await request("/v1/tasks/" + source.id + "/transition", {
