@@ -155,10 +155,21 @@ describe("Durable Object task wake-up alarm", () => {
     expect(eligible.status).toBe(200);
     expect(await eligible.json()).toMatchObject({
       eligible: true, queue_paused: false, running_tasks: 0,
-      claim_selector: { task_id: task.id },
+      claim_selector: {
+        task_id: task.id,
+        goal_id: "ebay-inventory-audit-development",
+        scope_id: "ebay_inventory_audit_development",
+        project_path: "products/ebay-inventory-audit/",
+      },
     });
     const scheduledClaim = await request("/v1/tasks/claim-next", {
-      method: "POST", body: JSON.stringify({ task_id: task.id }),
+      method: "POST",
+      body: JSON.stringify({
+        task_id: task.id,
+        goal_id: "ebay-inventory-audit-development",
+        scope_id: "ebay_inventory_audit_development",
+        project_path: "products/ebay-inventory-audit/",
+      }),
     });
     expect((await scheduledClaim.json()).task).toMatchObject({ id: task.id, status: "running" });
 
@@ -210,6 +221,11 @@ describe("Durable Object task wake-up alarm", () => {
       body: JSON.stringify({ status: "waiting", checkpoint_summary: "Digital-product goal-scoped checkpoint", next_run_at: dueAt }),
     });
     expect(checkpoint.status).toBe(200);
+
+    const eligible = await request(
+      `/v1/internal/wakeup-status?task_id=${task.id}&next_run_at=${encodeURIComponent(dueAt)}`,
+    );
+    expect(eligible.status).toBe(200);
 
     const stub = env.MEMORY.get(env.MEMORY.idFromName("single-owner-memory"));
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
