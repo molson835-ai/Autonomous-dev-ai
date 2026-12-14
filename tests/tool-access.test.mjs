@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { canUseWriteTools, getTaskClaimToolAccessDecision, isExplicitReadOnlyTurn, isScheduledOwnerWorkLoop } from "../agent/lib/tool-access.ts";
+import { canUseWriteTools, canUseTaskLifecycleTools, hasExplicitSingleTestTaskLifecycleAuthorization, getTaskClaimToolAccessDecision, isExplicitReadOnlyTurn, isScheduledOwnerWorkLoop } from "../agent/lib/tool-access.ts";
 
 process.env.VERCEL_ENV = "production";
 
@@ -208,8 +208,42 @@ test("task-claim resolver emits only safe visibility reason telemetry", async ()
   const source = readFileSync(new URL("../agent/tools/task_claim_next.ts", import.meta.url), "utf8");
   assert.match(source, /getTaskClaimToolAccessDecision\(ctx\)/);
   assert.match(source, /EVE_TASK_CLAIM_TOOL_RESOLUTION/);
-  assert.match(source, /allowed: decision\.allowed/);
-  assert.match(source, /reason: decision\.reason/);
+  assert.match(source, /allowed: decision\.allowed \|\| canUseTaskLifecycleTools\(ctx\)/);
+  assert.match(source, /reason: decision\.allowed \? decision\.reason/);
   assert.match(source, /environment: process\.env\.VERCEL_ENV/);
   assert.doesNotMatch(source, /console\.info\([^;]*(?:prompt|principalId|task\.id)/s);
+});
+
+
+test("one explicitly authorized eBay test task exposes only task lifecycle tools during read-only repository inspection", () => {
+  process.env.OWNER_GITHUB_ID = "341732270";
+  const prompt = [
+    "Repository inspection is read-only. Do not modify files or create commits.",
+    "You are authorized to create exactly one new test task.",
+    "You are authorized to use the normal production task-claim and task-checkpoint lifecycle operations.",
+    "Task type: testing.",
+    "Approved goal: ebay-inventory-audit-development.",
+    "Approved path: products/ebay-inventory-audit/.",
+  ].join("\n");
+  const context = {
+    ...base,
+    session: { auth: { current: { authenticator: "github-owner", principalType: "user", principalId: "341732270" } } },
+    turn: { input: prompt },
+  };
+  assert.equal(isExplicitReadOnlyTurn(prompt), true);
+  assert.equal(canUseWriteTools(context), false);
+  assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt), true);
+  assert.equal(canUseTaskLifecycleTools(context), true);
+});
+
+test("task lifecycle exception fails closed without exact scope, owner identity, or one-task authorization", () => {
+  process.env.OWNER_GITHUB_ID = "341732270";
+  const prompt = "Repository inspection is read-only. You are authorized to create exactly one new test task and use the normal production task-claim and task-checkpoint lifecycle operations. Task type: testing. Approved goal: ebay-inventory-audit-development. Approved path: products/ebay-inventory-audit/.";
+  const owner = { ...base, session: { auth: { current: { authenticator: "github-owner", principalType: "user", principalId: "341732270" } } }, turn: { input: prompt } };
+  const anonymous = { ...owner, session: { auth: { current: null } } };
+  const broad = { ...owner, turn: { input: prompt.replace("exactly one", "several") } };
+  const wrongScope = { ...owner, turn: { input: prompt.replace("products/ebay-inventory-audit/", "products/digital-products/") } };
+  assert.equal(canUseTaskLifecycleTools(anonymous), false);
+  assert.equal(canUseTaskLifecycleTools(broad), false);
+  assert.equal(canUseTaskLifecycleTools(wrongScope), false);
 });

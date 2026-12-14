@@ -2,7 +2,7 @@ import { defineDynamic, defineTool } from "eve/tools";
 import { z } from "zod";
 import { memoryRequest } from "../lib/memory-client";
 import { isProductionTaskRuntime } from "../lib/task-runtime.mjs";
-import { getTaskClaimToolAccessDecision } from "../lib/tool-access";
+import { getTaskClaimToolAccessDecision, canUseTaskLifecycleTools } from "../lib/tool-access";
 
 const tool = defineTool({
   deferred: true,
@@ -19,9 +19,9 @@ export default defineDynamic(ctx => {
   const decision = getTaskClaimToolAccessDecision(ctx);
   // Numeric-free reason codes only: never log prompt text, principal IDs, or task data.
   console.info("EVE_TASK_CLAIM_TOOL_RESOLUTION", {
-    allowed: decision.allowed,
-    reason: decision.reason,
+    allowed: decision.allowed || canUseTaskLifecycleTools(ctx),
+    reason: decision.allowed ? decision.reason : (canUseTaskLifecycleTools(ctx) ? "explicit_single_test_task_lifecycle" : decision.reason),
     environment: process.env.VERCEL_ENV ?? "unknown",
   });
-  return decision.allowed ? tool : null;
+  return (decision.allowed || canUseTaskLifecycleTools(ctx)) ? tool : null;
 });

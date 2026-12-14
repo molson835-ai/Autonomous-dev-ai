@@ -47,7 +47,7 @@ test("verified owner can start approved-goal work directly from Eve chat", () =>
   assert.match(taskTool, /approved_scope exactly products\/digital-products\//);
   assert.doesNotMatch(taskTool, /authorized truthful prospect contact|outreach preparation|sales preparation|fulfillment planning/);
   assert.match(taskTool, /standalone HTML and CSV only/);
-  assert.match(taskTool, /canUseWriteTools\(ctx\)/);
+  assert.match(taskTool, /canUseTaskLifecycleTools\(ctx\)/);
 });
 
 test("Worker queues only exact server-approved goal tasks and schedules durable wake-up", () => {
