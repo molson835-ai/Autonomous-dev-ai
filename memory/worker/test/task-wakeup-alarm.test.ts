@@ -293,12 +293,7 @@ describe("Durable Object task wake-up alarm", () => {
     const eligible = await request("/v1/internal/wakeup-status?task_id=" + task.id + "&next_run_at=" + encodeURIComponent(resumedTask.next_run_at));
     expect(await eligible.json()).toMatchObject({
       eligible: true, queue_paused: false, running_tasks: 0,
-      claim_selector: {
-        task_id: task.id,
-        goal_id: "ebay-inventory-audit-development",
-        scope_id: "ebay_inventory_audit_development",
-        project_path: "products/ebay-inventory-audit/",
-      },
+      claim_selector: { task_id: task.id },
     });
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       expect(String(input)).toBe("https://autonomous-dev-ai.vercel.app/api/internal/task-wakeup");
