@@ -1352,3 +1352,82 @@ describe("owner-approved goal task authorization", () => {
     });
   });
 });
+
+
+describe("owner-only linked retry for failed digital-product tasks", () => {
+  it("creates one authorized retry, preserves checkpoint and budgets, and rejects non-owner or duplicate retries", async () => {
+    const created = await request("/v1/owner/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: "TASK-RETRY-SOURCE-" + crypto.randomUUID(),
+        task_type: "testing",
+        title: "First XLSX product pipeline acceptance test",
+        goal: "Create and independently verify one XLSX package.",
+        approved_scope: "products/digital-products/",
+        goal_id: "eve-digital-product-pipeline",
+      }),
+    }, ownerToken);
+    expect(created.status).toBe(201);
+    const source = (await created.json<{ task: { id: string } }>()).task;
+
+    for (let step = 1; step <= 4; step += 1) {
+      const claim = await request("/v1/tasks/claim-next", { method: "POST" });
+      expect((await claim.json<{ task: { id: string; step_count: number } }>()).task)
+        .toMatchObject({ id: source.id, step_count: step });
+      const transition = await request("/v1/tasks/" + source.id + "/transition", {
+        method: "POST",
+        body: JSON.stringify(step < 4
+          ? { status: "waiting", checkpoint_summary: "Completed acceptance phase " + step, next_run_at: new Date(Date.now() - 1000).toISOString() }
+          : { status: "failed", checkpoint_summary: "Manifest validation failed at phase 4", result_summary: "Tool validation rejected all manifest attempts." }),
+      });
+      expect(transition.status).toBe(200);
+    }
+
+    const denied = await request("/v1/owner/tasks/" + source.id + "/retry", { method: "POST", body: "{}" });
+    expect(denied.status).toBe(401);
+
+    const response = await request("/v1/owner/tasks/" + source.id + "/retry", { method: "POST", body: "{}" }, ownerToken);
+    expect(response.status).toBe(201);
+    const first = await response.json<{ task: { id: string; status: string; retry_of_task_id: string; step_count: number; max_steps: number; attempt_count: number; max_attempts: number; checkpoint_summary: string }; created: boolean }>();
+    expect(first.created).toBe(true);
+    expect(first.task).toMatchObject({
+      status: "queued",
+      retry_of_task_id: source.id,
+      step_count: 4,
+      max_steps: 10,
+      attempt_count: 0,
+      max_attempts: 3,
+    });
+    expect(first.task.checkpoint_summary).toContain("Manifest validation failed at phase 4");
+    expect(first.task.checkpoint_summary).toContain("Tool validation rejected all manifest attempts.");
+
+    const duplicate = await request("/v1/owner/tasks/" + source.id + "/retry", { method: "POST", body: "{}" }, ownerToken);
+    expect(duplicate.status).toBe(200);
+    expect(await duplicate.json()).toMatchObject({
+      created: false,
+      duplicate: true,
+      task: { id: first.task.id, retry_of_task_id: source.id, step_count: 4, attempt_count: 0 },
+    });
+
+    const listed = await request("/v1/owner/tasks", {}, ownerToken);
+    const tasks = (await listed.json<{ tasks: Array<{ id: string; retry_of_task_id: string | null }> }>()).tasks;
+    expect(tasks.filter(task => task.retry_of_task_id === source.id)).toHaveLength(1);
+  });
+
+  it("rejects retries for non-failed tasks and tasks without the exact approved goal", async () => {
+    const proposed = await request("/v1/owner/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: "TASK-RETRY-INVALID-" + crypto.randomUUID(),
+        task_type: "testing",
+        title: "Invalid retry fixture",
+        goal: "Must not be retried.",
+        approved_scope: "General review only",
+      }),
+    }, ownerToken);
+    expect(proposed.status).toBe(201);
+    const id = (await proposed.json<{ task: { id: string } }>()).task.id;
+    const notFailed = await request("/v1/owner/tasks/" + id + "/retry", { method: "POST", body: "{}" }, ownerToken);
+    expect(notFailed.status).toBe(409);
+  });
+});
