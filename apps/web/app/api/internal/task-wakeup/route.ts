@@ -8,6 +8,28 @@ export const dynamic = "force-dynamic";
 const MEMORY_API = "https://autonomous-dev-memory.molson835.workers.dev";
 const MAX_BODY_BYTES = 2_000;
 
+type ScheduledTaskClaimSelector = {
+  task_id: string;
+  goal_id?: "ebay-inventory-audit-development" | "eve-digital-product-pipeline";
+  scope_id?: "ebay_inventory_audit_development" | "eve_digital_product_pipeline";
+  project_path?: "products/ebay-inventory-audit/" | "products/digital-products/";
+};
+
+function isScheduledTaskClaimSelector(value: unknown): value is ScheduledTaskClaimSelector {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const selector = value as Record<string, unknown>;
+  if (typeof selector.task_id !== "string" || !/^[0-9a-f-]{36}$/i.test(selector.task_id)) return false;
+  const keys = Object.keys(selector).sort().join(",");
+  if (keys === "task_id") return true;
+  if (keys !== "goal_id,project_path,scope_id,task_id") return false;
+  return selector.goal_id === "ebay-inventory-audit-development" &&
+      selector.scope_id === "ebay_inventory_audit_development" &&
+      selector.project_path === "products/ebay-inventory-audit/" ||
+    selector.goal_id === "eve-digital-product-pipeline" &&
+      selector.scope_id === "eve_digital_product_pipeline" &&
+      selector.project_path === "products/digital-products/";
+}
+
 function constantTimeEqual(left: string, right: string): boolean {
   if (!left || left.length !== right.length) return false;
   let mismatch = 0;
@@ -58,11 +80,19 @@ export async function POST(request: Request) {
     if (!statusResponse.ok) {
       return NextResponse.json({ error: "Could not verify the due task. No Eve session was started." }, { status: 502 });
     }
-    const status = await statusResponse.json() as { eligible?: boolean };
+    const status = await statusResponse.json() as { eligible?: boolean; claim_selector?: unknown };
     if (status.eligible !== true) {
       return NextResponse.json({ accepted: false, skipped: true, reason: "The task is no longer due or the queue is not eligible." }, { status: 200 });
     }
+    if (!isScheduledTaskClaimSelector(status.claim_selector)) {
+      return NextResponse.json({ error: "The due task did not provide a valid exact claim selector. No Eve session was started." }, { status: 502 });
+    }
 
+    // Bind this internal session to the exact task that caused the alarm. The
+    // deferred tool resolver turns this trusted marker into a literal schema.
+    const scheduledMessage = OWNER_APPROVED_MANUAL_RUN_PROMPT +
+      "\\n\\nSCHEDULED_TASK_CLAIM_SELECTOR: " + JSON.stringify(status.claim_selector) +
+      "\\nPass every selector field exactly as provided. Do not omit task_id.";
     // Vercel injects a short-lived OIDC identity into this Production Function.
     // Eve independently validates that identity through its vercelOidc channel.
     const oidcToken = await getVercelOidcToken();
@@ -74,7 +104,7 @@ export async function POST(request: Request) {
         accept: "application/json",
       },
       body: JSON.stringify({
-        message: OWNER_APPROVED_MANUAL_RUN_PROMPT,
+        message: scheduledMessage,
         operationId: value.operation_id,
       }),
       cache: "no-store",
