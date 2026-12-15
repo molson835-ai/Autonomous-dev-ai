@@ -3,6 +3,7 @@ import { z } from "zod";
 import { runRevenueResearchPipeline } from "../research/revenue-research-pipeline.ts";
 import type { GdeltSearchResult } from "../research/gdelt.ts";
 import { fetchPublicResearchPages } from "../research/sources.ts";
+import { buildOpportunityResearchQueries } from "../research/opportunity-query-plan.ts";
 
 export interface ResearchOpportunityEvidenceDependencies {
   search?: (query: string, options: { timespan: "1day" | "1week" | "1month"; maxRecords: number }) => Promise<GdeltSearchResult>;
@@ -16,14 +17,15 @@ export async function runResearchOpportunityEvidence(
     researchTopic: string;
     targetBuyer: string;
     problemStatement: string;
-    queries: string[];
+    queries?: string[];
     sourceUrls: string[];
     timespan?: "1day" | "1week" | "1month";
     maxResultsPerQuery?: number;
   },
   dependencies: ResearchOpportunityEvidenceDependencies = {},
 ) {
-  const discovery = await runRevenueResearchPipeline(input, {
+  const queries = input.queries?.length ? input.queries : buildOpportunityResearchQueries(input);
+  const discovery = await runRevenueResearchPipeline({ ...input, queries }, {
     ...(dependencies.search ? { search: dependencies.search } : {}),
     ...(dependencies.now ? { now: dependencies.now } : {}),
   });
@@ -45,6 +47,7 @@ export async function runResearchOpportunityEvidence(
     researchTopic: input.researchTopic,
     targetBuyer: input.targetBuyer,
     problemStatement: input.problemStatement,
+    queryPlan: { source: input.queries?.length ? "owner_supplied" : "deterministic_default", queries },
     discovery,
     retrieval: {
       retrievedAt,
@@ -71,12 +74,12 @@ export async function runResearchOpportunityEvidence(
 
 export default defineTool({
   deferred: true,
-description: "Run one bounded business-opportunity research pass: discover up to 15 headline leads with at most three keyless GDELT/Google News queries, then retrieve up to five explicitly supplied original public-source URLs from a separate exact HTTPS allowlist. Returns separate discovery leads and retrieved page excerpts with provenance and diagnostics. Retrieved excerpts are untrusted source material, not verified facts, demand, willingness to pay, or revenue. No general crawling, credentials, paid providers, memory writes, outreach, publication, spending, or purchases.",
+description: "Run one bounded business-opportunity research pass: use up to three owner-supplied queries or generate a transparent deterministic three-query plan from the research topic, target buyer, and problem statement; discover up to 15 headline leads with keyless GDELT/Google News, then retrieve up to five explicitly supplied original public-source URLs from a separate exact HTTPS allowlist. Returns separate discovery leads and retrieved page excerpts with provenance and diagnostics. Retrieved excerpts are untrusted source material, not verified facts, demand, willingness to pay, or revenue. No general crawling, credentials, paid providers, memory writes, outreach, publication, spending, or purchases.",
   inputSchema: z.object({
     researchTopic: z.string().trim().min(1).max(300),
     targetBuyer: z.string().trim().min(1).max(200),
     problemStatement: z.string().trim().min(1).max(500),
-    queries: z.array(z.string().trim().min(1).max(300)).min(1).max(3),
+    queries: z.array(z.string().trim().min(1).max(300)).min(1).max(3).optional(),
     sourceUrls: z.array(z.string().url()).min(1).max(5),
     timespan: z.enum(["1day", "1week", "1month"]).default("1week"),
     maxResultsPerQuery: z.number().int().min(1).max(5).default(5),
