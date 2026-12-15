@@ -56,7 +56,7 @@ test("loaded skill includes the same structured learning metadata as the catalog
 
 test("core instructions select only the product skill needed for the current work", async () => {
   const instructions = await readFile(new URL("../agent/instructions.md", import.meta.url), "utf8");
-  assert.match(instructions, /earned-growth.*detailed product research and creation/i);
-  assert.match(instructions, /revenue-mission.*only when broader mission priorities/i);
-  assert.match(instructions, /Do not load both by default/i);
+  assert.match(instructions, /earned-growth.*for product work/i);
+  assert.match(instructions, /revenue-mission.*only for broader mission policy/i);
+  assert.match(instructions, /Load one, not both/i);
 });
