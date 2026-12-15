@@ -228,6 +228,57 @@ describe("shared daily neuron quota coordinator", () => {
     const status = await quotaControlRequest("/v1/quota/status");
     expect(await status.json()).toMatchObject({ model_calls_allowed: false, circuit_open: false });
   });
+  it("recovers an expired running lease before applying the model quota gate", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2098-11-27T12:00:00.000Z"));
+    const create = await request("/v1/tasks", { method: "POST", body: JSON.stringify({
+      idempotency_key: `TASK-STALE-LEASE-QUOTA-${crypto.randomUUID()}`,
+      task_type: "verification", title: "Stale lease quota-order regression",
+      goal: "Verify stale task bookkeeping is independent of model quota",
+      approved_scope: "Isolated regression test only"
+    }) });
+    expect(create.status).toBe(201);
+    const { task } = await create.json<{ task: { id: string } }>();
+    expect((await request(`/v1/tasks/${task.id}/approve`, {
+      method: "POST", body: JSON.stringify({ scope_id: "testing" })
+    }, ownerToken)).status).toBe(200);
+    const claimed = await request("/v1/tasks/claim-next", {
+      method: "POST", body: JSON.stringify({ task_id: task.id })
+    });
+    expect((await claimed.json()).task).toMatchObject({ id: task.id, status: "running", step_count: 1 });
+
+    for (let i = 0; i < 5; i += 1) {
+      const reservation = await quotaRequest(1200);
+      expect(reservation.status).toBe(200);
+      const { reservation_id } = await reservation.json<{ reservation_id: string }>();
+      expect((await quotaControlRequest("/v1/quota/settle", { reservation_id, actual_neurons: 1200 })).status).toBe(200);
+    }
+    for (let i = 0; i < 5; i += 1) {
+      const reservation = await quotaRequest(200);
+      expect(reservation.status).toBe(200);
+      const { reservation_id } = await reservation.json<{ reservation_id: string }>();
+      expect((await quotaControlRequest("/v1/quota/settle", { reservation_id, actual_neurons: 200 })).status).toBe(200);
+    }
+
+    vi.setSystemTime(new Date(Date.now() + 31 * 60 * 1000));
+    const blocked = await request("/v1/tasks/claim-next", {
+      method: "POST", body: JSON.stringify({ task_id: task.id })
+    });
+    expect(await blocked.json()).toMatchObject({
+      task: null, quota_blocked: true, reason_code: "local_neuron_budget_reached"
+    });
+    const recovered = await request(`/v1/tasks/${task.id}`);
+    const recoveredBody = await recovered.json<{ task: { status: string; attempt_count: number; step_count: number; next_run_at: string | null; checkpoint_summary: string } }>();
+    expect(recoveredBody.task).toMatchObject({
+      status: "waiting", attempt_count: 1, step_count: 1,
+      next_run_at: new Date(Date.now()).toISOString()
+    });
+    expect(recoveredBody.task.checkpoint_summary).toMatch(/stale scheduled run/i);
+    await request(`/v1/tasks/${task.id}/owner-control`, {
+      method: "POST", body: JSON.stringify({ action: "pause" })
+    }, ownerToken);
+  });
+
   it("keeps a failed-provider circuit open and identifies it distinctly", async () => {
     vi.useFakeTimers();
     // Keep this simulated circuit date away from the runner's real UTC date,
