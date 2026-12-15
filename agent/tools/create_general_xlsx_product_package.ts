@@ -10,7 +10,7 @@ const specificationSchema = z.object({
   title: z.string().min(1).max(100),
   description: z.string().max(500).optional(),
   columns: z.array(z.string().min(1).max(80)).min(1).max(20),
-  rows: z.array(z.array(scalar).max(20)).max(500),
+  rows: z.array(z.array(scalar).max(20)).max(50),
 }).strict().superRefine((value, context) => {
   if (new Set(value.columns).size !== value.columns.length) {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["columns"], message: "Column headers must be unique." });
@@ -25,7 +25,7 @@ const specificationSchema = z.object({
 const tool = defineTool({
   deferred: true,
   description:
-    "Create one privately stored, independently verified general-purpose XLSX table package for an exact currently running task under Eve's server-approved digital-product goal. Inputs: task_id, package_id, product_id, idempotency_key (UUIDs), and specification {title, optional description, columns, rows}. Limits: 1–20 unique columns, at most 500 rows, each row exactly matches the column count, strings up to 4,000 characters, title up to 100 and description up to 500 characters. Cells are literal strings/numbers/booleans/null; formulas are not generated. The tool creates Read Me and Data sheets, reopens the serialized workbook, verifies every cell, stores only a bounded canonical draft manifest, then reads it back and verifies its canonical SHA-256. The workbook is regenerated for private owner download and must match its stored output SHA-256. No evidence, marketplace review, demand, pricing, or sales are invented; the package remains a draft. Neurons usage is recorded as unavailable, not guessed. The task is re-read from the authenticated Worker and must satisfy the server-approved digital-product task policy. Does not publish, contact customers, accept payments, fulfill orders, merge, or deploy. Do not include secrets or sensitive personal data.",
+    "Create one privately stored, independently verified general-purpose XLSX table package for an exact currently running task under Eve's server-approved digital-product goal. Inputs: task_id, package_id, product_id, idempotency_key (UUIDs), and specification {title, optional description, columns, rows}. Limits: 1–20 unique columns, at most 50 rows, each row exactly matches the column count, strings up to 4,000 characters, title up to 100 and description up to 500 characters. Cells are literal strings/numbers/booleans/null; formulas are not generated. The tool creates Read Me and Data sheets, reopens the serialized workbook, verifies every cell, stores only a bounded canonical draft manifest, then reads it back and verifies its canonical SHA-256. The workbook is regenerated for private owner download and must match its stored output SHA-256. No evidence, marketplace review, demand, pricing, or sales are invented; the package remains a draft. Neurons usage is recorded as unavailable, not guessed. The task is re-read from the authenticated Worker and must satisfy the server-approved digital-product task policy. Does not publish, contact customers, accept payments, fulfill orders, merge, or deploy. Do not include secrets or sensitive personal data.",
   inputSchema: z.object({
     task_id: z.string().uuid(),
     package_id: z.string().uuid(),

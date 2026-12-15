@@ -61,6 +61,26 @@ test("creates, verifies, stores, and reads back a general-purpose XLSX draft", a
   ]);
 });
 
+test("rejects specifications that exceed the canonical manifest row-array limit before generation or persistence", async () => {
+  const store = storeRequest();
+  const draft = buildGeneralXlsxProductPackage({ ...ids, createdAt: "2026-12-15T12:00:00Z", specification: {
+    ...specification,
+    rows: Array.from({ length: 51 }, (_, index) => ["Project " + index, "Owner", false]),
+  } });
+  let generated = false;
+  const result = await createAndVerifyGeneralXlsxProductPackage({
+    package: draft,
+    idempotencyKey: ids.idempotencyKey,
+    request: store.request,
+    generate: async () => { generated = true; throw new Error("must not run"); },
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "invalid_product_package");
+  assert.match(result.details[0], /at most 50 rows/);
+  assert.equal(generated, false);
+  assert.deepEqual(store.calls, []);
+});
+
 test("keeps general workbook packages draft without market evidence and policy review", () => {
   const draft = buildGeneralXlsxProductPackage({ ...ids, createdAt: "2026-12-15T12:00:00Z", specification });
   const checked = validateProductPackage(draft, { generators: PRODUCT_GENERATOR_REGISTRY });
