@@ -11,9 +11,9 @@ test("creates three distinct bounded searches for problem, buyer pain, and alter
   assert.equal(queries.length, 3);
   assert.equal(new Set(queries.map(query => query.toLowerCase())).size, 3);
   assert.ok(queries.every(query => query.length > 0 && query.length <= 300));
-  assert.match(queries[0], /causes costs operational impact/);
-  assert.match(queries[1], /complaints unmet needs workarounds/);
-  assert.match(queries[2], /alternatives competitors pricing/);
+  assert.match(queries[0], /Problem impact, causes, and operating costs/);
+  assert.match(queries[1], /Buyer complaints, unmet needs, and workarounds/);
+  assert.match(queries[2], /Alternatives, competitors, and pricing/);
 });
 
 test("rejects missing or oversized research brief fields", () => {
