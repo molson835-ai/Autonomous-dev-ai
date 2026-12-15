@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { listSkills, loadSkill } from "../agent/lib/skill-library.mjs";
@@ -51,4 +52,11 @@ test("loaded skill includes the same structured learning metadata as the catalog
   assert.equal(result.category, "research-and-knowledge");
   assert.ok(result.capabilities.includes("license-review"));
   assert.ok(result.benchmarkTasks.length > 0);
+});
+
+test("core instructions select only the product skill needed for the current work", async () => {
+  const instructions = await readFile(new URL("../agent/instructions.md", import.meta.url), "utf8");
+  assert.match(instructions, /earned-growth.*detailed product research and creation/i);
+  assert.match(instructions, /revenue-mission.*only when broader mission priorities/i);
+  assert.match(instructions, /Do not load both by default/i);
 });
