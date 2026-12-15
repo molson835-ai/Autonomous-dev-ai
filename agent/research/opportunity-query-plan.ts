@@ -9,8 +9,9 @@ function normalize(value: string): string {
   return value.trim().replace(/\s+/g, " ");
 }
 
-function bounded(value: string): string {
-  return normalize(value).slice(0, MAX_QUERY_LENGTH).trim();
+function bounded(prefix: string, subject: string): string {
+  const available = MAX_QUERY_LENGTH - prefix.length;
+  return prefix + normalize(subject).slice(0, available).trim();
 }
 
 export function buildOpportunityResearchQueries(input: {
@@ -29,15 +30,9 @@ export function buildOpportunityResearchQueries(input: {
     if (!value || value.length > max) throw new Error(field + " must contain 1 to " + max + " characters");
   }
 
-  const candidates = [
-    bounded(problem + " causes costs operational impact"),
-    bounded(buyer + " complaints unmet needs workarounds " + topic),
-    bounded(topic + " alternatives competitors pricing " + buyer),
+  return [
+    bounded("Problem impact, causes, and operating costs: ", problem),
+    bounded("Buyer complaints, unmet needs, and workarounds: ", buyer + " — " + topic),
+    bounded("Alternatives, competitors, and pricing: ", topic + " — " + buyer),
   ];
-  const distinct = [...new Map(candidates.map(query => [query.toLowerCase(), query])).values()];
-  if (distinct.length !== 3) {
-    const fallback = bounded("market demand buyer problems alternatives " + topic);
-    if (!distinct.some(query => query.toLowerCase() === fallback.toLowerCase())) distinct.push(fallback);
-  }
-  return distinct.slice(0, 3);
 }
