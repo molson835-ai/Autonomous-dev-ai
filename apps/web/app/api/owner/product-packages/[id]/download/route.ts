@@ -61,6 +61,9 @@ export async function POST(
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status, headers: { "cache-control": "no-store" } });
     }
+    if (typeof result.mediaType !== "string" || !result.mediaType.trim()) {
+      return NextResponse.json({ error: "The verified package is missing its media type." }, { status: 502, headers: { "cache-control": "no-store" } });
+    }
 
     return new Response(result.bytes, {
       status: 200,
