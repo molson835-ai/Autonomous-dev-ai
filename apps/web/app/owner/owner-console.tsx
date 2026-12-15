@@ -269,6 +269,17 @@ export default function OwnerConsole() {
   const [newTaskTitle, setNewTaskTitle] = useState("Verify Eve Runtime Memory and Research");
   const [newTaskGoal, setNewTaskGoal] = useState("Verify live Eve memory recall, enumerate actual runtime tools, and research one evidence-backed zero-cost revenue opportunity. Prepare a controlled memory write/read-back test plan but do not write to Production.");
   const [newTaskScope, setNewTaskScope] = useState("Read-only runtime verification and public research only. Do not write Production memory or proposals, deploy, merge, spend, contact anyone, publish, purchase, or change queue controls. Stop and request separate owner approval before any memory write.");
+  const [newTaskType, setNewTaskType] = useState("verification");
+  const [newTaskGoalId, setNewTaskGoalId] = useState<string | null>(null);
+
+  function useDigitalProductPipelinePreset() {
+    setNewTaskTitle("Research and prepare an owner-ready digital product package");
+    setNewTaskGoal("Research one zero-cost digital-product opportunity using available public sources; document source URLs, dates, evidence limits, buyer problem, alternatives, and unknowns. Select a bounded product only when evidence supports it, then build and independently verify an owner-ready draft package in the approved digital-products workspace. Persist the package manifest and make the private owner download available. Stop if required evidence, tools, or free quotas are unavailable; do not invent demand, revenue, costs, or verification.");
+    setNewTaskScope("products/digital-products/");
+    setNewTaskType("research");
+    setNewTaskGoalId("eve-digital-product-pipeline");
+    setMessage("Digital Product Pipeline preset loaded. Creating a proposal will not approve or start it. Review the task and separately approve its exact scope before any execution.");
+  }
 
   const load = useCallback(async (): Promise<boolean> => {
     if (!authenticated) return false;
@@ -629,10 +640,11 @@ export default function OwnerConsole() {
     try {
       const result = await ownerRequest<{ task: Task; created: boolean }>("/v1/owner/tasks", "POST", {
         idempotency_key: "owner-console:" + crypto.randomUUID(),
-        task_type: "verification",
+        task_type: newTaskType,
         title: newTaskTitle.trim(),
         goal: newTaskGoal.trim(),
         approved_scope: newTaskScope.trim(),
+        ...(newTaskGoalId ? { goal_id: newTaskGoalId } : {}),
       });
       await load();
       setMessage(result.created
@@ -909,6 +921,8 @@ export default function OwnerConsole() {
             <div className="space-y-1">
               <h2 className="font-semibold">Propose a new task</h2>
               <p className="text-sm text-muted-foreground">Creates a proposed record only. New tasks are always unapproved, not queued, and cannot run until you review and approve them separately.</p>
+              <button type="button" disabled={busy !== null} onClick={useDigitalProductPipelinePreset} className="w-fit rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-50">Use Digital Product Pipeline preset</button>
+              <p className="text-xs text-muted-foreground">Task type: {newTaskType} · Goal: {newTaskGoalId ?? "not assigned"}</p>
             </div>
             <label className="flex flex-col gap-1 text-sm">
               <span className="font-medium">Task title</span>
