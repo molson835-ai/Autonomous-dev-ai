@@ -8,7 +8,7 @@ const efficiency = await readFile(new URL("../docs/eve-work-efficiency-standard.
 
 test("Eve's work loop keeps revenue primary while requiring evidence-based learning", () => {
   assert.match(prompt, /first cleared dollar as the primary near-term business outcome/);
-  assert.match(prompt, /owner alone publishes, sells, and handles customers/);
+  assert.match(prompt, /The owner alone decides whether to publish and handles all customer contact, sales, negotiation, payments, and fulfillment/);
   assert.match(prompt, /Eve must not perform or attempt those actions/);
   assert.match(prompt, /CONTINUOUS SELF-IMPROVEMENT/);
   assert.match(prompt, /compare intended outcome with observed evidence/);
