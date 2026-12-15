@@ -945,25 +945,6 @@ export class MemoryStore extends DurableObject<Env> {
           ? [taskId]
           : [];
 
-      // Do not consume a task attempt when the next model call is already blocked.
-      // This is a best-effort preflight; quota can still change after this check.
-      const quotaDay = now.slice(0, 10);
-      const quotaDaily = this.ctx.storage.sql.exec<{
-        day: string; baseline_neurons: number; observed_neurons: number;
-        local_estimated_neurons: number; circuit_open: number;
-      }>("SELECT * FROM quota_daily WHERE day=? LIMIT 1", quotaDay).toArray()[0];
-      const quotaActive = this.ctx.storage.sql.exec<{ total: number }>(
-        "SELECT COALESCE(SUM(reserved_neurons),0) AS total FROM quota_reservations WHERE day=?", quotaDay
-      ).one().total;
-      const quotaProjected = quotaDaily
-        ? Math.max(quotaDaily.observed_neurons, quotaDaily.baseline_neurons + quotaDaily.local_estimated_neurons) + quotaActive
-        : quotaActive;
-      if (quotaDaily?.circuit_open === 1) {
-        return json({ task: null, quota_blocked: true, reason_code: "quota_circuit_open" });
-      }
-      if (quotaProjected + 200 > 7000) {
-        return json({ task: null, quota_blocked: true, reason_code: "local_neuron_budget_reached" });
-      }
       const control = this.ctx.storage.sql.exec<{ queue_paused: number; reason: string | null }>("SELECT queue_paused,reason FROM task_control WHERE id=1").one();
       if (control.queue_paused === 1) return json({ task: null, paused: true, reason: control.reason });
       const runningRow = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE status='running' ORDER BY updated_at ASC LIMIT 1").toArray()[0];
@@ -988,6 +969,25 @@ export class MemoryStore extends DurableObject<Env> {
       }
       const stillRunning = this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM tasks WHERE status='running'").one().count;
       if (stillRunning > 0) return json({ task: null });
+      // Do not consume a task attempt when the next model call is already blocked.
+      // This is a best-effort preflight; quota can still change after this check.
+      const quotaDay = now.slice(0, 10);
+      const quotaDaily = this.ctx.storage.sql.exec<{
+        day: string; baseline_neurons: number; observed_neurons: number;
+        local_estimated_neurons: number; circuit_open: number;
+      }>("SELECT * FROM quota_daily WHERE day=? LIMIT 1", quotaDay).toArray()[0];
+      const quotaActive = this.ctx.storage.sql.exec<{ total: number }>(
+        "SELECT COALESCE(SUM(reserved_neurons),0) AS total FROM quota_reservations WHERE day=?", quotaDay
+      ).one().total;
+      const quotaProjected = quotaDaily
+        ? Math.max(quotaDaily.observed_neurons, quotaDaily.baseline_neurons + quotaDaily.local_estimated_neurons) + quotaActive
+        : quotaActive;
+      if (quotaDaily?.circuit_open === 1) {
+        return json({ task: null, quota_blocked: true, reason_code: "quota_circuit_open" });
+      }
+      if (quotaProjected + 200 > 7000) {
+        return json({ task: null, quota_blocked: true, reason_code: "local_neuron_budget_reached" });
+      }
       const rows = this.ctx.storage.sql.exec<TaskRow>(
         `SELECT * FROM tasks WHERE mission_authorized=0 AND (owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/digital-products/%'))${scopeFilter} AND attempt_count<max_attempts AND step_count<max_steps AND ((status='queued' AND (next_run_at IS NULL OR next_run_at<=?)) OR (status='waiting' AND next_run_at IS NOT NULL AND next_run_at<=?)) ORDER BY COALESCE(next_run_at,created_at) ASC LIMIT 500`,
         ...scopeFilterParams, now, now
