@@ -31,9 +31,9 @@ test("rejects missing or oversized research brief fields", () => {
 
 test("truncates generated search strings to the provider input limit", () => {
   const queries = buildOpportunityResearchQueries({
-    researchTopic: "inventory " + "topic ".repeat(80),
+    researchTopic: ("inventory " + "topic ".repeat(80)).slice(0, 300),
     targetBuyer: "retailers",
-    problemStatement: "receiving errors " + "problem ".repeat(80),
+    problemStatement: ("receiving errors " + "problem ".repeat(80)).slice(0, 500),
   });
   assert.ok(queries.every(query => query.length <= 300));
 });
