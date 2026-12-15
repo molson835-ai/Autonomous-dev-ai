@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createInventoryWorkbook } from "../../../../../../../../agent/lib/inventory-workbook-generator.mjs";
+import { createGeneralXlsxWorkbook } from "../../../../../../../../agent/lib/general-xlsx-workbook-generator.mjs";
 import { OWNER_SESSION_COOKIE, getVerifiedOwnerLogin, isSameOriginRequest } from "@/lib/owner-github";
 import { prepareProductPackageDownload } from "@/lib/product-package-download.mjs";
 
@@ -50,11 +51,13 @@ export async function POST(
     if (!payload || typeof payload !== "object" || !("package" in payload)) {
       return NextResponse.json({ error: "The package service returned an invalid response." }, { status: 502, headers: { "cache-control": "no-store" } });
     }
-
-    const result = await prepareProductPackageDownload(
-      (payload as { package: unknown }).package,
-      createInventoryWorkbook,
-    );
+    const pkg = (payload as { package: { product?: { generator_id?: string } } }).package;
+    const generate = pkg?.product?.generator_id === "xlsx-general-table"
+      ? createGeneralXlsxWorkbook
+      : pkg?.product?.generator_id === "xlsx-inventory-checker"
+        ? createInventoryWorkbook
+        : undefined;
+    const result = await prepareProductPackageDownload(pkg, generate);
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status, headers: { "cache-control": "no-store" } });
     }
@@ -62,8 +65,8 @@ export async function POST(
     return new Response(result.bytes, {
       status: 200,
       headers: {
-        "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "content-disposition": 'attachment; filename="inventory-discrepancy-report.xlsx"',
+        "content-type": result.mediaType,
+        "content-disposition": 'attachment; filename="' + result.filename + '"',
         "content-length": String(result.bytes.byteLength),
         "x-content-type-options": "nosniff",
         "cache-control": "no-store, private",
