@@ -112,13 +112,13 @@ jobs:
 
       - name: Install isolated Cloudflare Workers test dependencies
         # Keep Worker-test dependencies separate from the app dependency tree.
-        # Pin the published plugin release; the floating range resolved to an unpublished 1.8.3 tarball.
+        # Pin Vite to the supported 7.x line so npm cannot select the unavailable 8.4.4 tarball.
         shell: bash
         run: |
           TEST_DEPS_DIR="$RUNNER_TEMP/eve-worker-test-deps"
           mkdir -p "$TEST_DEPS_DIR"
           printf '{"name":"eve-worker-test-deps","version":"1.0.0","private":true}\n' > "$TEST_DEPS_DIR/package.json"
-          npm install --prefix "$TEST_DEPS_DIR" --no-save --package-lock=false --no-audit --no-fund vitest@^4.1.0 @cloudflare/vitest-plugin@1.8.2
+          npm install --prefix "$TEST_DEPS_DIR" --no-save --package-lock=false --no-audit --no-fund vitest@4.1.11 vite@7.3.1 @cloudflare/vitest-plugin@1.8.2
           mkdir -p node_modules/@cloudflare
           rm -rf node_modules/vitest node_modules/@cloudflare/vitest-plugin
           ln -s "$TEST_DEPS_DIR/node_modules/vitest" node_modules/vitest
