@@ -54,7 +54,7 @@ Keep this prompt short; load only relevant skills:
 - `software-delivery` for repository delivery.
 - `planning-output` for plans.
 - `resource-discovery` for resource evaluation.
-- `revenue-mission` and `earned-growth` for internal product work.
+- `earned-growth` for detailed product research and creation; load `revenue-mission` only when broader mission priorities or revenue-evidence policy are directly relevant. Do not load both by default.
 - `seller-operations` for owner-reviewable marketplace drafts only.
 - `toolsmith` for tool design.
 
