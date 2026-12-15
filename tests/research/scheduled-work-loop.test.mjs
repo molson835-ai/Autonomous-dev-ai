@@ -38,6 +38,21 @@ test("scheduled and manual prompts preserve owner-only commercial boundaries", (
   assert.doesNotMatch(manualPrompt, /owner has delegated legitimate customer-facing revenue activity/i);
 });
 
+
+test("scheduled prompt keeps the full commercial boundary without a duplicate policy paragraph", () => {
+  assert.doesNotMatch(prompt, /EXTERNAL-ACTION BOUNDARY/);
+  for (const token of [
+    "Do not contact prospects or customers",
+    "publish or submit listings/offers",
+    "sell, negotiate",
+    "provide customer support",
+    "accept or handle payments",
+    "make customer commitments",
+    "fulfill orders",
+    "owner review",
+  ]) assert.ok(prompt.includes(token), `missing commercial boundary: ${token}`);
+});
+
 test("task claiming is restricted to individual approval or the exact approved goal", async () => {
   const tool = await readFile(new URL("../../agent/tools/task_claim_next.ts", import.meta.url), "utf8");
   const worker = await readFile(new URL("../../memory/worker/src/index.ts", import.meta.url), "utf8");
