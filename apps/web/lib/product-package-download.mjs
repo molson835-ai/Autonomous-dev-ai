@@ -1,5 +1,7 @@
-const GENERATOR_ID = "xlsx-inventory-checker";
-const GENERATOR_VERSION = "1.0.0";
+const GENERATORS = Object.freeze({
+  "xlsx-inventory-checker@1.0.0": "inventory-discrepancy-report.xlsx",
+  "xlsx-general-table@1.0.0": "general-data-workbook.xlsx",
+});
 const MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 /**
@@ -15,13 +17,13 @@ export async function prepareProductPackageDownload(pkg, generate) {
   if (pkg.status !== "draft" && pkg.status !== "ready_for_owner_review") {
     return { ok: false, status: 409, error: "Only draft or owner-review-ready packages can be downloaded for private owner review." };
   }
-  if (product.generator_id !== GENERATOR_ID ||
-      product.generator_version !== GENERATOR_VERSION ||
-      product.format !== "xlsx") {
-    return { ok: false, status: 422, error: "The package does not use the supported XLSX generator version." };
+  const filename = GENERATORS[product.generator_id + "@" + product.generator_version];
+  if (!filename || product.format !== "xlsx") {
+    return { ok: false, status: 422, error: "The package does not use a supported XLSX generator version." };
   }
   if (!product.specification || typeof product.specification !== "object" || Array.isArray(product.specification) ||
-      !product.output || product.output.generation_status !== "generated" ||
+      !product.output || product.output.filename !== filename ||
+      product.output.generation_status !== "generated" ||
       product.output.media_type !== MEDIA_TYPE ||
       typeof product.output.sha256 !== "string" ||
       !/^[a-f0-9]{64}$/.test(product.output.sha256)) {
@@ -37,7 +39,7 @@ export async function prepareProductPackageDownload(pkg, generate) {
   } catch {
     return { ok: false, status: 422, error: "The workbook could not be regenerated and independently verified." };
   }
-  if (!generated || generated.media_type !== MEDIA_TYPE ||
+  if (!generated || generated.filename !== filename || generated.media_type !== MEDIA_TYPE ||
       !Buffer.isBuffer(generated.bytes) ||
       generated.bytes.length === 0 ||
       generated.bytes.length > 5 * 1024 * 1024 ||
@@ -48,15 +50,14 @@ export async function prepareProductPackageDownload(pkg, generate) {
   return {
     ok: true,
     bytes: generated.bytes,
-    filename: "inventory-discrepancy-report.xlsx",
+    filename,
     mediaType: MEDIA_TYPE,
     sha256: generated.sha256,
   };
 }
 
 export const PRODUCT_PACKAGE_DOWNLOAD_CONTRACT = Object.freeze({
-  generatorId: GENERATOR_ID,
-  generatorVersion: GENERATOR_VERSION,
+  supportedGenerators: Object.freeze(Object.keys(GENERATORS)),
   mediaType: MEDIA_TYPE,
   maxBytes: 5 * 1024 * 1024,
   downloadableStatuses: Object.freeze(["draft", "ready_for_owner_review"]),

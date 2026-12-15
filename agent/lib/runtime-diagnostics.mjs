@@ -2,6 +2,7 @@ export const SOURCE_DEFINED_TOOL_NAMES = Object.freeze([
   "assess_service_opportunity",
   "create_artifact",
   "create_csv_artifact",
+  "create_general_xlsx_product_package",
   "create_product_package",
   "data_workbench",
   "discover_resources",
@@ -42,6 +43,7 @@ export function latestUserMessage(messages) {
 
 export const DYNAMICALLY_GATED_TOOL_NAMES = Object.freeze([
   "create_artifact",
+  "create_general_xlsx_product_package",
   "create_product_package",
   "discover_resources",
   "ebay_project_write",
