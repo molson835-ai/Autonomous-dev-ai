@@ -95,9 +95,11 @@ test("hardware expenses require exact owner approval, net cleared business funds
   assert.equal(evaluateHardwarePurchaseApproval(base).allowed, true);
 });
 
-test("customer discovery and truthful offer publication are delegated; financial authority is not", () => {
-  assert.equal(EARNED_GROWTH_CAPABILITIES.mayContactCustomers, true);
-  assert.equal(EARNED_GROWTH_CAPABILITIES.mayPublishOffers, true);
+test("owner alone controls customer contact and publication; Eve may prepare drafts only", () => {
+  assert.equal(EARNED_GROWTH_CAPABILITIES.mayPrepareDrafts, true);
+  assert.equal(EARNED_GROWTH_CAPABILITIES.mayPrepareOutreachDrafts, true);
+  assert.equal(EARNED_GROWTH_CAPABILITIES.mayContactCustomers, false);
+  assert.equal(EARNED_GROWTH_CAPABILITIES.mayPublishOffers, false);
   assert.equal(EARNED_GROWTH_CAPABILITIES.mayAcceptPayments, false);
   assert.equal(EARNED_GROWTH_CAPABILITIES.mayAccessFinancialAccounts, false);
   assert.equal(EARNED_GROWTH_CAPABILITIES.mayPurchase, false);

@@ -103,9 +103,10 @@ export const EARNED_GROWTH_CAPABILITIES = Object.freeze({
   mayPrepareDrafts: true,
   mayRecordExperiments: true,
   mayRecordVerifiedRevenueEvidence: true,
-  // Delegated business activity: only truthful, relevant, lawful and compliant.
-  mayContactCustomers: true,
-  mayPublishOffers: true,
+  // Eve may prepare drafts; the owner alone handles all external commercial activity.
+  mayPrepareOutreachDrafts: true,
+  mayContactCustomers: false,
+  mayPublishOffers: false,
   // Payment acceptance remains disabled until a no-user-liability payment path
   // and its fees, account ownership, and refund handling are independently verified.
   mayAcceptPayments: false,
