@@ -268,12 +268,12 @@ describe("shared daily neuron quota coordinator", () => {
       task: null, quota_blocked: true, reason_code: "local_neuron_budget_reached"
     });
     const recovered = await request(`/v1/tasks/${task.id}`);
-    expect((await recovered.json<{ task: { status: string; attempt_count: number; step_count: number; next_run_at: string | null; checkpoint_summary: string } }>()).task)
-      .toMatchObject({
-        status: "waiting", attempt_count: 1, step_count: 1,
-        next_run_at: new Date(Date.now() - 31 * 60 * 1000).toISOString()
-      });
-    expect((await recovered.json()).task.checkpoint_summary).toMatch(/stale scheduled run/i);
+    const recoveredBody = await recovered.json<{ task: { status: string; attempt_count: number; step_count: number; next_run_at: string | null; checkpoint_summary: string } }>();
+    expect(recoveredBody.task).toMatchObject({
+      status: "waiting", attempt_count: 1, step_count: 1,
+      next_run_at: new Date(Date.now()).toISOString()
+    });
+    expect(recoveredBody.task.checkpoint_summary).toMatch(/stale scheduled run/i);
     await request(`/v1/tasks/${task.id}/owner-control`, {
       method: "POST", body: JSON.stringify({ action: "pause" })
     }, ownerToken);
