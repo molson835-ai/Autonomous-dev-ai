@@ -77,3 +77,26 @@ test("combined research rejects invalid public URLs without fetching them", asyn
   assert.match(output.retrieval.sources[0].error, /allowlist/);
   assert.equal(output.retrieval.evidenceCandidates.length, 0);
 });
+
+test("combined research creates and exposes a deterministic query plan when queries are omitted", async () => {
+  const calls = [];
+  const brief = { ...input };
+  delete brief.queries;
+  const output = await runResearchOpportunityEvidence(brief, {
+    now: () => "2026-12-15T12:00:00.000Z",
+    search: async (query, options) => {
+      calls.push({ query, options });
+      return searchResult(query);
+    },
+    fetch: async () => new Response(
+      "<html><head><title>Inventory controls</title></head><body><main><p>Inventory accuracy depends on reconciling receiving records.</p></main></body></html>",
+      { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
+    ),
+  });
+  assert.equal(output.queryPlan.source, "deterministic_default");
+  assert.equal(output.queryPlan.queries.length, 3);
+  assert.deepEqual(calls.map(call => call.query), output.queryPlan.queries);
+  assert.ok(calls.every(call => call.options.maxRecords <= 5));
+  assert.equal(output.discovery.queryRuns.length, 3);
+  assert.deepEqual(output.discovery.verifiedFacts, []);
+});
