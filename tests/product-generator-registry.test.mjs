@@ -76,8 +76,11 @@ const packageFixture = () => ({
   },
 });
 
-test("registers only the implemented XLSX inventory checker version", () => {
-  assert.deepEqual(Object.keys(PRODUCT_GENERATOR_REGISTRY), ["xlsx-inventory-checker"]);
+test("registers the implemented general table and inventory XLSX generator versions", () => {
+  assert.deepEqual(Object.keys(PRODUCT_GENERATOR_REGISTRY).sort(), ["xlsx-general-table", "xlsx-inventory-checker"]);
+  assert.deepEqual(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.generalXlsx], [
+    { version: "1.0.0", formats: ["xlsx"] },
+  ]);
   assert.deepEqual(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.inventoryXlsx], [
     { version: "1.0.0", formats: ["xlsx"] },
   ]);
@@ -88,6 +91,15 @@ test("registers only the implemented XLSX inventory checker version", () => {
 test("registered XLSX generator is accepted by package validation", () => {
   const result = validateProductPackage(packageFixture(), { generators: PRODUCT_GENERATOR_REGISTRY });
   assert.equal(result.valid, true, result.errors?.join("\n"));
+});
+
+test("registered general table XLSX generator is accepted by package validation", () => {
+  const fixture = packageFixture();
+  fixture.product.generator_id = PRODUCT_GENERATOR_IDS.generalXlsx;
+  fixture.product.generator_version = PRODUCT_GENERATOR_VERSIONS.generalXlsx;
+  fixture.product.output.filename = "general-data-workbook.xlsx";
+  const result = validateProductPackage(fixture, { generators: PRODUCT_GENERATOR_REGISTRY });
+  assert.equal(result.valid, true, result.errors?.join("\\n"));
 });
 
 test("unknown generator versions and formats remain unsupported", () => {
