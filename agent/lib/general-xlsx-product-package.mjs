@@ -113,6 +113,12 @@ export async function createAndVerifyGeneralXlsxProductPackage({
   if (!draftPackage.product.specification || typeof draftPackage.product.specification !== "object" || Array.isArray(draftPackage.product.specification)) {
     return failure("invalid_product_package");
   }
+  // The canonical manifest validator caps every array at 50 items. Keep the
+  // tool contract aligned so a workbook is never generated only to be rejected
+  // later when its specification is persisted.
+  if (!Array.isArray(draftPackage.product.specification.rows) || draftPackage.product.specification.rows.length > 50) {
+    return failure("invalid_product_package", ["product.specification.rows must contain at most 50 rows to fit the canonical manifest limits."]);
+  }
 
   let generated;
   try {
