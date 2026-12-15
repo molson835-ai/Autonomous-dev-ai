@@ -39,9 +39,10 @@ async function createGoalTask(goalId: "ebay-inventory-audit-development" | "eve-
       task_type: "development",
       title: ebay ? "Isolated eBay claim selector fixture" : "Isolated digital-product claim selector fixture",
       goal: "CI-only task claim isolation fixture; no external side effects",
+      // Use the canonical registered paths; digital-product scope requires an exact match.
       approved_scope: ebay
-        ? "Modify and test files only under products/ebay-inventory-audit/."
-        : "Modify and test files only under products/digital-products/.",
+        ? "products/ebay-inventory-audit/"
+        : "products/digital-products/",
       goal_id: goalId,
     }),
   });
