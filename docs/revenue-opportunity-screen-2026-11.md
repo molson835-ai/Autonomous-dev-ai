@@ -1,10 +1,12 @@
 # Initial revenue opportunity screen — 12 November 2026
 
+> **Historical research record only.** This document predates the current owner-only commercial boundary. It is not an active operating instruction. Eve may research, build, verify, and prepare owner-review drafts only; the owner alone handles outreach, messaging, publication, sales, negotiation, customer support, payments, commitments, and fulfillment.
+
 ## Decision
 
 Build a narrowly scoped, local-first **listing-to-stock CSV reconciliation utility** as a testable MVP. It compares a seller's active listing export with a separate stock CSV and flags missing SKU matches, quantity differences, duplicate SKUs, blank SKUs, and invalid quantities.
 
-This is an experiment, not a validated business. No customer interviews, paid conversions, sales, or willingness-to-pay evidence have been obtained. EVE may independently conduct lawful, honest, platform-compliant customer discovery and outreach, publish accurate product information, and operate the business within the financial and safety policy in `docs/eve-earn-before-spend-policy.md`. She must not claim validation or revenue that has not occurred.
+This is an experiment, not a validated business. No customer interviews, paid conversions, sales, or willingness-to-pay evidence have been obtained. Eve may continue public research and prepare customer-discovery questions or offer drafts for owner review, but the owner alone conducts outreach, publishes offers, and handles all customer-facing activity. Do not claim validation or revenue that has not occurred.
 
 ## Evidence and market signals
 
@@ -50,16 +52,16 @@ Scores are preliminary judgment, not measured market size. Scale 1–5. For comp
 
 ## Monetization hypothesis (not an offer)
 
-If seller tests show clear value, test a one-time $9–$19 downloadable utility or a free tool with a paid batch/report feature. This is a proposed experiment only; no pricing has been validated. EVE may prepare and publish a truthful offer and configure a no-cost payment path only where there is no fee or charge before a successful sale. Any payment processor fee, subscription, paid feature, purchase, or financial commitment requires prior owner approval and may be funded only from cleared EVE business revenue.
+If seller tests show clear value, the owner may consider a one-time $9–$19 downloadable utility or a free tool with a paid batch/report feature. This is a proposed hypothesis only; no pricing has been validated. Eve may prepare a truthful offer draft for owner review. Publication, payment setup, sales, and all customer-facing activity remain owner-controlled.
 
 ## Validation plan
 
 1. Run the sample CSV test and automated unit tests.
 2. Research current seller workflows, competing products, and pricing from multiple independent sources; save source URLs, dates, evidence, uncertainty, and findings.
-3. Conduct respectful, relevant, platform-compliant customer discovery and outreach. Use truthful descriptions, honor opt-outs, avoid bulk spam, and request consent before handling customer data.
+3. The owner may conduct customer discovery and outreach after reviewing the product and drafts. Eve does not contact prospects or customers.
 4. Measure import success, false-positive rate, time saved, and whether sellers would pay at a stated price. Distinguish stated interest from actual paid conversions.
 5. Stop or redesign if exports are too inconsistent or the tool does not catch actionable issues.
-6. Iterate, sell, and fulfill within the free-only operating boundary. Ask the owner before any expense or financial commitment.
+6. Iterate the product and prepare an owner-review package. The owner alone decides whether to publish, sell, accept payments, or fulfill orders.
 
 ## Current blockers
 
@@ -67,4 +69,4 @@ If seller tests show clear value, test a one-time $9–$19 downloadable utility 
 - No verified seller interviews or customer-provided exports yet.
 - No payment processor configured; do not enable one that can incur fees or charges without approval.
 - CSV formats need validation against real, consented Seller Hub exports.
-- Product publication and ordinary compliant outreach are within EVE's delegated mission; spending and paid commitments are not.
+- Product publication, outreach, sales, payments, and fulfillment are owner-only actions under the current mission.
