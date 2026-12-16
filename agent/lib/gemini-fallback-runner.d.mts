@@ -14,7 +14,7 @@ export declare function reserveOrRunWithGeminiFallback(options: {
   params: Parameters<LanguageModelV4["doGenerate"]>[0];
   mode: "generate" | "stream";
   onFallback?: () => void;
-  onSecondaryFallback?: (details: { reason: "quota" | "transient" }) => void;
+  onSecondaryFallback?: (details: { reason: "quota" | "transient" | "local_neuron_budget_reached"; estimatedTokens?: number; from?: "cloudflare" | "gemini" }) => void;
 }): Promise<
   | { kind: "primary"; reservationId: string }
   | { kind: "fallback"; provider: "gemini" | "groq"; result: any }
