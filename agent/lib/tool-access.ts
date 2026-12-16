@@ -110,15 +110,11 @@ export function hasExplicitSingleTestTaskLifecycleAuthorization(input: unknown):
   const authorizesLifecycle =
     /\b(?:task\s+)?lifecycle\b/i.test(text) &&
     /\b(?:claim|checkpoint|transition)\b/i.test(text);
-  const exactTestingType =
-    /\btask[_\s-]*type\b[^.!?\n]{0,40}[:\s"]*testing\b/i.test(text);
-  const exactActiveGoalAndPath = [
-    ["ebay-inventory-audit-development", "products/ebay-inventory-audit/"],
-    ["eve-digital-product-pipeline", "products/digital-products/"],
-  ].some(([goalId, projectPath]) =>
-    text.includes(goalId) && text.includes(projectPath)
-  );
-  return authorizesOneTestTask && authorizesLifecycle && exactTestingType && exactActiveGoalAndPath;
+  const exactTestScope =
+    /\btask[_\s-]*type\b[^.!?\n]{0,40}[:\s"]*testing\b/i.test(text) &&
+    /\bproducts\/ebay-inventory-audit\//i.test(text) &&
+    /\bebay-inventory-audit-development\b/i.test(text);
+  return authorizesOneTestTask && authorizesLifecycle && exactTestScope;
 }
 
 export function canUseTaskLifecycleTools(context: ToolAccessContext): boolean {
