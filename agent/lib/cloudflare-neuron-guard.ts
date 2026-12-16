@@ -76,8 +76,10 @@ export function createCloudflareNeuronGuard(fallbackModel?: LanguageModelV4, sec
       onFallback: () => console.warn("EVE_MODEL_FALLBACK", {
         from: MODEL_ID, to: GEMINI_MODEL_ID, reason: "local_neuron_budget_reached",
       }),
-      onSecondaryFallback: ({ reason }) => console.warn("EVE_MODEL_FALLBACK", {
-        from: GEMINI_MODEL_ID, to: GROQ_MODEL_ID, reason,
+      onSecondaryFallback: ({ reason, from }) => console.warn("EVE_MODEL_FALLBACK", {
+        from: from === "cloudflare" ? MODEL_ID : GEMINI_MODEL_ID,
+        to: GROQ_MODEL_ID,
+        reason,
       }),
     });
 

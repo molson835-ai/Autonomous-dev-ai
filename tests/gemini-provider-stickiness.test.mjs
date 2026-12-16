@@ -89,27 +89,41 @@ test("mixed signed Gemini and unsigned tool calls in one user turn fail closed b
   assert.equal(groqCalls, 0);
 });
 
-test("an unsigned tool call prevents cross-provider fallback when Cloudflare reservation is exhausted", async () => {
-  let geminiCalls = 0, groqCalls = 0;
-  await assert.rejects(reserveOrRunWithGeminiFallback({
+test("an unsigned Cloudflare tool-call turn falls directly to bounded Groq when local reservation is exhausted", async () => {
+  let geminiCalls = 0, groqCalls = 0, fallbackLogs = 0;
+  const params = { prompt: [
+    { role: "user", content: "Continue." },
+    unsignedToolCall("cloudflare-call"),
+    toolResult("cloudflare-call"),
+  ] };
+  const groqResult = { text: "continued by groq" };
+  const decision = await reserveOrRunWithGeminiFallback({
     reserve: async () => { throw localBudgetError(); },
     fallbackModel: {
       doGenerate: async () => { geminiCalls++; return {}; },
       doStream: async () => { throw new Error("unexpected stream"); },
     },
     secondaryFallbackModel: {
-      doGenerate: async () => { groqCalls++; return {}; },
+      doGenerate: async received => {
+        groqCalls++;
+        assert.deepEqual(received, params);
+        return groqResult;
+      },
       doStream: async () => { throw new Error("unexpected stream"); },
     },
-    params: { prompt: [
-      { role: "user", content: "Continue." },
-      unsignedToolCall("cloudflare-call"),
-      toolResult("cloudflare-call"),
-    ] },
+    onSecondaryFallback: details => {
+      fallbackLogs++;
+      assert.equal(details.from, "cloudflare");
+      assert.equal(details.reason, "local_neuron_budget_reached");
+      assert.ok(details.estimatedTokens <= 6_000);
+    },
+    params,
     mode: "generate",
-  }), /Provider switching is disabled for the rest of this user turn/);
-  assert.equal(geminiCalls, 0);
-  assert.equal(groqCalls, 0);
+  });
+  assert.deepEqual(decision, { kind: "fallback", provider: "groq", result: groqResult });
+  assert.equal(geminiCalls, 0, "unsigned tool history must never be sent to Gemini");
+  assert.equal(groqCalls, 1);
+  assert.equal(fallbackLogs, 1);
 });
 
 test("an unsigned tool-call turn remains on Cloudflare when its primary reservation succeeds", async () => {

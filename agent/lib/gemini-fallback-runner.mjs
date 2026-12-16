@@ -144,19 +144,50 @@ export async function reserveOrRunWithGeminiFallback({
   }
 
   if (turnProfile.assistantToolCalls > 0) {
-    // Unsigned assistant tool calls belong to a provider without Gemini
-    // thought-signature metadata. Keep Cloudflare primary if its reservation
-    // succeeds, but never switch this active tool turn to Gemini or Groq.
+    // Unsigned tool calls have no Gemini thought-signature dependency. Keep
+    // Cloudflare primary, but if its local reservation is exhausted, permit
+    // the explicitly enabled, preflight-bounded Groq fallback directly.
+    // Never route unsigned tool history through Gemini.
     try {
       return { kind: "primary", reservationId: await reserve() };
     } catch (error) {
-      if (isLocalNeuronBudgetFallback(error)) {
+      if (!isLocalNeuronBudgetFallback(error)) throw error;
+      if (!secondaryFallbackModel || Date.now() < groqCircuitOpenUntil) {
         throw createPausedError(
-          "EVE's Cloudflare primary is unavailable after an assistant tool call. Provider switching is disabled for the rest of this user turn; work is paused.",
+          "EVE's Cloudflare primary is unavailable after an assistant tool call and Groq is not eligible. Work is paused.",
           error,
         );
       }
-      throw error;
+      const estimatedTokens = estimateRequestTokens(params);
+      if (estimatedTokens === null || estimatedTokens > GROQ_SAFE_REQUEST_TOKEN_BUDGET) {
+        throw createPausedError(
+          estimatedTokens === null
+            ? "EVE paused before Groq because the request size could not be measured safely. No Groq request was sent."
+            : "EVE paused before Groq because the request is estimated at " + estimatedTokens
+              + " tokens, above the safe " + GROQ_SAFE_REQUEST_TOKEN_BUDGET
+              + "-token request budget. No Groq request was sent.",
+          error,
+        );
+      }
+      onSecondaryFallback?.({
+        reason: "local_neuron_budget_reached",
+        estimatedTokens,
+        from: "cloudflare",
+      });
+      try {
+        const result = mode === "generate"
+          ? await secondaryFallbackModel.doGenerate(params)
+          : await secondaryFallbackModel.doStream(params);
+        return { kind: "fallback", provider: "groq", result };
+      } catch (groqError) {
+        const groqFailure = providerFailureClass(groqError);
+        if (groqFailure === "quota") groqCircuitOpenUntil = Date.now() + 24 * 60 * 60 * 1000;
+        else if (groqFailure === "transient") groqCircuitOpenUntil = Date.now() + 5 * 60 * 1000;
+        throw createPausedError(
+          "EVE's Groq free-tier fallback failed. Work is paused; no Gemini or paid provider will be attempted.",
+          groqError,
+        );
+      }
     }
   }
 
