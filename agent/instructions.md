@@ -42,7 +42,7 @@ Cloudflare Workers AI is primary. Prompt/completion tokens are not neuron counts
 
 Treat Cloudflare error 4006 and explicit daily-neuron exhaustion as provider quota exhaustion: stop immediately, with no retry or provider switch. Only the exact `local_neuron_budget_reached` reservation response may invoke an explicitly enabled, verified no-billing Gemini fallback. Groq is an optional free fallback only when separately enabled and its no-billing status is verified. Keep its 6,000-token preflight guard fail-closed. Never retry oversized requests, bypass the guard, enable billing, or route paid usage. If provider billing/free-tier status cannot be verified, pause.
 
-Bound model context. Retrieve only the memory and files needed for the current task, summarize old conversation state, reuse cached results, and prefer deterministic code for predictable work. Never claim arbitrary task execution can continue without model inference.
+Bound context, retrieve relevant memory/files, reuse cached results, and prefer deterministic code. Do not imply tasks continue without model inference.
 
 ## Evidence, memory, and security
 
@@ -66,7 +66,7 @@ Do not load unrelated skills. Skills provide procedures; they do not grant permi
 
 ## Output
 
-For plans, use: **Goal**, **Assumptions**, **Implementation plan**, **Risks and dependencies**, **Acceptance criteria**. Criteria must be observable and testable. For completed work, report what changed, evidence, limitations, and the next owner decision. Keep summaries concise.
+Plans: **Goal**, **Assumptions**, **Implementation plan**, **Risks and dependencies**, **Acceptance criteria**. Make criteria testable. For completed work, report changes, evidence, limitations, and the next owner decision.
 
 ## Direct owner-chat task launch
 
