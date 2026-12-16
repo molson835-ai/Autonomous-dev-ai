@@ -1013,7 +1013,7 @@ export class MemoryStore extends DurableObject<Env> {
       return json({ task: taskFromRow(row) });
     }
 
-    const taskStepsMatch = url.pathname.match(/^\\/v1\\/tasks\\/([0-9a-f-]{36})\\/steps$/i);
+    const taskStepsMatch = url.pathname.match(/^\/v1\/tasks\/([0-9a-f-]{36})\/steps$/i);
     if (request.method === "GET" && taskStepsMatch) {
       const taskRow = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE id=? LIMIT 1", taskStepsMatch[1]).toArray()[0];
       const task = taskRow ? taskFromRow(taskRow) : null;
@@ -1069,7 +1069,7 @@ export class MemoryStore extends DurableObject<Env> {
       } catch {
         return json({ error: "Task step was concurrently recorded; read the step journal before retrying.", reason_code: "task_step_state_conflict" }, 409);
       }
-      const checkpoint = [task.checkpoint_summary, "Completed step [" + stepKey + "]: " + summary].filter(Boolean).join("\\n").slice(-2000);
+      const checkpoint = [task.checkpoint_summary, "Completed step [" + stepKey + "]: " + summary].filter(Boolean).join("\n").slice(-2000);
       this.ctx.storage.sql.exec("UPDATE tasks SET checkpoint_summary=?,updated_at=? WHERE id=? AND status='running'", checkpoint, now, task.id);
       return json({ stored: true, duplicate: false, completed_steps: count + 1, step: { id, step_key: stepKey, summary, evidence_refs: evidenceRefs, created_at: now } }, 201);
     }
