@@ -296,3 +296,32 @@ test("single-test authorization accepts the owner's exact production-test wordin
   assert.equal(canUseTaskLifecycleTools(owner), true);
   assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("exactly ONE", "exactly TWO")), false);
 });
+
+
+test("one explicitly authorized digital-product test task exposes only task lifecycle tools during read-only inspection", () => {
+  process.env.OWNER_GITHUB_ID = "341732270";
+  const prompt = [
+    "Repository inspection is read-only. Do not modify files or create commits.",
+    "I explicitly authorize exactly ONE new production test task.",
+    'Task type: "testing" Goal: "eve-digital-product-pipeline" Scope: "eve_digital_product_pipeline" Approved project path: "products/digital-products/"',
+    "Use the normal production task lifecycle and checkpoint operations.",
+    "Do not create additional tasks or enumerate the queue.",
+  ].join("\\n");
+  const owner = {
+    ...base,
+    session: { auth: { current: { authenticator: "github-owner", principalType: "user", principalId: "341732270" } } },
+    turn: { input: prompt },
+  };
+  assert.equal(isExplicitReadOnlyTurn(prompt), true);
+  assert.equal(canUseWriteTools(owner), false);
+  assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt), true);
+  assert.equal(canUseTaskLifecycleTools(owner), true);
+});
+
+test("digital-product lifecycle exception fails closed for mismatched goal/path or missing one-task authorization", () => {
+  const prompt = "I explicitly authorize exactly ONE new production test task. Task type: testing. Goal: eve-digital-product-pipeline. Approved project path: products/digital-products/. Use the task lifecycle and checkpoint operations.";
+  assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("products/digital-products/", "products/ebay-inventory-audit/")), false);
+  assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("eve-digital-product-pipeline", "ebay-inventory-audit-development")), false);
+  assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("exactly ONE", "exactly TWO")), false);
+  assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("Task type: testing", "Task type: research")), false);
+});
