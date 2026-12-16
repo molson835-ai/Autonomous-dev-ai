@@ -331,7 +331,7 @@ test("one explicitly authorized digital-product task proposal exposes proposal c
   process.env.OWNER_GITHUB_ID = "341732270";
   const prompt = [
     "Repository inspection is read-only. Do not modify files or create commits.",
-    "Create a new test task proposal.",
+    "Create a new, separate task proposal for the XLSX acceptance test.",
     'Task type: "testing" Goal: "eve-digital-product-pipeline" Scope: "eve_digital_product_pipeline" Approved project path: "products/digital-products/"',
     "Proposal only; do not claim or execute the task.",
   ].join("\n");
