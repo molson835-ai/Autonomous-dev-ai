@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { canUseWriteTools, canUseTaskLifecycleTools, hasExplicitSingleTestTaskLifecycleAuthorization, getTaskClaimToolAccessDecision, isExplicitReadOnlyTurn, isScheduledOwnerWorkLoop } from "../agent/lib/tool-access.ts";
+import { canUseWriteTools, canUseTaskLifecycleTools, canUseTaskProposalTools, hasExplicitSingleTestTaskLifecycleAuthorization, hasExplicitSingleTestTaskProposalAuthorization, getTaskClaimToolAccessDecision, isExplicitReadOnlyTurn, isScheduledOwnerWorkLoop } from "../agent/lib/tool-access.ts";
 
 process.env.VERCEL_ENV = "production";
 
@@ -296,3 +296,4 @@ test("single-test authorization accepts the owner's exact production-test wordin
   assert.equal(canUseTaskLifecycleTools(owner), true);
   assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("exactly ONE", "exactly TWO")), false);
 });
+

@@ -170,3 +170,30 @@ export function canUseTaskLifecycleTools(context: ToolAccessContext): boolean {
 export function canUseWriteTools(context: ToolAccessContext): boolean {
   return getTaskClaimToolAccessDecision(context).allowed;
 }
+
+
+/**
+ * Permit one explicitly requested task proposal for the exact digital-product
+ * goal/path. This exception grants proposal creation only.
+ */
+export function hasExplicitSingleTestTaskProposalAuthorization(input: unknown): boolean {
+  const text = collectText(input);
+  const oneProposal =
+    /\b(?:create|propose)\b[\s\S]{0,100}\bexactly\s+one\b[\s\S]{0,100}\b(?:new\s+)?(?:test\s+)?task\s+proposal\b/i.test(text) ||
+    /\bexactly\s+one\b[\s\S]{0,100}\b(?:new\s+)?test\s+task\s+proposal\b/i.test(text) ||
+    /\bcreate\s+a\s+new\b[\s\S]{0,100}\btask\s+proposal\b/i.test(text);
+  const testing = /\btask[_\s-]*type\b[^.!?\n]{0,40}[:\s"]*testing\b/i.test(text);
+  const exactGoalAndPath = text.includes("eve-digital-product-pipeline") &&
+    text.includes("products/digital-products/");
+  return oneProposal && testing && exactGoalAndPath;
+}
+
+export function canUseTaskProposalTools(context: ToolAccessContext): boolean {
+  if (canUseWriteTools(context)) return true;
+  if (env.VERCEL_ENV !== "production") return false;
+  const principal = context.session.auth?.current;
+  const ownerId = env.OWNER_GITHUB_ID;
+  const verifiedOwner = principal?.authenticator === "github-owner" &&
+    principal.principalType === "user" && !!ownerId && principal.principalId === ownerId;
+  return verifiedOwner && hasExplicitSingleTestTaskProposalAuthorization(context.turn?.input);
+}
