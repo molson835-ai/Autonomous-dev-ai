@@ -1750,6 +1750,11 @@ describe("durable task step journal", () => {
     const firstBody = await first.json<{ stored: boolean; duplicate: boolean; completed_steps: number; step: { id: string } }>();
     expect(firstBody).toMatchObject({ stored: true, duplicate: false, completed_steps: 1 });
 
+    const recordedDetail = await request(`/v1/tasks/${task.id}`);
+    expect(await recordedDetail.json()).toMatchObject({
+      task: { checkpoint_summary: expect.stringContaining("Completed step [inspect-source]") },
+    });
+
     const checkpointed = await request(`/v1/tasks/${task.id}/transition`, {
       method: "POST",
       body: JSON.stringify({
@@ -1781,7 +1786,7 @@ describe("durable task step journal", () => {
     });
     const detail = await request(`/v1/tasks/${task.id}`);
     expect(await detail.json()).toMatchObject({
-      task: { status: "waiting", step_count: 1, checkpoint_summary: expect.stringContaining("Completed step [inspect-source]") },
+      task: { status: "waiting", step_count: 1, checkpoint_summary: "Persisted step before interruption." },
     });
 
     await request(`/v1/tasks/${task.id}/owner-control`, {
@@ -1803,6 +1808,9 @@ describe("durable task step journal", () => {
       }),
     });
     const { task } = await created.json<{ task: { id: string } }>();
+    expect((await request(`/v1/tasks/${task.id}/approve`, {
+      method: "POST", body: JSON.stringify({ scope_id: "testing" }),
+    }, ownerToken)).status).toBe(200);
     const response = await request(`/v1/tasks/${task.id}/steps`, {
       method: "POST",
       body: JSON.stringify({
