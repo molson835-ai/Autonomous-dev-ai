@@ -105,3 +105,22 @@ test("owner alone controls customer contact and publication; Eve may prepare dra
   assert.equal(EARNED_GROWTH_CAPABILITIES.mayPurchase, false);
   assert.equal(EARNED_GROWTH_CAPABILITIES.mayDeployProduction, false);
 });
+
+
+test("owner handoff uses confirmed identifiers and private workspace sections", async () => {
+  const [runtimeSkill, canonicalSkill] = await Promise.all([
+    readFile(new URL("../agent/skills/earned-growth.md", import.meta.url), "utf8"),
+    readFile(new URL("../skills/earned-growth.md", import.meta.url), "utf8"),
+  ]);
+  assert.equal(runtimeSkill, canonicalSkill);
+  for (const required of [
+    "exact artifact or package ID",
+    "**Artifacts** section",
+    "**Product packages**",
+    "exact draft pull-request URL",
+    "https://autonomous-dev-ai.vercel.app",
+    "Do not invent public artifact URLs",
+    "private Owner Console download is owner-authenticated",
+    "do not present the artifact as linked or downloadable",
+  ]) assert.ok(runtimeSkill.includes(required), "missing owner handoff rule: " + required);
+});
