@@ -42,24 +42,24 @@ function collectText(value: unknown, depth = 0): string {
 export function isExplicitReadOnlyTurn(input: unknown): boolean {
   const text = collectText(input);
   const absoluteReadOnly =
-    /\bread[\s-]?only\b|\bno\s+(?:writes?|writing|mutations?|changes?)\b|\bwithout\s+(?:writing|saving|recording|modifying|changing|persisting)\b/i;
+    /\\bread[\\s-]?only\\b|\\bno\\s+(?:writes?|writing|mutations?|changes?)\\b|\\bwithout\\s+(?:writing|saving|recording|modifying|changing|persisting)\\b/i;
 
   if (absoluteReadOnly.test(text)) return true;
 
   const prohibitedWrite =
-    /\bdo\s+not\s+(?:write|save|record|modify|change|create|persist|delete|overwrite|approve)\b|\bdon['’]t\s+(?:write|save|record|modify|change|create|persist|delete|overwrite|approve)\b/i;
+    /\\bdo\\s+not\\s+(?:write|save|record|modify|change|create|persist|delete|overwrite|approve)\\b|\\bdon['’]t\\s+(?:write|save|record|modify|change|create|persist|delete|overwrite|approve)\\b/i;
 
   return text
-    .split(/(?<=[.!?])\s+|\n+/)
+    .split(/(?<=[.!?])\\s+|\\n+/)
     .some(sentence => {
       if (!prohibitedWrite.test(sentence)) return false;
-      if (/\b(?:another|other|unrelated)\b/i.test(sentence)) return false;
-      if (/\b(?:create|widen|modify|change|delete|approve)\b[^.!?\n]{0,100}\b(?:goals?|scopes?|accounts?)\b/i.test(sentence)) {
+      if (/\\b(?:another|other|unrelated)\\b/i.test(sentence)) return false;
+      if (/\\b(?:create|widen|modify|change|delete|approve)\\b[^.!?\\n]{0,100}\\b(?:goals?|scopes?|accounts?)\\b/i.test(sentence)) {
         return false;
       }
       const scopedExistingRecordProtection =
-        /\b(?:modify|change|delete|overwrite|approve)\b[^.!?\n]{0,100}\bexisting\b/i.test(sentence) &&
-        !/\b(?:write|save|record|create|persist)\b/i.test(sentence);
+        /\\b(?:modify|change|delete|overwrite|approve)\\b[^.!?\\n]{0,100}\\bexisting\\b/i.test(sentence) &&
+        !/\\b(?:write|save|record|create|persist)\\b/i.test(sentence);
       return !scopedExistingRecordProtection;
     });
 }
@@ -99,16 +99,40 @@ export function getTaskClaimToolAccessDecision(context: ToolAccessContext): Tool
 }
 
 /**
- * Permit one explicitly requested task proposal for the exact digital-product
- * goal/path. This exception grants proposal creation only.
+ * One explicitly authorized test task is limited to the eBay project and
+ * grants lifecycle tools only; it never grants general stateful tools.
  */
+export function hasExplicitSingleTestTaskLifecycleAuthorization(input: unknown): boolean {
+  const text = collectText(input);
+  const authorizesOneTestTask =
+    /\\b(?:i\\s+)?(?:explicitly\\s+)?(?:authorize|authorise|authorized|authorised|approve|approved)\\b[\\s\\S]{0,180}\\bexactly\\s+one\\b[\\s\\S]{0,100}(?:\\bnew\\s+)?\\b(?:production\\s+)?test\\s+task\\b/i.test(text);
+  const authorizesLifecycle =
+    /\\b(?:task\\s+)?lifecycle\\b/i.test(text) &&
+    /\\b(?:claim|checkpoint|transition)\\b/i.test(text);
+  const exactTestScope =
+    /\\btask[_\\s-]*type\\b[^.!?\\n]{0,40}[:\\s"]*testing\\b/i.test(text) &&
+    /\\bproducts\\/ebay-inventory-audit\\//i.test(text) &&
+    /\\bebay-inventory-audit-development\\b/i.test(text);
+  return authorizesOneTestTask && authorizesLifecycle && exactTestScope;
+}
+
+export function canUseTaskLifecycleTools(context: ToolAccessContext): boolean {
+  if (canUseWriteTools(context)) return true;
+  if (env.VERCEL_ENV !== "production") return false;
+  const principal = context.session.auth?.current;
+  const ownerId = env.OWNER_GITHUB_ID;
+  const verifiedOwner = principal?.authenticator === "github-owner" &&
+    principal.principalType === "user" && !!ownerId && principal.principalId === ownerId;
+  return verifiedOwner && hasExplicitSingleTestTaskLifecycleAuthorization(context.turn?.input);
+}
+
 export function hasExplicitSingleTestTaskProposalAuthorization(input: unknown): boolean {
   const text = collectText(input);
   const oneProposal =
-    /\b(?:create|propose)\b[\s\S]{0,100}\bexactly\s+one\b[\s\S]{0,100}\b(?:new\s+)?(?:test\s+)?task\s+proposal\b/i.test(text) ||
-    /\bexactly\s+one\b[\s\S]{0,100}\b(?:new\s+)?test\s+task\s+proposal\b/i.test(text) ||
-    /\bcreate\s+a\s+new\b[\s\S]{0,100}\btask\s+proposal\b/i.test(text);
-  const testing = /\btask[_\s-]*type\b[^.!?\n]{0,40}[:\s"]*testing\b/i.test(text);
+    /\\b(?:create|propose)\\b[\\s\\S]{0,100}\\bexactly\\s+one\\b[\\s\\S]{0,100}\\b(?:new\\s+)?(?:test\\s+)?task\\s+proposal\\b/i.test(text) ||
+    /\\bexactly\\s+one\\b[\\s\\S]{0,100}\\b(?:new\\s+)?test\\s+task\\s+proposal\\b/i.test(text) ||
+    /\\bcreate\\s+a\\s+new\\b[\\s\\S]{0,100}\\btask\\s+proposal\\b/i.test(text);
+  const testing = /\\btask[_\\s-]*type\\b[^.!?\\n]{0,40}[:\\s"]*testing\\b/i.test(text);
   const exactGoalAndPath = text.includes("eve-digital-product-pipeline") &&
     text.includes("products/digital-products/");
   return oneProposal && testing && exactGoalAndPath;
