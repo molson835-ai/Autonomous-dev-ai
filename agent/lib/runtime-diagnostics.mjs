@@ -17,6 +17,8 @@ export const SOURCE_DEFINED_TOOL_NAMES = Object.freeze([
   "plan_task_skills",
   "product_workspace_write",
   "propose_tool",
+  "read_task_steps",
+  "record_task_step",
   "report_capability_benchmark",
   "repository_readonly",
   "research_opportunity_evidence",
