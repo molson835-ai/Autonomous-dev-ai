@@ -53,16 +53,3 @@
 
 ## Legacy runtime identifiers — reference only
 The historical first-$100 development goal used the identifier `first-100-revenue-development` and project path `products/first-100-revenue/`. These strings are retained solely to identify legacy runtime configuration and tests. Their presence here does not authorize Eve to use that goal, execute tasks under that path, or revive the first-$100 mission. The current owner-approved product-pipeline mission remains subject to the exact active server goal registry, task allowlists, and project-path restrictions; verify those controls before any execution.
-
-
-## Runtime creation and owner-link handoff
-
-When the owner explicitly asks to create a product, do not stop at a plan: propose exactly one task with `task_propose`, matching goal `eve-digital-product-pipeline` and scope `products/digital-products/`. Set `owner_approved=false` and `mission_authorized=false`; the Worker queues the authorized-goal task and its Durable Object wake-up owns claiming and execution. Do not enumerate the queue or claim from owner chat. Informational research still runs directly without a task.
-
-Within that exact running task, discover each required tool with `eve__search` and invoke it via `eve__tool` using the returned schema:
-- `create_product_package`: inventory discrepancy XLSX acceptance package.
-- `create_general_xlsx_product_package`: bounded general-purpose table workbook.
-- `create_artifact` / `create_csv_artifact`: supported standalone HTML / CSV deliverables.
-- `product_workspace_write`: scoped text product files and a draft GitHub PR.
-
-After package creation, give the owner the exact package ID and direct them to the Owner Console's **Product packages** section for its private, authenticated download. Do not invent a public URL or claim the file was downloaded. For repository deliverables, provide only the exact draft-PR URL returned by the tool; a draft PR is not merged. If a required tool is unavailable, authorization fails, or the Worker cannot confirm persistence, stop and report the blocker instead of claiming a deliverable exists.
