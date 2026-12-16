@@ -99,38 +99,8 @@ export function getTaskClaimToolAccessDecision(context: ToolAccessContext): Tool
 }
 
 /**
- * Permit the verified owner to expose only task-lifecycle tools for exactly
- * one explicitly authorized testing task in one of the two exact active
- * project goal/path pairs. This does not expose general write tools.
- */
-export function hasExplicitSingleTestTaskLifecycleAuthorization(input: unknown): boolean {
-  const text = collectText(input);
-  const authorizesOneTestTask =
-    /\b(?:i\s+)?(?:explicitly\s+)?(?:authorize|authorise|authorized|authorised|approve|approved)\b[\s\S]{0,180}\bexactly\s+one\b[\s\S]{0,100}(?:\bnew\s+)?\b(?:production\s+)?test\s+task\b/i.test(text);
-  const authorizesLifecycle =
-    /\b(?:task\s+)?lifecycle\b/i.test(text) &&
-    /\b(?:claim|checkpoint|transition)\b/i.test(text);
-  const exactTestScope =
-    /\btask[_\s-]*type\b[^.!?\n]{0,40}[:\s"]*testing\b/i.test(text) &&
-    /\bproducts\/ebay-inventory-audit\//i.test(text) &&
-    /\bebay-inventory-audit-development\b/i.test(text);
-  return authorizesOneTestTask && authorizesLifecycle && exactTestScope;
-}
-
-export function canUseTaskLifecycleTools(context: ToolAccessContext): boolean {
-  if (canUseWriteTools(context)) return true;
-  if (env.VERCEL_ENV !== "production") return false;
-  const principal = context.session.auth?.current;
-  const ownerId = env.OWNER_GITHUB_ID;
-  const verifiedOwner = principal?.authenticator === "github-owner" &&
-    principal.principalType === "user" && !!ownerId && principal.principalId === ownerId;
-  return verifiedOwner && hasExplicitSingleTestTaskLifecycleAuthorization(context.turn?.input);
-}
-
-/**
- * Proposal-only exception for a verified owner creating exactly one test
- * proposal in an exact active goal/path. It deliberately does not expose
- * claim, heartbeat, transition, or other stateful lifecycle tools.
+ * Permit one explicitly requested task proposal for the exact digital-product
+ * goal/path. This exception grants proposal creation only.
  */
 export function hasExplicitSingleTestTaskProposalAuthorization(input: unknown): boolean {
   const text = collectText(input);
