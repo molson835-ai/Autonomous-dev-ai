@@ -39,11 +39,6 @@ function collectText(value: unknown, depth = 0): string {
   return "";
 }
 
-/**
- * Fail closed for an explicitly read-only current turn, regardless of caller
- * role. A prohibition scoped to other/another/unrelated resources must not
- * suppress a separately authorized, bounded operation on the named resource.
- */
 export function isExplicitReadOnlyTurn(input: unknown): boolean {
   const text = collectText(input);
   const absoluteReadOnly =
@@ -59,30 +54,16 @@ export function isExplicitReadOnlyTurn(input: unknown): boolean {
     .some(sentence => {
       if (!prohibitedWrite.test(sentence)) return false;
       if (/\b(?:another|other|unrelated)\b/i.test(sentence)) return false;
-
-      // Restrictions on creating/changing goals, scopes, or accounts are not blanket
-      // read-only instructions; they must not hide unrelated authorized tools.
       if (/\b(?:create|widen|modify|change|delete|approve)\b[^.!?\n]{0,100}\b(?:goals?|scopes?|accounts?)\b/i.test(sentence)) {
         return false;
       }
-
-      // "Do not modify existing records" protects prior data but does not
-      // prohibit appending a separately authorized new record. A combined
-      // create-and-protect-existing-records prohibition remains global.
       const scopedExistingRecordProtection =
         /\b(?:modify|change|delete|overwrite|approve)\b[^.!?\n]{0,100}\bexisting\b/i.test(sentence) &&
         !/\b(?:write|save|record|create|persist)\b/i.test(sentence);
-
       return !scopedExistingRecordProtection;
     });
 }
 
-/**
- * Identify only the framework-owned scheduled work loop. This lets read-only
- * queue inspection remain available in owner chat while preventing a schedule
- * from burning its bounded turn repeatedly enumerating tasks instead of
- * claiming exactly one task.
- */
 export function isScheduledOwnerWorkLoop(context: ToolAccessContext): boolean {
   const principal = context.session.auth?.current;
   return context.session.schedule?.definition === "owner-approved-work-loop" &&
@@ -91,10 +72,6 @@ export function isScheduledOwnerWorkLoop(context: ToolAccessContext): boolean {
     principal.principalType === "runtime";
 }
 
-/**
- * Return a bounded, non-sensitive reason for stateful-tool availability.
- * Callers may log this decision without exposing prompt text or principal IDs.
- */
 export function getTaskClaimToolAccessDecision(context: ToolAccessContext): ToolAccessDecision {
   if (isExplicitReadOnlyTurn(context.turn?.input)) {
     return { allowed: false, reason: "explicit_read_only_turn" };
@@ -115,43 +92,35 @@ export function getTaskClaimToolAccessDecision(context: ToolAccessContext): Tool
   if (principal?.principalType === "service") {
     return { allowed: true, reason: "trusted_service" };
   }
-
-  // Schedule metadata alone is not authorization. Require the framework's
-  // exact schedule definition and Eve app principal together.
   if (isScheduledOwnerWorkLoop(context)) {
     return { allowed: true, reason: "scheduled_owner_work_loop" };
   }
-
   return { allowed: false, reason: "unauthorized_principal" };
 }
 
 /**
- * A read-only repository inspection may still need a narrowly authorized
- * task lifecycle to create and run one test. This exception is deliberately
- * limited to the verified owner, one test task, the active eBay project path,
- * and the task lifecycle tools; it never exposes general write tools.
+ * Permit the verified owner to expose only task-lifecycle tools for exactly
+ * one explicitly authorized testing task in one of the two exact active
+ * project goal/path pairs. This does not expose general write tools.
  */
 export function hasExplicitSingleTestTaskLifecycleAuthorization(input: unknown): boolean {
   const text = collectText(input);
-  // Accept natural owner phrasing ("I explicitly authorize exactly ONE new
-  // production test task") without requiring the verb "authorized" or a
-  // rigid ordering of claim/checkpoint words. Scope and one-task limits remain exact.
   const authorizesOneTestTask =
     /\b(?:i\s+)?(?:explicitly\s+)?(?:authorize|authorise|authorized|authorised|approve|approved)\b[\s\S]{0,180}\bexactly\s+one\b[\s\S]{0,100}(?:\bnew\s+)?\b(?:production\s+)?test\s+task\b/i.test(text);
   const authorizesLifecycle =
     /\b(?:task\s+)?lifecycle\b/i.test(text) &&
     /\b(?:claim|checkpoint|transition)\b/i.test(text);
-  const exactTestScope =
-    /\btask[_\s-]*type\b[^.!?\n]{0,40}[:\s"]*testing\b/i.test(text) &&
-    /\bproducts\/ebay-inventory-audit\//i.test(text) &&
-    /\bebay-inventory-audit-development\b/i.test(text);
-  return authorizesOneTestTask && authorizesLifecycle && exactTestScope;
+  const exactTestingType =
+    /\btask[_\s-]*type\b[^.!?\n]{0,40}[:\s"]*testing\b/i.test(text);
+  const exactActiveGoalAndPath = [
+    ["ebay-inventory-audit-development", "products/ebay-inventory-audit/"],
+    ["eve-digital-product-pipeline", "products/digital-products/"],
+  ].some(([goalId, projectPath]) =>
+    text.includes(goalId) && text.includes(projectPath)
+  );
+  return authorizesOneTestTask && authorizesLifecycle && exactTestingType && exactActiveGoalAndPath;
 }
 
-/**
- * Task lifecycle tools may be exposed for one explicitly authorized test
- * without exposing unrelated stateful tools during a read-only inspection.
- */
 export function canUseTaskLifecycleTools(context: ToolAccessContext): boolean {
   if (canUseWriteTools(context)) return true;
   if (env.VERCEL_ENV !== "production") return false;
@@ -162,11 +131,6 @@ export function canUseTaskLifecycleTools(context: ToolAccessContext): boolean {
   return verifiedOwner && hasExplicitSingleTestTaskLifecycleAuthorization(context.turn?.input);
 }
 
-/**
- * Stateful tools are available only to the verified owner, trusted Vercel
- * service calls, or Eve's one explicitly authorized scheduled work loop.
- * The current turn's explicit read-only request always wins.
- */
 export function canUseWriteTools(context: ToolAccessContext): boolean {
   return getTaskClaimToolAccessDecision(context).allowed;
 }
