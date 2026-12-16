@@ -1712,3 +1712,113 @@ describe("owner-only linked retry for failed digital-product tasks", () => {
     expect(await wrongGoal.json()).toMatchObject({ reason_code: "approved_goal_required" });
   });
 });
+
+
+describe("durable task step journal", () => {
+  it("records completed steps once and returns the same record on an identical retry", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2099-02-14T12:00:00.000Z"));
+    const created = await request("/v1/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: `TASK-STEP-JOURNAL-${crypto.randomUUID()}`,
+        task_type: "verification",
+        title: "Durable step journal regression",
+        goal: "Verify idempotent completed-step persistence",
+        approved_scope: "Isolated regression test only",
+      }),
+    });
+    expect(created.status).toBe(201);
+    const { task } = await created.json<{ task: { id: string } }>();
+    expect((await request(`/v1/tasks/${task.id}/approve`, {
+      method: "POST", body: JSON.stringify({ scope_id: "testing" }),
+    }, ownerToken)).status).toBe(200);
+    const claim = await request("/v1/tasks/claim-next", {
+      method: "POST", body: JSON.stringify({ task_id: task.id }),
+    });
+    expect(claim.status).toBe(200);
+    expect((await claim.json()).task).toMatchObject({ id: task.id, status: "running", step_count: 1 });
+
+    const record = {
+      step_key: "inspect-source",
+      idempotency_key: crypto.randomUUID(),
+      summary: "Inspected the source and verified the expected behavior.",
+      evidence_refs: ["commit:abc123"],
+    };
+    const first = await request(`/v1/tasks/${task.id}/steps`, { method: "POST", body: JSON.stringify(record) });
+    expect(first.status).toBe(201);
+    const firstBody = await first.json<{ stored: boolean; duplicate: boolean; completed_steps: number; step: { id: string } }>();
+    expect(firstBody).toMatchObject({ stored: true, duplicate: false, completed_steps: 1 });
+
+    const recordedDetail = await request(`/v1/tasks/${task.id}`);
+    expect(await recordedDetail.json()).toMatchObject({
+      task: { checkpoint_summary: expect.stringContaining("Completed step [inspect-source]") },
+    });
+
+    const checkpointed = await request(`/v1/tasks/${task.id}/transition`, {
+      method: "POST",
+      body: JSON.stringify({
+        status: "waiting",
+        checkpoint_summary: "Persisted step before interruption.",
+        next_run_at: new Date(Date.now() + 60_000).toISOString(),
+      }),
+    });
+    expect(checkpointed.status).toBe(200);
+
+    const retry = await request(`/v1/tasks/${task.id}/steps`, { method: "POST", body: JSON.stringify(record) });
+    expect(retry.status).toBe(200);
+    const retryBody = await retry.json();
+    expect(retryBody).toMatchObject({ stored: true, duplicate: true, completed_steps: 1, step: { id: firstBody.step.id } });
+
+    const conflict = await request(`/v1/tasks/${task.id}/steps`, {
+      method: "POST",
+      body: JSON.stringify({ ...record, summary: "Different content must not overwrite a completed step." }),
+    });
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toMatchObject({ reason_code: "task_step_idempotency_conflict" });
+
+    const journal = await request(`/v1/tasks/${task.id}/steps`);
+    expect(journal.status).toBe(200);
+    expect(await journal.json()).toMatchObject({
+      task_id: task.id,
+      completed_steps: 1,
+      steps: [{ id: firstBody.step.id, step_key: "inspect-source", summary: record.summary, evidence_refs: ["commit:abc123"] }],
+    });
+    const detail = await request(`/v1/tasks/${task.id}`);
+    expect(await detail.json()).toMatchObject({
+      task: { status: "waiting", step_count: 1, checkpoint_summary: "Persisted step before interruption." },
+    });
+
+    await request(`/v1/tasks/${task.id}/owner-control`, {
+      method: "POST", body: JSON.stringify({ action: "pause" }),
+    }, ownerToken);
+  });
+
+  it("rejects step writes for tasks that are not actively running", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2099-02-15T12:00:00.000Z"));
+    const created = await request("/v1/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: `TASK-STEP-NOT-RUNNING-${crypto.randomUUID()}`,
+        task_type: "verification",
+        title: "Non-running task step rejection",
+        goal: "Verify step journal write authorization",
+        approved_scope: "Isolated regression test only",
+      }),
+    });
+    const { task } = await created.json<{ task: { id: string } }>();
+    expect((await request(`/v1/tasks/${task.id}/approve`, {
+      method: "POST", body: JSON.stringify({ scope_id: "testing" }),
+    }, ownerToken)).status).toBe(200);
+    const response = await request(`/v1/tasks/${task.id}/steps`, {
+      method: "POST",
+      body: JSON.stringify({
+        step_key: "must-not-write",
+        idempotency_key: crypto.randomUUID(),
+        summary: "A proposed task cannot record a completed step.",
+      }),
+    });
+    expect(response.status).toBe(409);
+  });
+});

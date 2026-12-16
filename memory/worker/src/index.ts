@@ -154,6 +154,8 @@ export class MemoryStore extends DurableObject<Env> {
       ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS tavily_credit_monthly (month TEXT PRIMARY KEY, used_credits REAL NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)");
       ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS tavily_credit_reservations (id TEXT PRIMARY KEY, month TEXT NOT NULL, reserved_credits REAL NOT NULL, created_at TEXT NOT NULL)");
       ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS tavily_credit_reservations_month ON tavily_credit_reservations(month)");
+      ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS task_steps (id TEXT PRIMARY KEY, task_id TEXT NOT NULL, step_key TEXT NOT NULL, idempotency_key TEXT NOT NULL, summary TEXT NOT NULL, evidence_refs TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, UNIQUE(task_id, step_key), UNIQUE(task_id, idempotency_key))");
+      ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS task_steps_task_created ON task_steps(task_id, created_at)");
       ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS tasks_status_created ON tasks(status, created_at)");
       ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS task_wakeup_attempts (operation_id TEXT PRIMARY KEY, task_id TEXT NOT NULL, next_run_at TEXT NOT NULL, attempted_at TEXT NOT NULL)");
       ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS task_wakeup_attempts_task ON task_wakeup_attempts(task_id, next_run_at)");
@@ -1009,6 +1011,70 @@ export class MemoryStore extends DurableObject<Env> {
       const row = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE id=? LIMIT 1", taskDetailMatch[1]).toArray()[0];
       if (!row) return json({ error: "Task not found." }, 404);
       return json({ task: taskFromRow(row) });
+    }
+
+    const taskStepsMatch = url.pathname.match(/^\/v1\/tasks\/([0-9a-f-]{36})\/steps$/i);
+    if (request.method === "GET" && taskStepsMatch) {
+      const taskRow = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE id=? LIMIT 1", taskStepsMatch[1]).toArray()[0];
+      const task = taskRow ? taskFromRow(taskRow) : null;
+      if (!task) return json({ error: "Task not found." }, 404);
+      if (!isTaskAuthorized(task) || task.mission_authorized) return json({ error: "Task is not authorized for step inspection." }, 403);
+      const steps = this.ctx.storage.sql.exec<{ id: string; step_key: string; summary: string; evidence_refs: string; created_at: string }>(
+        "SELECT id,step_key,summary,evidence_refs,created_at FROM task_steps WHERE task_id=? ORDER BY created_at ASC, step_key ASC", task.id
+      ).toArray().map(step => {
+        let evidenceRefs: string[] = [];
+        try { const parsed: unknown = JSON.parse(step.evidence_refs); if (Array.isArray(parsed) && parsed.every(item => typeof item === "string")) evidenceRefs = parsed; } catch { /* Fail closed on malformed evidence metadata. */ }
+        return { ...step, evidence_refs: evidenceRefs };
+      });
+      return json({ task_id: task.id, completed_steps: steps.length, steps });
+    }
+
+    if (request.method === "POST" && taskStepsMatch) {
+      const body = await readBody(request, 8_000);
+      if (!body || Object.keys(body).some(key => !["step_key","idempotency_key","summary","evidence_refs"].includes(key)) ||
+          !isSafeMemoryText(body.step_key, 120) ||
+          typeof body.idempotency_key !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.idempotency_key) ||
+          !isSafeMemoryText(body.summary, 2000) ||
+          (body.evidence_refs !== undefined && (!Array.isArray(body.evidence_refs) || body.evidence_refs.length > 10 || !body.evidence_refs.every(item => typeof item === "string" && isSafeMemoryText(item, 500))))) {
+        return json({ error: "Invalid task step record." }, 400);
+      }
+      const taskRow = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE id=? LIMIT 1", taskStepsMatch[1]).toArray()[0];
+      const task = taskRow ? taskFromRow(taskRow) : null;
+      if (!task) return json({ error: "Task not found." }, 404);
+      if (!isTaskAuthorized(task) || task.mission_authorized) {
+        return json({ error: "Task is not authorized for step recording." }, 403);
+      }
+      const stepKey = String(body.step_key).trim();
+      const summary = String(body.summary).trim();
+      const evidenceRefs = (body.evidence_refs ?? []) as string[];
+      const evidenceJson = JSON.stringify(evidenceRefs);
+      const existing = this.ctx.storage.sql.exec<{ id: string; step_key: string; idempotency_key: string; summary: string; evidence_refs: string; created_at: string }>(
+        "SELECT * FROM task_steps WHERE task_id=? AND (step_key=? OR idempotency_key=?) LIMIT 1", task.id, stepKey, body.idempotency_key
+      ).toArray()[0];
+      if (existing) {
+        if (existing.step_key !== stepKey || existing.idempotency_key !== body.idempotency_key ||
+            existing.summary !== summary || existing.evidence_refs !== evidenceJson) {
+          return json({ error: "Task step key or idempotency key was already used for different content.", reason_code: "task_step_idempotency_conflict" }, 409);
+        }
+        return json({ stored: true, duplicate: true, completed_steps: this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM task_steps WHERE task_id=?", task.id).one().count, step: { ...existing, evidence_refs: evidenceRefs } });
+      }
+      if (task.status !== "running") {
+        return json({ error: "Only an actively running authorized task can record a new completed step." }, 409);
+      }
+      const count = this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM task_steps WHERE task_id=?", task.id).one().count;
+      if (count >= task.max_steps) return json({ error: "Task completed-step journal limit reached; owner review is required.", reason_code: "task_step_journal_limit_reached" }, 409);
+      const id = crypto.randomUUID();
+      try {
+        this.ctx.storage.sql.exec(
+          "INSERT INTO task_steps (id,task_id,step_key,idempotency_key,summary,evidence_refs,created_at) VALUES (?,?,?,?,?,?,?)",
+          id, task.id, stepKey, body.idempotency_key, summary, evidenceJson, now
+        );
+      } catch {
+        return json({ error: "Task step was concurrently recorded; read the step journal before retrying.", reason_code: "task_step_state_conflict" }, 409);
+      }
+      const checkpoint = [task.checkpoint_summary, "Completed step [" + stepKey + "]: " + summary].filter(Boolean).join("\n").slice(-2000);
+      this.ctx.storage.sql.exec("UPDATE tasks SET checkpoint_summary=?,updated_at=? WHERE id=? AND status='running'", checkpoint, now, task.id);
+      return json({ stored: true, duplicate: false, completed_steps: count + 1, step: { id, step_key: stepKey, summary, evidence_refs: evidenceRefs, created_at: now } }, 201);
     }
 
     const heartbeatMatch = url.pathname.match(/^\/v1\/tasks\/([0-9a-f-]{36})\/heartbeat$/i);
