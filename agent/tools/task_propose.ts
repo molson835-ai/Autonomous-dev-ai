@@ -2,7 +2,7 @@ import { defineDynamic, defineTool } from "eve/tools";
 import { z } from "zod";
 import { memoryRequest } from "../lib/memory-client";
 import { assertProductionTaskRuntime } from "../lib/task-runtime.mjs";
-import { canUseTaskProposalTools } from "../lib/tool-access";
+import { canUseTaskLifecycleTools } from "../lib/tool-access";
 
 const tool = defineTool({
   deferred: true,
@@ -22,4 +22,4 @@ description:
   },
 });
 
-export default defineDynamic(ctx => canUseTaskProposalTools(ctx) ? tool : null);
+export default defineDynamic(ctx => canUseTaskLifecycleTools(ctx) ? tool : null);
