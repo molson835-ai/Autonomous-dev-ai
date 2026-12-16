@@ -131,6 +131,32 @@ export function canUseTaskLifecycleTools(context: ToolAccessContext): boolean {
   return verifiedOwner && hasExplicitSingleTestTaskLifecycleAuthorization(context.turn?.input);
 }
 
+/**
+ * Proposal-only exception for a verified owner creating exactly one test
+ * proposal in an exact active goal/path. It deliberately does not expose
+ * claim, heartbeat, transition, or other stateful lifecycle tools.
+ */
+export function hasExplicitSingleTestTaskProposalAuthorization(input: unknown): boolean {
+  const text = collectText(input);
+  const oneProposal =
+    /\\b(?:create|propose)\\b[\\s\\S]{0,100}\\bexactly\\s+one\\b[\\s\\S]{0,100}\\b(?:new\\s+)?(?:test\\s+)?task\\s+proposal\\b/i.test(text) ||
+    /\\bexactly\\s+one\\b[\\s\\S]{0,100}\\b(?:new\\s+)?test\\s+task\\s+proposal\\b/i.test(text);
+  const testing = /\\btask[_\\s-]*type\\b[^.!?\\n]{0,40}[:\\s"]*testing\\b/i.test(text);
+  const exactGoalAndPath = text.includes("eve-digital-product-pipeline") &&
+    text.includes("products/digital-products/");
+  return oneProposal && testing && exactGoalAndPath;
+}
+
+export function canUseTaskProposalTools(context: ToolAccessContext): boolean {
+  if (canUseWriteTools(context)) return true;
+  if (env.VERCEL_ENV !== "production") return false;
+  const principal = context.session.auth?.current;
+  const ownerId = env.OWNER_GITHUB_ID;
+  const verifiedOwner = principal?.authenticator === "github-owner" &&
+    principal.principalType === "user" && !!ownerId && principal.principalId === ownerId;
+  return verifiedOwner && hasExplicitSingleTestTaskProposalAuthorization(context.turn?.input);
+}
+
 export function canUseWriteTools(context: ToolAccessContext): boolean {
   return getTaskClaimToolAccessDecision(context).allowed;
 }
