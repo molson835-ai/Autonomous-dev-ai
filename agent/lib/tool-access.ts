@@ -139,9 +139,9 @@ export function canUseTaskLifecycleTools(context: ToolAccessContext): boolean {
 export function hasExplicitSingleTestTaskProposalAuthorization(input: unknown): boolean {
   const text = collectText(input);
   const oneProposal =
-    /\\b(?:create|propose)\\b[\\s\\S]{0,100}\\bexactly\\s+one\\b[\\s\\S]{0,100}\\b(?:new\\s+)?(?:test\\s+)?task\\s+proposal\\b/i.test(text) ||
-    /\\bexactly\\s+one\\b[\\s\\S]{0,100}\\b(?:new\\s+)?test\\s+task\\s+proposal\\b/i.test(text);
-  const testing = /\\btask[_\\s-]*type\\b[^.!?\\n]{0,40}[:\\s"]*testing\\b/i.test(text);
+    /\b(?:create|propose)\b[\s\S]{0,100}\bexactly\s+one\b[\s\S]{0,100}\b(?:new\s+)?(?:test\s+)?task\s+proposal\b/i.test(text) ||
+    /\bexactly\s+one\b[\s\S]{0,100}\b(?:new\s+)?test\s+task\s+proposal\b/i.test(text);
+  const testing = /\btask[_\s-]*type\b[^.!?\n]{0,40}[:\s"]*testing\b/i.test(text);
   const exactGoalAndPath = text.includes("eve-digital-product-pipeline") &&
     text.includes("products/digital-products/");
   return oneProposal && testing && exactGoalAndPath;
