@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { canUseWriteTools, canUseTaskLifecycleTools, hasExplicitSingleTestTaskLifecycleAuthorization, getTaskClaimToolAccessDecision, isExplicitReadOnlyTurn, isScheduledOwnerWorkLoop } from "../agent/lib/tool-access.ts";
+import { canUseWriteTools, canUseTaskLifecycleTools, canUseTaskProposalTools, hasExplicitSingleTestTaskLifecycleAuthorization, hasExplicitSingleTestTaskProposalAuthorization, getTaskClaimToolAccessDecision, isExplicitReadOnlyTurn, isScheduledOwnerWorkLoop } from "../agent/lib/tool-access.ts";
 
 process.env.VERCEL_ENV = "production";
 
@@ -324,4 +324,33 @@ test("digital-product lifecycle exception fails closed for mismatched goal/path 
   assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("eve-digital-product-pipeline", "ebay-inventory-audit-development")), false);
   assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("exactly ONE", "exactly TWO")), false);
   assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("Task type: testing", "Task type: research")), false);
+});
+
+
+test("one explicitly authorized digital-product task proposal exposes proposal creation only", () => {
+  process.env.OWNER_GITHUB_ID = "341732270";
+  const prompt = [
+    "Repository inspection is read-only. Do not modify files or create commits.",
+    "Create exactly one new test task proposal.",
+    'Task type: "testing" Goal: "eve-digital-product-pipeline" Scope: "eve_digital_product_pipeline" Approved project path: "products/digital-products/"',
+    "Proposal only; do not claim or execute the task.",
+  ].join("\n");
+  const owner = {
+    ...base,
+    session: { auth: { current: { authenticator: "github-owner", principalType: "user", principalId: "341732270" } } },
+    turn: { input: prompt },
+  };
+  assert.equal(isExplicitReadOnlyTurn(prompt), true);
+  assert.equal(canUseWriteTools(owner), false);
+  assert.equal(hasExplicitSingleTestTaskProposalAuthorization(prompt), true);
+  assert.equal(canUseTaskProposalTools(owner), true);
+  assert.equal(canUseTaskLifecycleTools(owner), false);
+});
+
+test("digital-product proposal exception rejects mismatched goal/path, broad task count, or non-testing type", () => {
+  const prompt = "Create exactly one new test task proposal. Task type: testing. Goal: eve-digital-product-pipeline. Approved project path: products/digital-products/.";
+  assert.equal(hasExplicitSingleTestTaskProposalAuthorization(prompt.replace("products/digital-products/", "products/ebay-inventory-audit/")), false);
+  assert.equal(hasExplicitSingleTestTaskProposalAuthorization(prompt.replace("eve-digital-product-pipeline", "ebay-inventory-audit-development")), false);
+  assert.equal(hasExplicitSingleTestTaskProposalAuthorization(prompt.replace("exactly one", "several")), false);
+  assert.equal(hasExplicitSingleTestTaskProposalAuthorization(prompt.replace("Task type: testing", "Task type: research")), false);
 });
