@@ -1041,8 +1041,8 @@ export class MemoryStore extends DurableObject<Env> {
       const taskRow = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE id=? LIMIT 1", taskStepsMatch[1]).toArray()[0];
       const task = taskRow ? taskFromRow(taskRow) : null;
       if (!task) return json({ error: "Task not found." }, 404);
-      if (task.status !== "running" || !isTaskAuthorized(task) || task.mission_authorized) {
-        return json({ error: "Only an actively running authorized task can record a completed step." }, 409);
+      if (!isTaskAuthorized(task) || task.mission_authorized) {
+        return json({ error: "Task is not authorized for step recording." }, 403);
       }
       const stepKey = String(body.step_key).trim();
       const summary = String(body.summary).trim();
@@ -1057,6 +1057,9 @@ export class MemoryStore extends DurableObject<Env> {
           return json({ error: "Task step key or idempotency key was already used for different content.", reason_code: "task_step_idempotency_conflict" }, 409);
         }
         return json({ stored: true, duplicate: true, completed_steps: this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM task_steps WHERE task_id=?", task.id).one().count, step: { ...existing, evidence_refs: evidenceRefs } });
+      }
+      if (task.status !== "running") {
+        return json({ error: "Only an actively running authorized task can record a new completed step." }, 409);
       }
       const count = this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM task_steps WHERE task_id=?", task.id).one().count;
       if (count >= task.max_steps) return json({ error: "Task completed-step journal limit reached; owner review is required.", reason_code: "task_step_journal_limit_reached" }, 409);
