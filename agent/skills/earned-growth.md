@@ -53,3 +53,12 @@
 
 ## Legacy runtime identifiers — reference only
 The historical first-$100 development goal used the identifier `first-100-revenue-development` and project path `products/first-100-revenue/`. These strings are retained solely to identify legacy runtime configuration and tests. Their presence here does not authorize Eve to use that goal, execute tasks under that path, or revive the first-$100 mission. The current owner-approved product-pipeline mission remains subject to the exact active server goal registry, task allowlists, and project-path restrictions; verify those controls before any execution.
+
+
+## Owner handoff and private links
+
+- After a creation tool confirms persistence, return the exact artifact or package ID and its returned SHA-256 when available. Never fabricate either value.
+- For a stored HTML/CSV artifact, direct the owner to the production Eve workspace and its **Artifacts** section. For an XLSX product package, direct the owner to **Product packages** for review and private download; include the exact package ID so the owner can find the record.
+- For a repository deliverable, return only the exact draft pull-request URL supplied by the repository tool and label it as a draft. Never imply it is merged or deployed.
+- Use the production workspace link only as an entry point: https://autonomous-dev-ai.vercel.app. Do not invent public artifact URLs, direct-download URLs, or deep links. A private Owner Console download is owner-authenticated and must be initiated by the owner.
+- If persistence, package read-back, digest verification, or a tool-returned identifier is missing, report the exact limitation and do not present the artifact as linked or downloadable.
