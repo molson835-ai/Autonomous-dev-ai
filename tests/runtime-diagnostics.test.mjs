@@ -19,7 +19,7 @@ test("latest user message excludes prior read-only instructions", () => {
 });
 
 test("source inventory is explicit and contains unique tool names", () => {
-  assert.equal(SOURCE_DEFINED_TOOL_NAMES.length, 35);
+  assert.equal(SOURCE_DEFINED_TOOL_NAMES.length, 36);
   assert.equal(new Set(SOURCE_DEFINED_TOOL_NAMES).size, SOURCE_DEFINED_TOOL_NAMES.length);
   assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("runtime_diagnostics"));
   assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("get_artifact"));
@@ -29,6 +29,7 @@ test("source inventory is explicit and contains unique tool names", () => {
   assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("repository_readonly"));
   assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("ebay_project_write"));
   assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("product_workspace_write"));
+  assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("task_queue_status"));
 });
 
 test("source inventory exactly matches the tool modules in agent/tools", async () => {
@@ -93,10 +94,11 @@ test("read-only sessions report gated tools withheld and never claim runtime enu
   assert.ok(result.permissions.dynamicallyGatedTools.every(item => item.status === "withheld-by-gate"));
   assert.equal(result.inventory.effectiveRuntimeToolManifest, "unavailable-through-documented-ToolContext");
   assert.equal(result.integrations.status, "not-tested");
-  assert.equal(DYNAMICALLY_GATED_TOOL_NAMES.length, 14);
+  assert.equal(DYNAMICALLY_GATED_TOOL_NAMES.length, 15);
   assert.ok(DYNAMICALLY_GATED_TOOL_NAMES.includes("ebay_project_write"));
   assert.ok(DYNAMICALLY_GATED_TOOL_NAMES.includes("product_workspace_write"));
   assert.ok(DYNAMICALLY_GATED_TOOL_NAMES.includes("create_product_package"));
   assert.ok(DYNAMICALLY_GATED_TOOL_NAMES.includes("create_general_xlsx_product_package"));
   assert.ok(DYNAMICALLY_GATED_TOOL_NAMES.includes("create_svg_poster_collection_package"));
+  assert.ok(DYNAMICALLY_GATED_TOOL_NAMES.includes("task_queue_status"));
 });

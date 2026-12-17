@@ -33,6 +33,7 @@ export const SOURCE_DEFINED_TOOL_NAMES = Object.freeze([
   "task_heartbeat",
   "task_list",
   "task_propose",
+  "task_queue_status",
   "task_transition",
 ]);
 
@@ -58,6 +59,7 @@ export const DYNAMICALLY_GATED_TOOL_NAMES = Object.freeze([
   "task_claim_next",
   "task_heartbeat",
   "task_propose",
+  "task_queue_status",
   "task_transition",
 ]);
 
