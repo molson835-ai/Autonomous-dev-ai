@@ -84,6 +84,6 @@ test("manual task execution resumes from step journal and uses persistent memory
   assert.match(manualPrompt, /stable step_key and UUID idempotency_key/);
   assert.match(manualPrompt, /if the journal is unavailable or conflicts, pause/);
   assert.match(manualPrompt, /If the journal write still fails or the tool is unavailable, pause/);
-  assert.match(instructions, /record it once with `record_task_step`/);
+  assert.match(instructions, /record it with `record_task_step`/);
   assert.match(instructions, /Recall relevant approved context via `memory_recall`/);
 });
