@@ -9,7 +9,8 @@ const names = [
   "revenue-mission",
   "software-delivery",
   "toolsmith",
-  "seller-operations"
+  "seller-operations",
+  "specialist-delegation"
 ];
 
 test("production-root skill assets mirror the source skill library", async () => {
