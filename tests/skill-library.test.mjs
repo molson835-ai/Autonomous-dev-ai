@@ -25,7 +25,7 @@ test("specialist delegation skill is bundled and loadable on demand", async () =
   const result = await loadSkill("specialist-delegation");
   assert.equal(result.status, "loaded");
   assert.match(result.content, /six declared local specialists/);
-  assert.match(result.content, /same guarded direct Cloudflare Workers AI model/);
+  assert.match(result.content, /shared direct Cloudflare Workers AI model/);
 });
 
 test("unknown identifiers and path traversal do not access files", async () => {
