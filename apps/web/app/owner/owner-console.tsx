@@ -616,17 +616,24 @@ export default function OwnerConsole() {
         throw new Error(reason);
       }
       const blob = await response.blob();
-      if (blob.size === 0) throw new Error("The verified workbook download was empty.");
+      if (blob.size === 0) throw new Error("The verified product download was empty.");
+      const digest = response.headers.get("x-eve-output-sha256");
+      if (!digest || !/^[a-f0-9]{64}$/.test(digest)) throw new Error("The owner download did not include a valid SHA-256 header.");
+      if (!globalThis.crypto?.subtle) throw new Error("This browser cannot independently verify the downloaded file checksum.");
+      const actualDigest = Array.from(new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", await blob.arrayBuffer())))
+        .map(byte => byte.toString(16).padStart(2, "0")).join("");
+      if (actualDigest !== digest) throw new Error("Downloaded file SHA-256 did not match the verified package. The file was not saved.");
+      const disposition = response.headers.get("content-disposition") ?? "";
+      const filename = disposition.match(/filename="([a-zA-Z0-9._-]+)"/)?.[1] ?? ("product-package-" + id + ".bin");
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "inventory-discrepancy-report.xlsx";
+      link.download = filename;
       document.body.appendChild(link);
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      const digest = response.headers.get("x-eve-output-sha256");
-      setMessage("Private owner workbook download started and digest-verified." + (digest ? " SHA-256: " + digest : ""));
+      setMessage("Private owner download started after browser SHA-256 verification: " + filename + " · " + digest);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not download the product package.");
     } finally {
@@ -1090,7 +1097,7 @@ export default function OwnerConsole() {
               <h2 className="text-xl font-semibold">Product packages</h2>
               <span className="text-sm text-muted-foreground">{productPackages.length} stored</span>
             </div>
-            <p className="text-sm text-muted-foreground">Private owner review of Eve-generated product manifests. XLSX downloads are regenerated and independently verified against the stored digest. Draft downloads are previews for you only; they are not publication approval.</p>
+            <p className="text-sm text-muted-foreground">Private owner review of Eve-generated product manifests. Registered XLSX and ZIP downloads are regenerated and independently verified against the stored digest; the browser checks the downloaded bytes again before saving. Draft downloads are private previews for you only, not publication approval.</p>
             {!productPackageStoreAvailable && <p role="status" className="rounded-lg border bg-muted p-3 text-sm">Product-package metadata is unavailable from the Worker. No package action was performed; verify the matching Worker deployment before relying on this section.</p>}
             {productPackages.length === 0 && <p className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">No product packages have been saved yet.</p>}
             {productPackages.map(item => (
