@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createInventoryWorkbook } from "../../../../../../../../agent/lib/inventory-workbook-generator.mjs";
 import { createGeneralXlsxWorkbook } from "../../../../../../../../agent/lib/general-xlsx-workbook-generator.mjs";
+import { createSvgPosterCollectionZip } from "../../../../../../../../agent/lib/svg-poster-collection-generator.mjs";
 import { OWNER_SESSION_COOKIE, getVerifiedOwnerLogin, isSameOriginRequest } from "@/lib/owner-github";
 import { prepareProductPackageDownload } from "@/lib/product-package-download.mjs";
 
@@ -56,7 +57,9 @@ export async function POST(
       ? createGeneralXlsxWorkbook
       : pkg?.product?.generator_id === "xlsx-inventory-checker"
         ? createInventoryWorkbook
-        : undefined;
+        : pkg?.product?.generator_id === "svg-poster-collection"
+          ? createSvgPosterCollectionZip
+          : undefined;
     const result = await prepareProductPackageDownload(pkg, generate);
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status, headers: { "cache-control": "no-store" } });
