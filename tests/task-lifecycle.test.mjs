@@ -279,7 +279,7 @@ test("Worker wake-up and claim SQL use the exact digital-product workspace allow
   const worker = await readFile(new URL("../memory/worker/src/index.ts", import.meta.url), "utf8");
   const predicates = [...worker.matchAll(/task_type IN \(([^)]*)\) AND (?:t\.)?approved_scope LIKE '%products\/digital-products\/%'/g)];
   const expected = "'research','planning','development','testing','documentation','maintenance'";
-  assert.equal(predicates.length, 6);
+  assert.equal(predicates.length, 8);
   for (const [, allowed] of predicates) assert.equal(allowed, expected);
 });
 

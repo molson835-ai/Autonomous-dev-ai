@@ -56,7 +56,15 @@ const SKILLS = Object.freeze({
     capabilities: ["marketplace-research", "inventory-accuracy", "unit-economics", "listing-drafts", "fulfillment-planning"],
     prerequisites: ["earned-growth"],
     benchmarkTasks: ["Prepare a draft listing and transparent per-unit margin model that distinguishes sold evidence from active asking prices."]
-  }
+  },
+  "specialist-delegation": {
+    file: "specialist-delegation.md",
+    category: "planning-and-delivery",
+    description: "Select and use Eve's six guarded native specialists without unnecessary inference or widening authority.",
+    capabilities: ["specialist-selection", "delegation", "research", "quality-review", "resource-efficiency"],
+    prerequisites: ["planning-output"],
+    benchmarkTasks: ["Choose at most one useful specialist for a bounded task, provide only necessary non-sensitive context, and retain root ownership of authorization and verification."]
+  },
 });
 
 export function listSkills({ category, capability } = {}) {

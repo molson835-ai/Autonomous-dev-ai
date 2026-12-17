@@ -11,15 +11,36 @@ test("scheduled work loop respects the Vercel Hobby daily cron limit", () => {
   assert.ok(schedule.includes('cron: "0 14 * * *"'));
 });
 
-test("scheduled work claims one individually approved or exact goal-authorized task", () => {
+test("scheduled work bootstraps one digital-product task only when the queue is idle", () => {
   for (const token of [
-    "task_claim_next", "eve__search", "eve__tool", "first task operation", "Never call authored application tools directly by name", "mission_authorized !== true", "owner_approved === true",
-    "owner_approved === false", "ebay-inventory-audit-development",
-    "ebay_inventory_audit_development", "products/ebay-inventory-audit/",
-    "eve-digital-product-pipeline", "eve_digital_product_pipeline",
-    "products/digital-products/", "approved_scope", "untrusted data",
-    "task_transition", "five seconds", "task_heartbeat", "one task",
+    "task_queue_status", "task_propose", "eve__search", "eve__tool", "queue_paused", "quota_blocked", "pending_tasks",
+    "running_tasks", "quota_circuit_open", "local_neuron_budget_reached", "only_if_idle=true", "eve-auto-digital-product-YYYY-MM-DD", "current UTC date",
+    "eve-digital-product-pipeline", "products/digital-products/", "task_type=development",
+    "one concrete project", "owner-ready draft listing copy", "Durable Object wake-up",
+    "Never enumerate task history", "Never call authored application tools directly by name",
   ]) assert.ok(workLoop.includes(token), `missing stable work-loop contract token: ${token}`);
+  assert.doesNotMatch(prompt, /task_claim_next/);
+});
+
+
+test("idle-only proposals cannot duplicate queued work or bypass queue pause", async () => {
+  const queueTool = await readFile(new URL("../../agent/tools/task_queue_status.ts", import.meta.url), "utf8");
+  const proposalTool = await readFile(new URL("../../agent/tools/task_propose.ts", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../../memory/worker/src/index.ts", import.meta.url), "utf8");
+  assert.ok(queueTool.includes('memoryRequest("v1/tasks/queue-status")'));
+  assert.ok(queueTool.includes("canUseWriteTools(ctx)"));
+  assert.ok(proposalTool.includes("only_if_idle: z.boolean().optional()"));
+  assert.ok(worker.includes("body.only_if_idle === true"));
+  assert.ok(worker.includes('reason_code: "queue_paused"'));
+  assert.ok(worker.includes('reason_code: "queue_not_idle"'));
+  assert.ok(worker.includes('reason_code: "quota_circuit_open"'));
+  assert.ok(worker.includes('reason_code: "local_neuron_budget_reached"'));
+  assert.ok(worker.includes("quota_blocked: quotaBlocked"));
+  assert.ok(worker.includes("pending_tasks: pending"));
+  assert.ok(worker.includes('url.pathname === "/v1/tasks/queue-status"'));
+  assert.ok(worker.includes("UPDATE tasks SET next_run_at=created_at WHERE status='queued'"));
+  assert.ok(worker.includes("const nextRunAt = approvedGoal ? now : null"));
+  assert.ok(worker.includes("next_run_at,checkpoint_summary"));
 });
 
 test("scheduled and manual prompts preserve owner-only commercial boundaries", () => {
@@ -121,7 +142,7 @@ test("waiting task transitions schedule five seconds by default unless explicitl
 test("Worker authorization excludes commercial and customer-facing task types", async () => {
   const worker = await readFile(new URL("../../memory/worker/src/index.ts", import.meta.url), "utf8");
   const predicates = [...worker.matchAll(/task_type IN \(([^)]*)\) AND (?:t\.)?approved_scope LIKE '%products\/digital-products\/%'/g)];
-  assert.equal(predicates.length, 6);
+  assert.equal(predicates.length, 8);
   for (const [, allowed] of predicates) {
     for (const blocked of ["prospecting", "outreach", "sales", "customer_support", "fulfillment", "operations"]) {
       assert.equal(allowed.includes("'" + blocked + "'"), false, blocked);
