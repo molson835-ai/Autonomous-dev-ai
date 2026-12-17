@@ -14,7 +14,7 @@ test("scheduled work loop respects the Vercel Hobby daily cron limit", () => {
 test("scheduled work bootstraps one digital-product task only when the queue is idle", () => {
   for (const token of [
     "task_queue_status", "task_propose", "eve__search", "eve__tool", "queue_paused", "quota_blocked", "pending_tasks",
-    "running_tasks", "only_if_idle=true", "eve-auto-digital-product-YYYY-MM-DD", "current UTC date",
+    "running_tasks", "quota_circuit_open", "local_neuron_budget_reached", "only_if_idle=true", "eve-auto-digital-product-YYYY-MM-DD", "current UTC date",
     "eve-digital-product-pipeline", "products/digital-products/", "task_type=development",
     "one concrete project", "owner-ready draft listing copy", "Durable Object wake-up",
     "Never enumerate task history", "Never call authored application tools directly by name",
