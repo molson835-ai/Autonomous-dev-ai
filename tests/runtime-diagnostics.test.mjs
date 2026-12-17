@@ -97,5 +97,6 @@ test("read-only sessions report gated tools withheld and never claim runtime enu
   assert.ok(DYNAMICALLY_GATED_TOOL_NAMES.includes("ebay_project_write"));
   assert.ok(DYNAMICALLY_GATED_TOOL_NAMES.includes("product_workspace_write"));
   assert.ok(DYNAMICALLY_GATED_TOOL_NAMES.includes("create_product_package"));
-  assert.ok(DYNAMICALLY_GATED_TOOL_NAMES.includes("create_general_xlsx_product_package"));\n  assert.ok(DYNAMICALLY_GATED_TOOL_NAMES.includes("create_svg_poster_collection_package"));
+  assert.ok(DYNAMICALLY_GATED_TOOL_NAMES.includes("create_general_xlsx_product_package"));
+  assert.ok(DYNAMICALLY_GATED_TOOL_NAMES.includes("create_svg_poster_collection_package"));
 });
