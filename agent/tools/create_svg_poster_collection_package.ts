@@ -56,7 +56,7 @@ const tool = defineTool({
     // Run the same deterministic generator before any storage write, so invalid
     // artwork or archive structure never creates a misleading package record.
     try { createSvgPosterCollectionZip(parsed.data); }
-    catch (error) { return { ok: false, error: "poster_collection_preflight_failed", details: [{ message: String(error?.message ?? "Validation failed.").slice(0, 240) }] }; }
+    catch (error) { return { ok: false, error: "poster_collection_preflight_failed", details: [{ message: (error instanceof Error ? error.message : "Validation failed.").slice(0, 240) }] }; }
 
     let lookup;
     try {
