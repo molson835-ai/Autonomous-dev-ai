@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createInventoryWorkbook } from "../../../../../../../../agent/lib/inventory-workbook-generator.mjs";
-import { createGeneralXlsxWorkbook } from "../../../../../../../../agent/lib/general-xlsx-workbook-generator.mjs";\nimport { createSvgPosterCollectionZip } from "../../../../../../../../agent/lib/svg-poster-collection-generator.mjs";
+import { createGeneralXlsxWorkbook } from "../../../../../../../../agent/lib/general-xlsx-workbook-generator.mjs";
+import { createSvgPosterCollectionZip } from "../../../../../../../../agent/lib/svg-poster-collection-generator.mjs";
 import { OWNER_SESSION_COOKIE, getVerifiedOwnerLogin, isSameOriginRequest } from "@/lib/owner-github";
 import { prepareProductPackageDownload } from "@/lib/product-package-download.mjs";
 
