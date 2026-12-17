@@ -7,6 +7,7 @@ test("skill catalog is compact and includes the seller workflow", () => {
   const catalog = listSkills();
   assert.ok(catalog.length >= 7);
   assert.ok(catalog.some((skill) => skill.id === "seller-operations"));
+  assert.ok(catalog.some((skill) => skill.id === "specialist-delegation"));
   assert.ok(catalog.every((skill) => skill.id && skill.description && skill.category));
   assert.ok(catalog.every((skill) => skill.capabilities.length > 0 && skill.benchmarkTasks.length > 0));
   assert.ok(catalog.some((skill) => skill.category === "software-engineering"));
@@ -18,6 +19,13 @@ test("loader returns one fixed, bundled skill without loading unrelated guides",
   assert.equal(result.skill, "seller-operations");
   assert.match(result.content, /unit economics/i);
   assert.equal(result.truncated, false);
+});
+
+test("specialist delegation skill is bundled and loadable on demand", async () => {
+  const result = await loadSkill("specialist-delegation");
+  assert.equal(result.status, "loaded");
+  assert.match(result.content, /six declared local specialists/);
+  assert.match(result.content, /shared direct Cloudflare Workers AI model/);
 });
 
 test("unknown identifiers and path traversal do not access files", async () => {
@@ -58,5 +66,6 @@ test("core instructions select only the product skill needed for the current wor
   const instructions = await readFile(new URL("../agent/instructions.md", import.meta.url), "utf8");
   assert.match(instructions, /earned-growth.*for product work/i);
   assert.match(instructions, /revenue-mission.*only for broader mission policy/i);
+  assert.match(instructions, /specialist-delegation/);
   assert.match(instructions, /Load one, not both/i);
 });
