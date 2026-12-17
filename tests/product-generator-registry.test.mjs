@@ -101,8 +101,7 @@ test("registered general table XLSX generator is accepted by package validation"
   fixture.product.generator_version = PRODUCT_GENERATOR_VERSIONS.generalXlsx;
   fixture.product.output.filename = "general-data-workbook.xlsx";
   const result = validateProductPackage(fixture, { generators: PRODUCT_GENERATOR_REGISTRY });
-  assert.equal(result.valid, true, result.errors?.join("
-"));
+  assert.equal(result.valid, true, result.errors?.join("\n"));
 });
 
 test("unknown generator versions and formats remain unsupported", () => {
