@@ -85,6 +85,8 @@ test("registers the implemented general table and inventory XLSX generator versi
     { version: "1.0.0", formats: ["xlsx"] },
   ]);
   assert.equal(Object.isFrozen(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.inventoryXlsx][0]), true);
+  assert.equal(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.svgPosterCollection][0].formats[0], "zip");
+  assert.equal(Object.isFrozen(PRODUCT_GENERATOR_REGISTRY), true);
   assert.equal(Object.isFrozen(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.svgPosterCollection][0]), true);
 });
 
