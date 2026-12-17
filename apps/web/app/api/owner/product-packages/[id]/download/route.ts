@@ -57,7 +57,9 @@ export async function POST(
       ? createGeneralXlsxWorkbook
       : pkg?.product?.generator_id === "xlsx-inventory-checker"
         ? createInventoryWorkbook
-        : undefined;
+        : pkg?.product?.generator_id === "svg-poster-collection"
+          ? createSvgPosterCollectionZip
+          : undefined;
     const result = await prepareProductPackageDownload(pkg, generate);
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status, headers: { "cache-control": "no-store" } });
