@@ -120,3 +120,14 @@ test("unknown generator versions and formats remain unsupported", () => {
   assert.equal(validateProductPackage(wrongId, { generators: PRODUCT_GENERATOR_REGISTRY }).valid, false);
 });
   assert.equal(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.svgPosterCollection][0].formats[0], "zip");
+
+test("registered SVG poster ZIP generator is accepted by package validation", () => {
+  const fixture = packageFixture();
+  fixture.product.format = "zip";
+  fixture.product.generator_id = PRODUCT_GENERATOR_IDS.svgPosterCollection;
+  fixture.product.generator_version = PRODUCT_GENERATOR_VERSIONS.svgPosterCollection;
+  fixture.product.output.filename = "original-kids-poster-collection.zip";
+  fixture.product.output.media_type = "application/zip";
+  const result = validateProductPackage(fixture, { generators: PRODUCT_GENERATOR_REGISTRY });
+  assert.equal(result.valid, true, result.errors?.join("\n"));
+});
