@@ -12,6 +12,9 @@ test("Eve declares six native specialist agents with explicit role boundaries", 
     assert.match(agent, /defineSpecialistAgent\(/);
     assert.match(instructions, /Mandatory boundaries/);
     assert.match(instructions, /Never spend/);
+    const tools = await readdir(new URL("tools/", root));
+    assert.ok(tools.includes("repository_readonly.ts"), `${name} must have bounded repository inspection`);
+    assert.equal(tools.some(file => /create_artifact|create_csv_artifact|product_workspace_write|ebay_project_write|deploy|merge/i.test(file)), false);
   }
 });
 
@@ -28,17 +31,22 @@ test("specialists share the guarded provider and bounded session limits", async 
   assert.match(root, /createEveModel\(\)/);
 });
 
-test("only the AI intelligence specialist receives read-only research tools", async () => {
+test("only AI Intelligence receives public research tools and QA receives artifact inspection", async () => {
   const tools = await readdir(new URL("../agent/subagents/ai_intelligence/tools/", import.meta.url));
   assert.deepEqual(tools.sort(), [
     "assess_service_opportunity.ts",
     "evaluate_opportunity.ts",
+    "repository_readonly.ts",
     "research_opportunity_evidence.ts",
     "research_revenue_opportunity.ts",
     "research_sources.ts",
     "search_news.ts",
   ]);
+  const qaTools = await readdir(new URL("../agent/subagents/qa_security/tools/", import.meta.url));
+  assert.deepEqual(qaTools.sort(), ["get_artifact.ts", "repository_readonly.ts"]);
   for (const name of names.filter(name => name !== "ai_intelligence")) {
-    await assert.rejects(readdir(new URL(`../agent/subagents/${name}/tools/`, import.meta.url)), { code: "ENOENT" });
+    if (name === "qa_security") continue;
+    const childTools = await readdir(new URL(`../agent/subagents/${name}/tools/`, import.meta.url));
+    assert.deepEqual(childTools, ["repository_readonly.ts"]);
   }
 });
