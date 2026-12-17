@@ -48,7 +48,8 @@ export async function prepareProductPackageDownload(pkg, generate) {
 
 export const PRODUCT_PACKAGE_DOWNLOAD_CONTRACT = Object.freeze({
   supportedGenerators: Object.freeze(Object.keys(GENERATORS)),
-  mediaType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",\n  supportedFormats: Object.freeze(["xlsx", "zip"]),
+  mediaType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  supportedFormats: Object.freeze(["xlsx", "zip"]),
   maxBytes: 8 * 1024 * 1024,
   downloadableStatuses: Object.freeze(["draft", "ready_for_owner_review"]),
 });
