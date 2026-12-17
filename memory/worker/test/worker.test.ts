@@ -786,6 +786,7 @@ describe("persistent memory Worker HTTP contract", () => {
     expect(recall.status).toBe(200);
     const recalled = await recall.json<{ memories: Array<{ id: string; content: string }>; experiences: unknown[] }>();
     expect(recalled.memories[0]?.id).toBe(bothTerms);
+    expect(recalled.memories[0]).not.toHaveProperty("relevance");
     expect(recalled.memories.some(item => item.content.includes("Rocket poster illustration"))).toBe(true);
     expect(recalled.memories.some(item => item.content.includes("Blue bedroom palette"))).toBe(true);
     expect(recalled.memories.every(item => item.content.includes(marker))).toBe(true);
@@ -803,6 +804,7 @@ describe("persistent memory Worker HTTP contract", () => {
 
     const experienceRecall = await request("/v1/recall?q=" + encodeURIComponent("rocket blue") + "&limit=10");
     const experienceResults = await experienceRecall.json<{ experiences: Array<{ task: string; outcome: string }> }>();
+    expect(experienceResults.experiences[0]).not.toHaveProperty("relevance");
     expect(experienceResults.experiences[0]).toMatchObject({
       task: "Poster generator",
       outcome: "Created a blue rocket bedroom poster",
