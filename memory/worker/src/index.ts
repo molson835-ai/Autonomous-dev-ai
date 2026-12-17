@@ -721,6 +721,23 @@ export class MemoryStore extends DurableObject<Env> {
         if (control.queue_paused === 1) {
           return json({ task: null, created: false, skipped: true, reason_code: "queue_paused" });
         }
+        const quotaDay = now.slice(0, 10);
+        const quotaDaily = this.ctx.storage.sql.exec<{
+          day: string; baseline_neurons: number; observed_neurons: number;
+          local_estimated_neurons: number; circuit_open: number;
+        }>("SELECT * FROM quota_daily WHERE day=? LIMIT 1", quotaDay).toArray()[0];
+        const quotaActive = this.ctx.storage.sql.exec<{ total: number }>(
+          "SELECT COALESCE(SUM(reserved_neurons),0) AS total FROM quota_reservations WHERE day=?", quotaDay
+        ).one().total;
+        const quotaProjected = quotaDaily
+          ? Math.max(quotaDaily.observed_neurons, quotaDaily.baseline_neurons + quotaDaily.local_estimated_neurons) + quotaActive
+          : quotaActive;
+        if (quotaDaily?.circuit_open === 1) {
+          return json({ task: null, created: false, skipped: true, reason_code: "quota_circuit_open" });
+        }
+        if (quotaProjected + 200 > 7000) {
+          return json({ task: null, created: false, skipped: true, reason_code: "local_neuron_budget_reached" });
+        }
         const running = this.ctx.storage.sql.exec<{ count: number }>(
           "SELECT COUNT(*) AS count FROM tasks WHERE status='running'"
         ).one().count;
@@ -743,6 +760,18 @@ export class MemoryStore extends DurableObject<Env> {
       const control = this.ctx.storage.sql.exec<{ queue_paused: number }>(
         "SELECT queue_paused FROM task_control WHERE id=1"
       ).one();
+      const quotaDay = now.slice(0, 10);
+      const quotaDaily = this.ctx.storage.sql.exec<{
+        day: string; baseline_neurons: number; observed_neurons: number;
+        local_estimated_neurons: number; circuit_open: number;
+      }>("SELECT * FROM quota_daily WHERE day=? LIMIT 1", quotaDay).toArray()[0];
+      const quotaActive = this.ctx.storage.sql.exec<{ total: number }>(
+        "SELECT COALESCE(SUM(reserved_neurons),0) AS total FROM quota_reservations WHERE day=?", quotaDay
+      ).one().total;
+      const quotaProjected = quotaDaily
+        ? Math.max(quotaDaily.observed_neurons, quotaDaily.baseline_neurons + quotaDaily.local_estimated_neurons) + quotaActive
+        : quotaActive;
+      const quotaBlocked = quotaDaily?.circuit_open === 1 || quotaProjected + 200 > 7000;
       const running = this.ctx.storage.sql.exec<{ count: number }>(
         "SELECT COUNT(*) AS count FROM tasks WHERE status='running'"
       ).one().count;
@@ -753,7 +782,7 @@ export class MemoryStore extends DurableObject<Env> {
       const pending = this.ctx.storage.sql.exec<{ count: number }>(
         "SELECT COUNT(*) AS count FROM tasks WHERE status IN ('queued','waiting') AND attempt_count<max_attempts AND step_count<max_steps AND " + eligibleQueueFilter
       ).one().count;
-      return json({ queue_paused: control.queue_paused === 1, running_tasks: running, queued_tasks: queued, pending_tasks: pending });
+      return json({ queue_paused: control.queue_paused === 1, quota_blocked: quotaBlocked, running_tasks: running, queued_tasks: queued, pending_tasks: pending });
     }
 
     if (request.method === "GET" && url.pathname === "/v1/tasks") {

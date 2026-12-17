@@ -13,7 +13,7 @@ test("scheduled work loop respects the Vercel Hobby daily cron limit", () => {
 
 test("scheduled work bootstraps one digital-product task only when the queue is idle", () => {
   for (const token of [
-    "task_queue_status", "task_propose", "eve__search", "eve__tool", "queue_paused", "pending_tasks",
+    "task_queue_status", "task_propose", "eve__search", "eve__tool", "queue_paused", "quota_blocked", "pending_tasks",
     "running_tasks", "only_if_idle=true", "eve-auto-digital-product-YYYY-MM-DD", "current UTC date",
     "eve-digital-product-pipeline", "products/digital-products/", "task_type=development",
     "one concrete project", "owner-ready draft listing copy", "Durable Object wake-up",
@@ -33,6 +33,9 @@ test("idle-only proposals cannot duplicate queued work or bypass queue pause", a
   assert.ok(worker.includes("body.only_if_idle === true"));
   assert.ok(worker.includes('reason_code: "queue_paused"'));
   assert.ok(worker.includes('reason_code: "queue_not_idle"'));
+  assert.ok(worker.includes('reason_code: "quota_circuit_open"'));
+  assert.ok(worker.includes('reason_code: "local_neuron_budget_reached"'));
+  assert.ok(worker.includes("quota_blocked: quotaBlocked"));
   assert.ok(worker.includes("pending_tasks: pending"));
   assert.ok(worker.includes('url.pathname === "/v1/tasks/queue-status"'));
   assert.ok(worker.includes("UPDATE tasks SET next_run_at=created_at WHERE status='queued'"));
