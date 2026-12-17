@@ -2,7 +2,7 @@ export const SOURCE_DEFINED_TOOL_NAMES = Object.freeze([
   "assess_service_opportunity",
   "create_artifact",
   "create_csv_artifact",
-  "create_general_xlsx_product_package",
+  "create_general_xlsx_product_package",\n  "create_svg_poster_collection_package",
   "create_product_package",
   "data_workbench",
   "discover_resources",
