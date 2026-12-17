@@ -10,6 +10,8 @@ test("Eve declares six native specialist agents with explicit role boundaries", 
     const agent = await readFile(new URL("agent.ts", root), "utf8");
     const instructions = await readFile(new URL("instructions.md", root), "utf8");
     assert.match(agent, /defineSpecialistAgent\(/);
+    const sandbox = await readFile(new URL("sandbox.ts", root), "utf8");
+    assert.match(sandbox, /defineParentSandbox\(\)/);
     assert.match(instructions, /Mandatory boundaries/);
     assert.match(instructions, /Never spend/);
     const tools = await readdir(new URL("tools/", root));
@@ -27,7 +29,7 @@ test("specialists share the guarded provider and bounded session limits", async 
   assert.match(helper, /MAX_SPECIALIST_INPUT_TOKENS/);
   assert.match(helper, /MAX_SPECIALIST_OUTPUT_TOKENS/);
   assert.match(helper, /defaultTools:\s*false/);
-  assert.match(helper, /tool:\s*false/);
+  assert.match(helper, /tool:\s*"deferred"/);
   assert.match(root, /createEveModel\(\)/);
 });
 
@@ -35,6 +37,8 @@ test("specialist delegation procedure is available as an on-demand skill", async
   const skill = await readFile(new URL("../agent/skills/specialist-delegation.md", import.meta.url), "utf8");
   for (const name of names) assert.ok(skill.includes(name));
   assert.match(skill, /Root Eve remains the coordinator/);
+  assert.match(skill, /eve__search/);
+  assert.match(skill, /eve__tool/);
   assert.match(skill, /same guarded direct Cloudflare Workers AI model/);
 });
 

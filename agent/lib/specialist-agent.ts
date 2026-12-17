@@ -9,7 +9,7 @@ export function defineSpecialistAgent(description: string) {
   return defineAgent({
     description,
     defaultTools: false,
-    tool: false,
+    tool: "deferred",
     model: createEveModel(),
     modelContextWindowTokens: EVE_MODEL_CONTEXT_WINDOW_TOKENS,
     limits: {
