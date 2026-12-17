@@ -173,6 +173,8 @@ export class MemoryStore extends DurableObject<Env> {
       ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS product_packages (id TEXT PRIMARY KEY, product_id TEXT NOT NULL, revision INTEGER NOT NULL CHECK (revision >= 1), schema_version TEXT NOT NULL CHECK (schema_version = 'eve.product-package/v1'), content TEXT NOT NULL, bytes INTEGER NOT NULL CHECK (bytes BETWEEN 1 AND 65536), created_at TEXT NOT NULL, idempotency_key TEXT NOT NULL UNIQUE, sha256 TEXT NOT NULL, UNIQUE(product_id, revision))");
       ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS product_packages_created ON product_packages(created_at DESC)");
       ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS product_packages_product_revision ON product_packages(product_id, revision DESC)");
+      // Repair approved-goal tasks created before immediate wake-up timestamps were persisted.
+      ctx.storage.sql.exec("UPDATE tasks SET next_run_at=created_at WHERE status='queued' AND next_run_at IS NULL AND mission_authorized=0 AND ((goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline' AND approved_scope LIKE '%products/digital-products/%'))");
       await this.scheduleTaskWakeup();
     });
   }

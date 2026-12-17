@@ -35,6 +35,7 @@ test("idle-only proposals cannot duplicate queued work or bypass queue pause", a
   assert.ok(worker.includes('reason_code: "queue_not_idle"'));
   assert.ok(worker.includes("pending_tasks: pending"));
   assert.ok(worker.includes('url.pathname === "/v1/tasks/queue-status"'));
+  assert.ok(worker.includes("UPDATE tasks SET next_run_at=created_at WHERE status='queued'"));
   assert.ok(worker.includes("const nextRunAt = approvedGoal ? now : null"));
   assert.ok(worker.includes("next_run_at,checkpoint_summary"));
 });
