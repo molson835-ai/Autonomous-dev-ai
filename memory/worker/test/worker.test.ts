@@ -756,6 +756,59 @@ describe("persistent memory Worker HTTP contract", () => {
   });
 
 
+  it("recalls multi-word queries in any order and ranks records matching more terms first", async () => {
+    const marker = crypto.randomUUID().slice(0, 8);
+    const createMemory = async (content: string) => {
+      const created = await request("/v1/proposals", {
+        method: "POST",
+        body: JSON.stringify({
+          kind: "lesson",
+          content: content + " " + marker,
+          source: "Isolated relevance-ranking integration test",
+          confidence: 0.9,
+        }),
+      });
+      expect(created.status).toBe(201);
+      const proposal = await created.json<{ id: string }>();
+      const approved = await request("/v1/proposals/" + proposal.id + "/decision", {
+        method: "POST",
+        body: JSON.stringify({ decision: "approve" }),
+      }, ownerToken);
+      expect(approved.status).toBe(200);
+      return proposal.id;
+    };
+
+    const bothTerms = await createMemory("Blue rocket bedroom poster");
+    await createMemory("Rocket poster illustration");
+    await createMemory("Blue bedroom palette");
+
+    const recall = await request("/v1/recall?q=" + encodeURIComponent("rocket blue " + marker) + "&limit=10");
+    expect(recall.status).toBe(200);
+    const recalled = await recall.json<{ memories: Array<{ id: string; content: string }>; experiences: unknown[] }>();
+    expect(recalled.memories[0]?.id).toBe(bothTerms);
+    expect(recalled.memories.some(item => item.content.includes("Rocket poster illustration"))).toBe(true);
+    expect(recalled.memories.some(item => item.content.includes("Blue bedroom palette"))).toBe(true);
+    expect(recalled.memories.every(item => item.content.includes(marker))).toBe(true);
+
+    const firstExperience = await request("/v1/experiences", {
+      method: "POST",
+      body: JSON.stringify({ task: "Poster generator", outcome: "Created a blue rocket bedroom poster", result: "success" }),
+    });
+    expect(firstExperience.status).toBe(201);
+    const secondExperience = await request("/v1/experiences", {
+      method: "POST",
+      body: JSON.stringify({ task: "Blue palette", outcome: "Reviewed bedroom colors", result: "partial" }),
+    });
+    expect(secondExperience.status).toBe(201);
+
+    const experienceRecall = await request("/v1/recall?q=" + encodeURIComponent("rocket blue") + "&limit=10");
+    const experienceResults = await experienceRecall.json<{ experiences: Array<{ task: string; outcome: string }> }>();
+    expect(experienceResults.experiences[0]).toMatchObject({
+      task: "Poster generator",
+      outcome: "Created a blue rocket bedroom poster",
+    });
+  });
+
   it("creates isolated task proposals idempotently without adding them to memory recall", async () => {
     const key = `TASK-IDEMPOTENCY-${crypto.randomUUID()}`;
     const payload = { idempotency_key: key, task_type: "repo_maintenance", title: "Review bounded maintenance", goal: "Inspect test status and report findings", approved_scope: "Read-only repository inspection; no merge or deployment" };
