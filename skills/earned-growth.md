@@ -57,6 +57,8 @@ The historical first-$100 development goal used the identifier `first-100-revenu
 
 ## Owner handoff and private links
 
+- After `create_general_xlsx_product_package` returns `ok: true`, its own result already confirms canonical Worker persistence, exact package read-back, and manifest SHA-256 verification. Do not call `get_artifact` with that package ID: `get_artifact` reads the separate HTML/CSV artifact store at `v1/artifacts/:id`, not product packages. Use the returned package ID only in the Owner Console **Product packages** section for private review/download. If package creation returns an error, report its exact error/details and stop; do not attempt a cross-store lookup.
+
 - After a creation tool confirms persistence, return the exact artifact or package ID and its returned SHA-256 when available. Never fabricate either value.
 - For a stored HTML/CSV artifact, direct the owner to the production Eve workspace and its **Artifacts** section. For an XLSX product package, direct the owner to **Product packages** for review and private download; include the exact package ID so the owner can find the record.
 - For a repository deliverable, return only the exact draft pull-request URL supplied by the repository tool and label it as a draft. Never imply it is merged or deployed.
