@@ -1,8 +1,8 @@
 const GENERATORS = Object.freeze({
   "xlsx-inventory-checker@1.0.0": "inventory-discrepancy-report.xlsx",
-  "xlsx-general-table@1.0.0": "general-data-workbook.xlsx",
+  "xlsx-general-table@1.0.0": "general-data-workbook.xlsx",\n  "svg-poster-collection@1.0.0": "original-kids-poster-collection.zip",
 });
-const MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";\nconst ZIP_MEDIA_TYPE = "application/zip";
 
 /**
  * Rebuilds a stored draft or owner-review-ready XLSX package for the verified
@@ -24,7 +24,7 @@ export async function prepareProductPackageDownload(pkg, generate) {
   if (!product.specification || typeof product.specification !== "object" || Array.isArray(product.specification) ||
       !product.output || product.output.filename !== filename ||
       product.output.generation_status !== "generated" ||
-      product.output.media_type !== MEDIA_TYPE ||
+      product.output.media_type !== mediaType ||
       typeof product.output.sha256 !== "string" ||
       !/^[a-f0-9]{64}$/.test(product.output.sha256)) {
     return { ok: false, status: 422, error: "The package output metadata is incomplete or invalid." };
@@ -39,10 +39,10 @@ export async function prepareProductPackageDownload(pkg, generate) {
   } catch {
     return { ok: false, status: 422, error: "The workbook could not be regenerated and independently verified." };
   }
-  if (!generated || generated.filename !== filename || generated.media_type !== MEDIA_TYPE ||
+  if (!generated || generated.filename !== filename || generated.media_type !== mediaType ||
       !Buffer.isBuffer(generated.bytes) ||
       generated.bytes.length === 0 ||
-      generated.bytes.length > 5 * 1024 * 1024 ||
+      generated.bytes.length > (product.format === "zip" ? 8 : 5) * 1024 * 1024 ||
       generated.verification?.valid !== true ||
       generated.sha256 !== product.output.sha256) {
     return { ok: false, status: 409, error: "Regenerated workbook did not match the verified package digest. Download blocked." };
@@ -51,7 +51,7 @@ export async function prepareProductPackageDownload(pkg, generate) {
     ok: true,
     bytes: generated.bytes,
     filename,
-    mediaType: MEDIA_TYPE,
+    mediaType,
     sha256: generated.sha256,
   };
 }
