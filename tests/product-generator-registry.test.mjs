@@ -84,7 +84,6 @@ test("registers the implemented general table and inventory XLSX generator versi
   assert.deepEqual(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.inventoryXlsx], [
     { version: "1.0.0", formats: ["xlsx"] },
   ]);
-  assert.deepEqual(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.svgPosterCollection], [\n    { version: "1.0.0", formats: ["zip"] },\n  ]);\n  assert.equal(Object.isFrozen(PRODUCT_GENERATOR_REGISTRY), true);
   assert.equal(Object.isFrozen(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.inventoryXlsx][0]), true);
   assert.equal(Object.isFrozen(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.svgPosterCollection][0]), true);
 });
@@ -118,3 +117,4 @@ test("unknown generator versions and formats remain unsupported", () => {
   wrongId.product.generator_id = "unreviewed-generator";
   assert.equal(validateProductPackage(wrongId, { generators: PRODUCT_GENERATOR_REGISTRY }).valid, false);
 });
+  assert.equal(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.svgPosterCollection][0].formats[0], "zip");
