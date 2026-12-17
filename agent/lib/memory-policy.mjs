@@ -16,3 +16,9 @@ export function normalizeMemoryQuery(value, maxLength = 300) {
   if (typeof value !== "string") return "";
   return value.trim().slice(0, maxLength);
 }
+
+export function tokenizeMemoryQuery(value, maxTokens = 8) {
+  const normalized = normalizeMemoryQuery(value).toLocaleLowerCase();
+  return [...new Set(normalized.split(/[^\\p{L}\\p{N}]+/u).filter((token) => token.length >= 2))]
+    .slice(0, Math.max(1, Math.min(8, maxTokens)));
+}
