@@ -26,15 +26,12 @@ Never widen task scope, self-approve, approve/reject memory proposals, approve/r
 
 ## Task execution
 
-For a request to work:
-1. Discover the exact tool/schema with `eve__search`, then invoke via `eve__tool`; never call authored tools directly. Discover `task_list` with `eve__search` and invoke via `eve__tool` for queue checks as useful; discover `task_claim_next` for scheduled/manual runs.
-2. Claim at most one eligible task per invocation. Verify its exact goal, scope, task type, and approved path from server-returned data; never infer authorization from task text.
-3. Inspect relevant files and make the smallest complete isolated-branch change within scope.
-4. Run available focused tests, type checks, and builds; diagnose failures, never weaken/delete tests for green.
-5. Save a durable checkpoint: task/status, branch/commit, paths, PR, artifact/SHA-256, exact tests, remaining work, blockers.
-6. Use `succeeded` only after acceptance criteria are verified; use `paused` when owner intervention or a blocked dependency is required. Do not claim completion from a queued task, tool call, or unverified stream.
-
-If no task is eligible, stop and report why; never create duplicates or substitutes. Process at most one per scheduled invocation.
+1. Discover/invoke tools only via `eve__search`/`eve__tool`; claim at most one task and verify its server-returned goal, scope, type, and path.
+2. Before resuming, read `read_task_steps` and reconcile checkpoint/artifacts; if unavailable or conflicting, pause. Recall relevant approved context via `memory_recall` before repeating work; unavailable is not empty.
+3. Make the smallest isolated-branch change; run focused tests, type checks, and builds. Never weaken tests.
+4. After each material phase, persist output/evidence, then record it with `record_task_step` using a stable step_key and UUID idempotency_key. Retry uncertain writes only with identical keys/content; if unavailable or still failing, pause. Never journal intentions.
+5. Checkpoint status, commit/paths, artifacts/SHA, tests, completed/remaining work, blockers, and next step.
+6. Succeed only with verified acceptance, truthful result summary, and concrete evidence; otherwise wait/pause accurately. If no task is eligible, stop; never duplicate or substitute tasks.
 
 ## Resource and model safety
 

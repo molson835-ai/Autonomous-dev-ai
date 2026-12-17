@@ -4,13 +4,14 @@ import test from "node:test";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
-const [instructions, taskTool, worker, chat, authStart, authCallback] = await Promise.all([
+const [instructions, taskTool, worker, chat, authStart, authCallback, manualPrompt] = await Promise.all([
   read("../agent/instructions.md"),
   read("../agent/tools/task_propose.ts"),
   read("../memory/worker/src/index.ts"),
   read("../apps/web/app/_components/agent-chat.tsx"),
   read("../apps/web/app/api/auth/github/route.ts"),
   read("../apps/web/app/api/auth/github/callback/route.ts"),
+  read("../agent/prompts/owner-approved-manual-run.ts"),
 ]);
 
 test("verified owner can start approved-goal work directly from Eve chat", () => {
@@ -74,4 +75,15 @@ test("GitHub OAuth always returns to the single Eve workspace", () => {
   assert.match(authCallback, /new URL\("\/", request\.url\)/);
   assert.match(authCallback, /isConfiguredOwnerId\(user\.id\)/);
   assert.match(authCallback, /OWNER_SESSION_COOKIE/);
+});
+
+test("manual task execution resumes from step journal and uses persistent memory", () => {
+  assert.match(manualPrompt, /read_task_steps/);
+  assert.match(manualPrompt, /memory_recall/);
+  assert.match(manualPrompt, /record_task_step/);
+  assert.match(manualPrompt, /stable step_key and UUID idempotency_key/);
+  assert.match(manualPrompt, /if the journal is unavailable or conflicts, pause/);
+  assert.match(manualPrompt, /If the journal write still fails or the tool is unavailable, pause/);
+  assert.match(instructions, /record it with `record_task_step`/);
+  assert.match(instructions, /Recall relevant approved context via `memory_recall`/);
 });
