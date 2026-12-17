@@ -677,12 +677,13 @@ export class MemoryStore extends DurableObject<Env> {
 
     if (request.method === "POST" && ["/v1/tasks", "/v1/owner/tasks"].includes(url.pathname)) {
       const body = await readBody(request);
-      const allowed = new Set(["idempotency_key", "task_type", "title", "goal", "approved_scope", "goal_id"]);
+      const allowed = new Set(["idempotency_key", "task_type", "title", "goal", "approved_scope", "goal_id", "only_if_idle"]);
       if (!body || Object.keys(body).some(key => !allowed.has(key)) ||
           !isSafeMemoryText(body.idempotency_key, 200) || !isSafeMemoryText(body.task_type, 80) ||
           !isSafeMemoryText(body.title, 200) || !isSafeMemoryText(body.goal, 1000) ||
           !isSafeMemoryText(body.approved_scope, 2000) ||
-          (body.goal_id !== undefined && typeof body.goal_id !== "string")) return json({ error: "Invalid task proposal." }, 400);
+          (body.goal_id !== undefined && typeof body.goal_id !== "string") ||
+          (body.only_if_idle !== undefined && typeof body.only_if_idle !== "boolean")) return json({ error: "Invalid task proposal." }, 400);
       const key = String(body.idempotency_key).trim();
       const existing = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE idempotency_key = ? LIMIT 1", key).toArray()[0];
       if (existing) return json({ task: taskFromRow(existing), created: false });
@@ -708,8 +709,30 @@ export class MemoryStore extends DurableObject<Env> {
       if (goalId !== null && !isApprovedGoalTaskInput(taskInput)) {
         return json({ error: "The task does not fit the approved goal's task types and project path.", reason_code: "goal_scope_mismatch" }, 403);
       }
-      const task = createTaskRecord({ id: crypto.randomUUID(), ...taskInput }, { now, missionAuthorized: false });
-      this.ctx.storage.sql.exec("INSERT INTO tasks (id,idempotency_key,task_type,title,goal,approved_scope,scope_id,goal_id,status,owner_approved,mission_authorized,created_at,updated_at,attempt_count,max_attempts,step_count,max_steps,next_run_at,checkpoint_summary,result_summary,evidence_refs,started_at,finished_at) VALUES (?,?,?,?,?,?,?,?,?,0,0,?,?,0,?,0,?,NULL,NULL,NULL,'[]',NULL,NULL)", task.id, task.idempotency_key, task.task_type, task.title, task.goal, task.approved_scope, task.scope_id, task.goal_id, task.status, task.created_at, task.updated_at, task.max_attempts, task.max_steps);
+      if (body.only_if_idle === true) {
+        if (goalId !== "eve-digital-product-pipeline") {
+          return json({ error: "Idle-only task creation is reserved for the approved digital-product pipeline.", reason_code: "idle_guard_goal_mismatch" }, 400);
+        }
+        const control = this.ctx.storage.sql.exec<{ queue_paused: number }>(
+          "SELECT queue_paused FROM task_control WHERE id=1"
+        ).one();
+        if (control.queue_paused === 1) {
+          return json({ task: null, created: false, skipped: true, reason_code: "queue_paused" });
+        }
+        const running = this.ctx.storage.sql.exec<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM tasks WHERE status='running'"
+        ).one().count;
+        const pending = this.ctx.storage.sql.exec<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM tasks WHERE status IN ('queued','waiting') AND mission_authorized=0 AND attempt_count<max_attempts AND step_count<max_steps AND (owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/digital-products/%'))"
+        ).one().count;
+        if (running > 0 || pending > 0) {
+          return json({ task: null, created: false, skipped: true, reason_code: "queue_not_idle", running_tasks: running, pending_tasks: pending });
+        }
+      }
+      const taskRecord = createTaskRecord({ id: crypto.randomUUID(), ...taskInput }, { now, missionAuthorized: false });
+      const nextRunAt = approvedGoal ? now : null;
+      const task = { ...taskRecord, next_run_at: nextRunAt };
+      this.ctx.storage.sql.exec("INSERT INTO tasks (id,idempotency_key,task_type,title,goal,approved_scope,scope_id,goal_id,status,owner_approved,mission_authorized,created_at,updated_at,attempt_count,max_attempts,step_count,max_steps,next_run_at,checkpoint_summary,result_summary,evidence_refs,started_at,finished_at) VALUES (?,?,?,?,?,?,?,?,?,0,0,?,?,0,?,0,?,?,NULL,NULL,'[]',NULL,NULL)", task.id, task.idempotency_key, task.task_type, task.title, task.goal, task.approved_scope, task.scope_id, task.goal_id, task.status, task.created_at, task.updated_at, task.max_attempts, task.max_steps, nextRunAt);
       await this.scheduleTaskWakeup();
       return json({ task, created: true, mission_authorized: false }, 201);
     }
@@ -723,8 +746,14 @@ export class MemoryStore extends DurableObject<Env> {
     if (request.method === "GET" && url.pathname === "/v1/owner/status") {
       const control = this.ctx.storage.sql.exec<{ queue_paused: number; reason: string | null; updated_at: string }>("SELECT queue_paused,reason,updated_at FROM task_control WHERE id=1").one();
       const running = this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM tasks WHERE status='running'").one().count;
-      const queued = this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM tasks WHERE status='queued' AND mission_authorized=0 AND (owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/digital-products/%'))").one().count;
-      return json({ queue_paused: control.queue_paused === 1, reason: control.reason, updated_at: control.updated_at, running_tasks: running, queued_tasks: queued });
+      const eligibleQueueFilter = "mission_authorized=0 AND (owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/digital-products/%'))";
+      const queued = this.ctx.storage.sql.exec<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM tasks WHERE status='queued' AND " + eligibleQueueFilter
+      ).one().count;
+      const pending = this.ctx.storage.sql.exec<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM tasks WHERE status IN ('queued','waiting') AND attempt_count<max_attempts AND step_count<max_steps AND " + eligibleQueueFilter
+      ).one().count;
+      return json({ queue_paused: control.queue_paused === 1, reason: control.reason, updated_at: control.updated_at, running_tasks: running, queued_tasks: queued, pending_tasks: pending });
     }
 
     if (request.method === "POST" && url.pathname === "/v1/owner/control") {
