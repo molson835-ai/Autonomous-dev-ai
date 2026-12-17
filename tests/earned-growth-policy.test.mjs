@@ -123,5 +123,8 @@ test("owner handoff uses confirmed identifiers and private workspace sections", 
     "Do not invent public artifact URLs",
     "private Owner Console download is owner-authenticated",
     "do not present the artifact as linked or downloadable",
+    "Do not call `get_artifact` with that package ID",
+    "canonical Worker persistence, exact package read-back, and manifest SHA-256 verification",
+    "separate HTML/CSV artifact store",
   ]) assert.ok(runtimeSkill.includes(required), "missing owner handoff rule: " + required);
 });
