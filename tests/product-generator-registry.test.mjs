@@ -85,7 +85,8 @@ test("registers the implemented general table and inventory XLSX generator versi
     { version: "1.0.0", formats: ["xlsx"] },
   ]);
   assert.deepEqual(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.svgPosterCollection], [\n    { version: "1.0.0", formats: ["zip"] },\n  ]);\n  assert.equal(Object.isFrozen(PRODUCT_GENERATOR_REGISTRY), true);
-  assert.equal(Object.isFrozen(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.inventoryXlsx][0]), true);\n  assert.equal(Object.isFrozen(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.svgPosterCollection][0]), true);
+  assert.equal(Object.isFrozen(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.inventoryXlsx][0]), true);
+  assert.equal(Object.isFrozen(PRODUCT_GENERATOR_REGISTRY[PRODUCT_GENERATOR_IDS.svgPosterCollection][0]), true);
 });
 
 test("registered XLSX generator is accepted by package validation", () => {
