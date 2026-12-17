@@ -1273,8 +1273,8 @@ export class MemoryStore extends DurableObject<Env> {
         const memoryScore = tokens.map(() => "CASE WHEN LOWER(content) LIKE ? THEN 1 ELSE 0 END").join(" + ");
         const patterns = tokens.map(token => "%" + token + "%");
         memories = this.ctx.storage.sql.exec<MemoryRow>(
-          "SELECT *, (" + memoryScore + ") AS relevance FROM memories WHERE status = 'approved' AND (" +
-            memoryMatch + ") ORDER BY relevance DESC, updated_at DESC LIMIT ?",
+          "SELECT id,kind,content,source,confidence,status,created_at,updated_at FROM memories WHERE status = 'approved' AND (" +
+            memoryMatch + ") ORDER BY (" + memoryScore + ") DESC, updated_at DESC LIMIT ?",
           ...patterns, ...patterns, limit
         ).toArray();
 
@@ -1284,8 +1284,8 @@ export class MemoryStore extends DurableObject<Env> {
         ).join(" + ");
         const experiencePatterns = tokens.flatMap(token => ["%" + token + "%", "%" + token + "%", "%" + token + "%"]);
         experiences = this.ctx.storage.sql.exec<ExperienceRow>(
-          "SELECT *, (" + experienceScore + ") AS relevance FROM experiences WHERE " +
-            experienceMatch + " ORDER BY relevance DESC, created_at DESC LIMIT ?",
+          "SELECT id,external_id,task,outcome,result,evidence,created_at FROM experiences WHERE " +
+            experienceMatch + " ORDER BY (" + experienceScore + ") DESC, created_at DESC LIMIT ?",
           ...experiencePatterns, ...experiencePatterns, limit
         ).toArray();
       }
