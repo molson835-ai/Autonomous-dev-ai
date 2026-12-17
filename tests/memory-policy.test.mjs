@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isSafeMemoryText, normalizeMemoryQuery } from "../agent/lib/memory-policy.mjs";
+import { isSafeMemoryText, normalizeMemoryQuery, tokenizeMemoryQuery } from "../agent/lib/memory-policy.mjs";
 
 test("accepts ordinary task experience and learning notes", () => {
   assert.equal(isSafeMemoryText("Fixed the route handler and verified the integration test."), true);
@@ -18,4 +18,12 @@ test("normalizes recall queries without changing non-string input", () => {
   assert.equal(normalizeMemoryQuery("  calculator learning  "), "calculator learning");
   assert.equal(normalizeMemoryQuery(123), "");
   assert.equal(normalizeMemoryQuery("x".repeat(400)).length, 300);
+});
+
+test("tokenizes multi-word recall queries independent of order and removes duplicates", () => {
+  assert.deepEqual(tokenizeMemoryQuery("  Rocket, BLUE rocket bedroom  "), ["rocket", "blue", "bedroom"]);
+  assert.deepEqual(tokenizeMemoryQuery("!!!"), []);
+  assert.deepEqual(tokenizeMemoryQuery("one two three four five six seven eight nine"), [
+    "one", "two", "three", "four", "five", "six", "seven", "eight",
+  ]);
 });
