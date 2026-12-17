@@ -14,10 +14,10 @@ export const PRODUCT_GENERATOR_REGISTRY = Object.freeze({
 
 export const PRODUCT_GENERATOR_IDS = Object.freeze({
   generalXlsx: "xlsx-general-table",
-  inventoryXlsx: "xlsx-inventory-checker",
+  inventoryXlsx: "xlsx-inventory-checker",\n  svgPosterCollection: "svg-poster-collection",
 });
 
 export const PRODUCT_GENERATOR_VERSIONS = Object.freeze({
   generalXlsx: "1.0.0",
-  inventoryXlsx: "1.0.0",
+  inventoryXlsx: "1.0.0",\n  svgPosterCollection: "1.0.0",
 });
