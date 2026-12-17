@@ -60,6 +60,14 @@ test("scheduled and manual prompts preserve owner-only commercial boundaries", (
 });
 
 
+test("scheduled work resumes from durable step journals and records completed phases", () => {
+  assert.match(prompt, /read_task_steps/);
+  assert.match(prompt, /memory_recall/);
+  assert.match(prompt, /record_task_step/);
+  assert.match(prompt, /stable step_key, UUID idempotency_key/);
+  assert.match(prompt, /if unavailable or conflicting, pause/);
+});
+
 test("scheduled prompt keeps the full commercial boundary without a duplicate policy paragraph", () => {
   assert.doesNotMatch(prompt, /EXTERNAL-ACTION BOUNDARY/);
   for (const token of [
