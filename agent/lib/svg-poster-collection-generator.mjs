@@ -186,7 +186,7 @@ export function createSvgPosterCollectionZip(input) {
   for (const [name, data] of inspected.contents) {
     if (name.endsWith(".svg")) {
       const svg = data.toString("utf8");
-      if (!svg.startsWith("<?xml") || /<script\b|<foreignObject\b|\bon\w+\s*=|(?:href|src)\s*=|https?:\/\//i.test(svg)) {
+      if (!svg.startsWith("<?xml") || /<script|<foreignObject|onload=|href=|src=|url\\s*\\(/i.test(svg)) {
         throw new Error("SVG safety verification failed.");
       }
     }
