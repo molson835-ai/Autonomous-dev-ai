@@ -31,6 +31,13 @@ test("specialists share the guarded provider and bounded session limits", async 
   assert.match(root, /createEveModel\(\)/);
 });
 
+test("specialist delegation procedure is available as an on-demand skill", async () => {
+  const skill = await readFile(new URL("../agent/skills/specialist-delegation.md", import.meta.url), "utf8");
+  for (const name of names) assert.ok(skill.includes(name));
+  assert.match(skill, /Root Eve remains the coordinator/);
+  assert.match(skill, /same guarded direct Cloudflare Workers AI model/);
+});
+
 test("only AI Intelligence receives public research tools and QA receives artifact inspection", async () => {
   const tools = await readdir(new URL("../agent/subagents/ai_intelligence/tools/", import.meta.url));
   assert.deepEqual(tools.sort(), [
