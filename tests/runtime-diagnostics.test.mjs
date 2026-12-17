@@ -24,7 +24,8 @@ test("source inventory is explicit and contains unique tool names", () => {
   assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("runtime_diagnostics"));
   assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("get_artifact"));
   assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("create_product_package"));
-  assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("create_general_xlsx_product_package"));\n  assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("create_svg_poster_collection_package"));
+  assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("create_general_xlsx_product_package"));
+  assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("create_svg_poster_collection_package"));
   assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("repository_readonly"));
   assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("ebay_project_write"));
   assert.ok(SOURCE_DEFINED_TOOL_NAMES.includes("product_workspace_write"));
