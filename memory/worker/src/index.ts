@@ -740,8 +740,8 @@ export class MemoryStore extends DurableObject<Env> {
     }
 
     if (request.method === "GET" && url.pathname === "/v1/tasks/queue-status") {
-      const control = this.ctx.storage.sql.exec<{ queue_paused: number; reason: string | null; updated_at: string }>(
-        "SELECT queue_paused,reason,updated_at FROM task_control WHERE id=1"
+      const control = this.ctx.storage.sql.exec<{ queue_paused: number }>(
+        "SELECT queue_paused FROM task_control WHERE id=1"
       ).one();
       const running = this.ctx.storage.sql.exec<{ count: number }>(
         "SELECT COUNT(*) AS count FROM tasks WHERE status='running'"
@@ -753,7 +753,7 @@ export class MemoryStore extends DurableObject<Env> {
       const pending = this.ctx.storage.sql.exec<{ count: number }>(
         "SELECT COUNT(*) AS count FROM tasks WHERE status IN ('queued','waiting') AND attempt_count<max_attempts AND step_count<max_steps AND " + eligibleQueueFilter
       ).one().count;
-      return json({ queue_paused: control.queue_paused === 1, reason: control.reason, updated_at: control.updated_at, running_tasks: running, queued_tasks: queued, pending_tasks: pending });
+      return json({ queue_paused: control.queue_paused === 1, running_tasks: running, queued_tasks: queued, pending_tasks: pending });
     }
 
     if (request.method === "GET" && url.pathname === "/v1/tasks") {
