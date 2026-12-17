@@ -27,13 +27,14 @@ test("idle-only proposals cannot duplicate queued work or bypass queue pause", a
   const queueTool = await readFile(new URL("../../agent/tools/task_queue_status.ts", import.meta.url), "utf8");
   const proposalTool = await readFile(new URL("../../agent/tools/task_propose.ts", import.meta.url), "utf8");
   const worker = await readFile(new URL("../../memory/worker/src/index.ts", import.meta.url), "utf8");
-  assert.ok(queueTool.includes('memoryRequest("v1/owner/status")'));
+  assert.ok(queueTool.includes('memoryRequest("v1/tasks/queue-status")'));
   assert.ok(queueTool.includes("canUseWriteTools(ctx)"));
   assert.ok(proposalTool.includes("only_if_idle: z.boolean().optional()"));
   assert.ok(worker.includes("body.only_if_idle === true"));
   assert.ok(worker.includes('reason_code: "queue_paused"'));
   assert.ok(worker.includes('reason_code: "queue_not_idle"'));
   assert.ok(worker.includes("pending_tasks: pending"));
+  assert.ok(worker.includes('url.pathname === "/v1/tasks/queue-status"'));
   assert.ok(worker.includes("const nextRunAt = approvedGoal ? now : null"));
   assert.ok(worker.includes("next_run_at,checkpoint_summary"));
 });

@@ -737,6 +737,23 @@ export class MemoryStore extends DurableObject<Env> {
       return json({ task, created: true, mission_authorized: false }, 201);
     }
 
+    if (request.method === "GET" && url.pathname === "/v1/tasks/queue-status") {
+      const control = this.ctx.storage.sql.exec<{ queue_paused: number; reason: string | null; updated_at: string }>(
+        "SELECT queue_paused,reason,updated_at FROM task_control WHERE id=1"
+      ).one();
+      const running = this.ctx.storage.sql.exec<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM tasks WHERE status='running'"
+      ).one().count;
+      const eligibleQueueFilter = "mission_authorized=0 AND (owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/digital-products/%'))";
+      const queued = this.ctx.storage.sql.exec<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM tasks WHERE status='queued' AND " + eligibleQueueFilter
+      ).one().count;
+      const pending = this.ctx.storage.sql.exec<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM tasks WHERE status IN ('queued','waiting') AND attempt_count<max_attempts AND step_count<max_steps AND " + eligibleQueueFilter
+      ).one().count;
+      return json({ queue_paused: control.queue_paused === 1, reason: control.reason, updated_at: control.updated_at, running_tasks: running, queued_tasks: queued, pending_tasks: pending });
+    }
+
     if (request.method === "GET" && url.pathname === "/v1/tasks") {
       const limit = boundedLimit(url.searchParams.get("limit"), 20);
       const rows = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?", limit).toArray();

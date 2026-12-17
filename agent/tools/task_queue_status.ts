@@ -11,7 +11,7 @@ const tool = defineTool({
   inputSchema: z.object({}).strict(),
   async execute() {
     assertProductionTaskRuntime();
-    return memoryRequest("v1/owner/status");
+    return memoryRequest("v1/tasks/queue-status");
   },
 });
 
