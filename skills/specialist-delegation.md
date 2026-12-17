@@ -1,6 +1,6 @@
 # Specialist delegation
 
-Use Eve's six declared local specialists only when a bounded task materially benefits from a second perspective. The available names are `architect`, `backend_engineer`, `ai_intelligence`, `qa_security`, `product_engineer`, and `devops_engineer`.
+Discover Eve's six declared local specialists with `eve__search` and call them through `eve__tool`; use them only when a bounded task materially benefits from a second perspective. The available names are `architect`, `backend_engineer`, `ai_intelligence`, `qa_security`, `product_engineer`, and `devops_engineer`.
 
 ## Keep the workflow simple
 

@@ -7,7 +7,8 @@ Eve declares six local specialists under `agent/subagents/<name>/`: Architect, B
 - Root Eve remains the coordinator and owns authorization, task lifecycle, state-changing tools, artifact creation, verification, checkpoints, and final reporting.
 - Specialists are on-demand advisors. Normally invoke one specialist sequentially for a task; add QA only when risk justifies the extra inference. Do not fan out by default.
 - Each child receives only the message sent by the parent. The parent must include all relevant non-sensitive context and acceptance criteria.
-- Every specialist has bounded, read-only repository inspection. Only AI Intelligence receives the existing bounded public-research tools; QA also receives read-only artifact inspection.
+- Specialists are exposed as deferred tools: root Eve discovers them with `eve__search` and invokes them with `eve__tool`. Every specialist has bounded, read-only repository inspection. Only AI Intelligence receives the existing bounded public-research tools; QA also receives read-only artifact inspection.
+- Each specialist explicitly reuses the root session's sandbox to avoid redundant sandbox templates. This shares the filesystem only; `defaultTools: false` keeps shell and other built-in tools disabled, and each child retains only its own authored read-only tools.
 - No child has repository write, shell, merge, deployment, publishing, customer-contact, payment, purchase, or spending tools.
 
 ## Model and quota
