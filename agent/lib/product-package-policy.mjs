@@ -11,7 +11,8 @@ const FORMATS = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   pdf: "application/pdf",
   html: "text/html",
-  csv: "text/csv; charset=utf-8",\n  zip: "application/zip",
+  csv: "text/csv; charset=utf-8",
+  zip: "application/zip",
 };
 const PACKAGE_KEYS = ["schema", "package_id", "created_at", "status", "opportunity", "evidence", "product", "listing_draft", "platform_compliance", "verification", "cost"];
 
