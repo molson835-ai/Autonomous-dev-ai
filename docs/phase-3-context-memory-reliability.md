@@ -30,6 +30,12 @@ This phase does not add transcript access across chats. It does not change model
 11. Memory service configuration, timeout, authentication, and server errors are distinguished from a successful empty result.
 12. No memory is silently approved, rewritten, or deleted; no personal financial data, credentials, or sensitive personal data is added.
 
+## Keyword retrieval behavior
+
+The Worker recall endpoint uses bounded, order-independent keyword matching for multi-word queries. It matches any distinct query term, ranks records by the number of matched terms, and then uses recency as a tie-breaker. Empty or punctuation-only queries return the most recent approved memories and experiences. Only approved memories are eligible for recall; pending and rejected proposals remain excluded. Exact `external_id` experience retrieval remains a separate exact-match endpoint.
+
+This is keyword retrieval, not semantic/vector search. It does not infer synonyms or guarantee that a result is relevant; Eve must assess the returned record's evidence and fit before relying on it.
+
 ## Verification performed by automated tests
 
 The Worker integration suite uses a local isolated Cloudflare runtime and a test-only credential. It never contacts or modifies the deployed Worker. Tests cover the HTTP contract for exact-ID retrieval, duplicate protection, proposal/approval separation, and all three experience result states.
