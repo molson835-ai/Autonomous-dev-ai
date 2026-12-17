@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { compareOwnerClientId, diagnosticSharedSecretReason, ownerAuthConfigurationReason, verifyOwnerGithubToken, type OwnerAuthReasonCode } from "./owner-auth";
-import { isSafeMemoryText, normalizeMemoryQuery } from "../../../agent/lib/memory-policy.mjs";
+import { isSafeMemoryText, normalizeMemoryQuery, tokenizeMemoryQuery } from "../../../agent/lib/memory-policy.mjs";
 import { validateHtmlArtifact } from "../../../agent/lib/artifact-policy.mjs";
 import { validateCsvArtifact } from "../../../agent/lib/csv-artifact-policy.mjs";
 import { validateProductPackage } from "../../../agent/lib/product-package-policy.mjs";
@@ -1251,16 +1251,44 @@ export class MemoryStore extends DurableObject<Env> {
 
     if (request.method === "GET" && url.pathname === "/v1/recall") {
       const query = normalizeMemoryQuery(url.searchParams.get("q") ?? "");
-      const pattern = query ? "%" + query + "%" : "%";
+      const tokens = tokenizeMemoryQuery(query);
       const limit = boundedLimit(url.searchParams.get("limit"));
-      const memories = this.ctx.storage.sql.exec<MemoryRow>(
-        "SELECT * FROM memories WHERE status = 'approved' AND content LIKE ? ORDER BY updated_at DESC LIMIT ?",
-        pattern, limit
-      ).toArray();
-      const experiences = this.ctx.storage.sql.exec<ExperienceRow>(
-        "SELECT * FROM experiences WHERE task LIKE ? OR outcome LIKE ? OR evidence LIKE ? ORDER BY created_at DESC LIMIT ?",
-        pattern, pattern, pattern, limit
-      ).toArray();
+      let memories: MemoryRow[];
+      let experiences: ExperienceRow[];
+
+      if (tokens.length === 0) {
+        memories = this.ctx.storage.sql.exec<MemoryRow>(
+          "SELECT * FROM memories WHERE status = 'approved' ORDER BY updated_at DESC LIMIT ?",
+          limit
+        ).toArray();
+        experiences = this.ctx.storage.sql.exec<ExperienceRow>(
+          "SELECT * FROM experiences ORDER BY created_at DESC LIMIT ?",
+          limit
+        ).toArray();
+      } else {
+        // Match any query term, then rank by the number of distinct terms
+        // found. This makes multi-word recall order-independent without
+        // allowing query text to become SQL syntax.
+        const memoryMatch = tokens.map(() => "LOWER(content) LIKE ?").join(" OR ");
+        const memoryScore = tokens.map(() => "CASE WHEN LOWER(content) LIKE ? THEN 1 ELSE 0 END").join(" + ");
+        const patterns = tokens.map(token => "%" + token + "%");
+        memories = this.ctx.storage.sql.exec<MemoryRow>(
+          "SELECT *, (" + memoryScore + ") AS relevance FROM memories WHERE status = 'approved' AND (" +
+            memoryMatch + ") ORDER BY relevance DESC, updated_at DESC LIMIT ?",
+          ...patterns, ...patterns, limit
+        ).toArray();
+
+        const experienceMatch = tokens.map(() => "(LOWER(task) LIKE ? OR LOWER(outcome) LIKE ? OR LOWER(evidence) LIKE ?)").join(" OR ");
+        const experienceScore = tokens.map(() =>
+          "CASE WHEN LOWER(task) LIKE ? OR LOWER(outcome) LIKE ? OR LOWER(evidence) LIKE ? THEN 1 ELSE 0 END"
+        ).join(" + ");
+        const experiencePatterns = tokens.flatMap(token => ["%" + token + "%", "%" + token + "%", "%" + token + "%"]);
+        experiences = this.ctx.storage.sql.exec<ExperienceRow>(
+          "SELECT *, (" + experienceScore + ") AS relevance FROM experiences WHERE " +
+            experienceMatch + " ORDER BY relevance DESC, created_at DESC LIMIT ?",
+          ...experiencePatterns, ...experiencePatterns, limit
+        ).toArray();
+      }
       return json({ memories, experiences });
     }
 
