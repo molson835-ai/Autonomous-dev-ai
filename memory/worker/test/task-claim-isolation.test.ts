@@ -129,4 +129,32 @@ describe("task claim isolation", () => {
     await pauseTask(ebayTask.id);
     await pauseTask(digitalTask.id);
   });
+
+  it("never claims an owner-paused task through manual or scheduled selectors", async () => {
+    const pausedTask = await createGoalTask("eve-digital-product-pipeline");
+    await pauseTask(pausedTask.id);
+
+    const goalSelector = {
+      goal_id: "eve-digital-product-pipeline",
+      scope_id: "eve_digital_product_pipeline",
+      project_path: "products/digital-products/",
+    };
+    const manualClaim = await request("/v1/tasks/claim-next", {
+      method: "POST",
+      body: JSON.stringify(goalSelector),
+    });
+    expect(manualClaim.status).toBe(200);
+    expect((await manualClaim.json<{ task: unknown }>()).task).toBeNull();
+
+    const scheduledClaim = await request("/v1/tasks/claim-next", {
+      method: "POST",
+      body: JSON.stringify({ ...goalSelector, task_id: pausedTask.id }),
+    });
+    expect(scheduledClaim.status).toBe(200);
+    expect((await scheduledClaim.json<{ task: unknown }>()).task).toBeNull();
+
+    const unchanged = await request(`/v1/tasks/${pausedTask.id}`);
+    expect((await unchanged.json<{ task: { status: string } }>()).task.status).toBe("paused");
+  });
+
 });
