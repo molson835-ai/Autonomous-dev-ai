@@ -31,7 +31,7 @@ function localEntries(zip) {
 test("creates a deterministic ZIP with individual 18x24-inch SVG posters and a preview", () => {
   const first = createSvgPosterCollectionZip(specification);
   const second = createSvgPosterCollectionZip(specification);
-  assert.equal(first.filename, "original-kids-poster-collection.zip");
+  assert.equal(first.filename, "original-poster-artwork.zip");
   assert.equal(first.media_type, "application/zip");
   assert.equal(first.verification.valid, true);
   assert.equal(first.verification.poster_count, 5);
