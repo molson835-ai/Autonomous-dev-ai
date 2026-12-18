@@ -125,7 +125,7 @@ test("registered SVG poster ZIP generator is accepted by package validation", ()
   fixture.product.format = "zip";
   fixture.product.generator_id = PRODUCT_GENERATOR_IDS.svgPosterCollection;
   fixture.product.generator_version = PRODUCT_GENERATOR_VERSIONS.svgPosterCollection;
-  fixture.product.output.filename = "original-kids-poster-collection.zip";
+  fixture.product.output.filename = "original-poster-artwork.zip";
   fixture.product.output.media_type = "application/zip";
   const result = validateProductPackage(fixture, { generators: PRODUCT_GENERATOR_REGISTRY });
   assert.equal(result.valid, true, result.errors?.join("\n"));
