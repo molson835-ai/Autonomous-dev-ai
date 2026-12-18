@@ -326,7 +326,7 @@ describe("Durable Object task wake-up alarm", () => {
         task_type: "development",
         title: "Closed-session recovery integration test",
         goal: "Prove a fresh worker resumes from the durable completed-step journal",
-        approved_scope: "Internal test fixture only under products/digital-products/; no external side effects",
+        approved_scope: "products/digital-products/",
         goal_id: "eve-digital-product-pipeline",
       }),
     });
