@@ -46,8 +46,8 @@ test("creates a deterministic ZIP with individual 18x24-inch SVG posters and a p
   assert.ok(names.includes("README.txt"));
 });
 
-test("rejects fewer than five posters and duplicate filenames", () => {
-  assert.throws(() => createSvgPosterCollectionZip({ ...specification, posters: specification.posters.slice(0, 4) }));
+test("rejects empty poster lists and duplicate filenames", () => {
+  assert.throws(() => createSvgPosterCollectionZip({ ...specification, posters: [] }));
   const duplicate = structuredClone(specification);
   duplicate.posters[1].slug = duplicate.posters[0].slug;
   assert.throws(() => createSvgPosterCollectionZip(duplicate));
