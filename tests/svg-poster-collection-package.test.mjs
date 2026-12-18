@@ -48,7 +48,7 @@ test("builds, validates, persists, and reads back a draft poster ZIP package", a
   assert.equal(result.package.status, "draft");
   assert.equal(result.package.product.generator_id, "svg-poster-collection");
   assert.equal(result.package.product.format, "zip");
-  assert.equal(result.package.product.output.filename, "original-kids-poster-collection.zip");
+  assert.equal(result.package.product.output.filename, "original-poster-artwork.zip");
   assert.match(result.generation.sha256, /^[a-f0-9]{64}$/);
   assert.equal(result.generation.verification.poster_count, 5);
   assert.equal(result.persistence.read_back_and_verified, true);
@@ -64,9 +64,21 @@ test("does not persist when independent ZIP generation fails", async () => {
     package: draft,
     idempotencyKey: ids.idempotencyKey,
     request: async () => { called = true; throw new Error("storage must not run"); },
-    generate: async () => ({ filename: "original-kids-poster-collection.zip", media_type: "application/zip", bytes: Buffer.from("bad"), sha256: "0".repeat(64), verification: { valid: false } }),
+    generate: async () => ({ filename: "original-poster-artwork.zip", media_type: "application/zip", bytes: Buffer.from("bad"), sha256: "0".repeat(64), verification: { valid: false } }),
   });
   assert.equal(result.ok, false);
   assert.equal(result.error, "poster_collection_independent_verification_failed");
   assert.equal(called, false);
+});
+
+
+test("supports one original poster as a private downloadable artwork package", async () => {
+  const request = storeRequest();
+  const single = { title: "Squishy Friends", subtitle: "A cheerful original character poster.", posters: [specification.posters[0]] };
+  const draft = buildSvgPosterCollectionPackage({ ...ids, createdAt: "2026-12-18T12:00:00Z", specification: single });
+  const result = await createAndVerifySvgPosterCollectionPackage({ package: draft, idempotencyKey: ids.idempotencyKey, request });
+  assert.equal(result.ok, true);
+  assert.equal(result.generation.filename, "original-poster-artwork.zip");
+  assert.equal(result.generation.verification.poster_count, 1);
+  assert.equal(result.persistence.read_back_and_verified, true);
 });
