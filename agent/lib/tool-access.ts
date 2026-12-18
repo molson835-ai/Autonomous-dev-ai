@@ -171,6 +171,19 @@ export function canUseWriteTools(context: ToolAccessContext): boolean {
   return getTaskClaimToolAccessDecision(context).allowed;
 }
 
+/**
+ * Direct creative artifact generation is available only in a verified owner's
+ * production chat. It deliberately excludes scheduled workers and service
+ * principals so a simple owner request never becomes background task work.
+ */
+export function canUseOwnerCreativeTools(context: ToolAccessContext): boolean {
+  if (isExplicitReadOnlyTurn(context.turn?.input) || env.VERCEL_ENV !== "production") return false;
+  const principal = context.session.auth?.current;
+  const ownerId = env.OWNER_GITHUB_ID;
+  return principal?.authenticator === "github-owner" && principal.principalType === "user" &&
+    !!ownerId && principal.principalId === ownerId;
+}
+
 
 /**
  * Permit one explicitly requested task proposal for the exact digital-product

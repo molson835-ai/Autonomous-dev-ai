@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { canUseWriteTools, canUseTaskLifecycleTools, canUseTaskProposalTools, hasExplicitSingleTestTaskLifecycleAuthorization, hasExplicitSingleTestTaskProposalAuthorization, getTaskClaimToolAccessDecision, isExplicitReadOnlyTurn, isScheduledOwnerWorkLoop } from "../agent/lib/tool-access.ts";
+import { canUseWriteTools, canUseOwnerCreativeTools, canUseTaskLifecycleTools, canUseTaskProposalTools, hasExplicitSingleTestTaskLifecycleAuthorization, hasExplicitSingleTestTaskProposalAuthorization, getTaskClaimToolAccessDecision, isExplicitReadOnlyTurn, isScheduledOwnerWorkLoop } from "../agent/lib/tool-access.ts";
 
 process.env.VERCEL_ENV = "production";
 
@@ -297,3 +297,24 @@ test("single-test authorization accepts the owner's exact production-test wordin
   assert.equal(hasExplicitSingleTestTaskLifecycleAuthorization(prompt.replace("exactly ONE", "exactly TWO")), false);
 });
 
+
+
+test("direct creative artifact tools are available only to the verified owner in production chat", () => {
+  process.env.OWNER_GITHUB_ID = "341732270";
+  process.env.VERCEL_ENV = "production";
+  const owner = {
+    ...base,
+    session: { auth: { current: { authenticator: "github-owner", principalType: "user", principalId: "341732270" } } },
+    turn: { input: "Create a poster for me." },
+  };
+  const readOnlyOwner = { ...owner, turn: { input: "Read-only inspection; do not create anything." } };
+  const service = { ...base, session: { auth: { current: { authenticator: "vercel-oidc", principalType: "service", principalId: "deployment" } } } };
+  const scheduled = { ...base, session: { auth: { current: scheduleAuth }, schedule: { definition: "owner-approved-work-loop" } } };
+  assert.equal(canUseOwnerCreativeTools(owner), true);
+  assert.equal(canUseOwnerCreativeTools(readOnlyOwner), false);
+  assert.equal(canUseOwnerCreativeTools(service), false);
+  assert.equal(canUseOwnerCreativeTools(scheduled), false);
+  process.env.VERCEL_ENV = "preview";
+  assert.equal(canUseOwnerCreativeTools(owner), false);
+  process.env.VERCEL_ENV = "production";
+});

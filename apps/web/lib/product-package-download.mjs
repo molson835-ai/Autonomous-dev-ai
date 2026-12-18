@@ -1,7 +1,7 @@
 const GENERATORS = Object.freeze({
   "xlsx-inventory-checker@1.0.0": Object.freeze({ filename: "inventory-discrepancy-report.xlsx", format: "xlsx", mediaType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", maxBytes: 5 * 1024 * 1024 }),
   "xlsx-general-table@1.0.0": Object.freeze({ filename: "general-data-workbook.xlsx", format: "xlsx", mediaType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", maxBytes: 5 * 1024 * 1024 }),
-  "svg-poster-collection@1.0.0": Object.freeze({ filename: "original-kids-poster-collection.zip", format: "zip", mediaType: "application/zip", maxBytes: 8 * 1024 * 1024 }),
+  "svg-poster-collection@1.0.0": Object.freeze({ filename: "original-poster-artwork.zip", format: "zip", mediaType: "application/zip", maxBytes: 8 * 1024 * 1024 }),
 });
 
 /**
