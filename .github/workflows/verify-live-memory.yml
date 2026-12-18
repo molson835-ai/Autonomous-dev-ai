@@ -1,0 +1,100 @@
+name: Verify live persistent memory round trip
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Type VERIFY to write one clearly labeled production verification record"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autonomous-dev-memory-live-verification
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    steps:
+      - name: Require explicit production verification confirmation
+        env:
+          CONFIRM_PRODUCTION: ${{ github.event.inputs.confirm_production }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$CONFIRM_PRODUCTION" != "VERIFY" ]]; then
+            echo "::error::Verification blocked. Enter exactly VERIFY."
+            exit 1
+          fi
+          echo "Explicit production verification confirmation accepted."
+
+      - name: Write and independently retrieve a unique production experience
+        env:
+          MEMORY_API_TOKEN: ${{ secrets.MEMORY_API_TOKEN }}
+          MEMORY_API_URL: https://autonomous-dev-memory.molson835.workers.dev
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$MEMORY_API_TOKEN" || { echo "::error::MEMORY_API_TOKEN is not configured."; exit 1; }
+          node --input-type=module <<'NODE'
+          const base = process.env.MEMORY_API_URL;
+          const token = process.env.MEMORY_API_TOKEN;
+          const externalId = `eve-live-memory-verification-${process.env.RUN_ID}-${process.env.RUN_ATTEMPT}`;
+          const record = {
+            external_id: externalId,
+            task: "Eve production persistent-memory verification",
+            outcome: "A unique production experience was written and retrieved in separate authenticated HTTP requests.",
+            result: "success",
+            evidence: "GitHub Actions run " + process.env.RUN_ID + " independently verified the exact external_id and all record fields."
+          };
+          const headers = {
+            authorization: "Bearer " + token,
+            "content-type": "application/json"
+          };
+          const write = await fetch(base + "/v1/experiences", {
+            method: "POST", headers, body: JSON.stringify(record), cache: "no-store"
+          });
+          const writeBody = await write.json().catch(() => ({}));
+          if (write.status !== 201 || writeBody.stored !== true || writeBody.external_id !== externalId) {
+            throw new Error("Production memory write failed: HTTP " + write.status + "; response keys=" + Object.keys(writeBody).join(","));
+          }
+
+          const exactUrl = new URL("/v1/experiences", base);
+          exactUrl.searchParams.set("external_id", externalId);
+          const exactRead = await fetch(exactUrl, { headers: { authorization: headers.authorization }, cache: "no-store" });
+          const exactBody = await exactRead.json().catch(() => ({}));
+          const saved = exactBody.experience;
+          if (exactRead.status !== 200 || !saved ||
+              saved.external_id !== externalId ||
+              saved.task !== record.task ||
+              saved.outcome !== record.outcome ||
+              saved.result !== record.result ||
+              saved.evidence !== record.evidence) {
+            throw new Error("Exact-ID production recall mismatch: HTTP " + exactRead.status);
+          }
+
+          const recallUrl = new URL("/v1/recall", base);
+          recallUrl.searchParams.set("q", "Eve production persistent-memory verification");
+          recallUrl.searchParams.set("limit", "20");
+          const keywordRead = await fetch(recallUrl, { headers: { authorization: headers.authorization }, cache: "no-store" });
+          const keywordBody = await keywordRead.json().catch(() => ({}));
+          const keywordMatch = Array.isArray(keywordBody.experiences)
+            ? keywordBody.experiences.find(item => item.external_id === externalId)
+            : null;
+          if (keywordRead.status !== 200 || !keywordMatch || keywordMatch.result !== "success") {
+            throw new Error("Production keyword recall did not return the verification record: HTTP " + keywordRead.status);
+          }
+
+          console.log("Production persistent-memory round trip passed.");
+          console.log("Write: HTTP 201, stored=true, exact external_id returned.");
+          console.log("Exact-ID read: HTTP 200, all persisted fields match.");
+          console.log("Keyword recall: HTTP 200, exact record included.");
+          console.log("Verification external_id: " + externalId);
+          console.log("The verification experience remains in the production history as an auditable test record.");
+          NODE
