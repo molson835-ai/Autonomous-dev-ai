@@ -542,3 +542,104 @@ describe("Durable Object task wake-up alarm", () => {
     });
   });
 
+
+
+it("preserves the completed-step journal across owner pause, resume, and reclaim", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2042-07-26T12:00:00.000Z"));
+
+  const created = await request("/v1/tasks", {
+    method: "POST",
+    body: JSON.stringify({
+      idempotency_key: `TASK-OWNER-PAUSE-RESUME-JOURNAL-${crypto.randomUUID()}`,
+      task_type: "development",
+      title: "Owner pause and resume journal integration test",
+      goal: "Verify owner-controlled pause and resume preserve completed work",
+      approved_scope: "products/digital-products/",
+      goal_id: "eve-digital-product-pipeline",
+    }),
+  });
+  expect(created.status).toBe(201);
+  const { task } = await created.json<{ task: { id: string; status: string } }>();
+  expect(task.status).toBe("queued");
+
+  const selector = {
+    task_id: task.id,
+    goal_id: "eve-digital-product-pipeline",
+    scope_id: "eve_digital_product_pipeline",
+    project_path: "products/digital-products/",
+  };
+  const firstClaim = await request("/v1/tasks/claim-next", {
+    method: "POST",
+    body: JSON.stringify(selector),
+  });
+  expect(firstClaim.status).toBe(200);
+  expect((await firstClaim.json<{ task: { id: string; status: string } }>()).task)
+    .toMatchObject({ id: task.id, status: "running" });
+
+  const completedStep = {
+    step_key: "inspect-product-scope",
+    idempotency_key: crypto.randomUUID(),
+    summary: "Inspected the approved product scope and recorded the verified findings.",
+    evidence_refs: ["test-fixture:approved-scope-inspected"],
+  };
+  const recorded = await request(`/v1/tasks/${task.id}/steps`, {
+    method: "POST",
+    body: JSON.stringify(completedStep),
+  });
+  expect(recorded.status).toBe(201);
+  expect(await recorded.json()).toMatchObject({
+    stored: true, duplicate: false, completed_steps: 1,
+  });
+
+  const paused = await request(`/v1/tasks/${task.id}/owner-control`, {
+    method: "POST",
+    body: JSON.stringify({ action: "pause" }),
+  }, ownerToken);
+  expect(paused.status).toBe(200);
+  expect((await paused.json<{ task: { status: string } }>()).task.status).toBe("paused");
+
+  const blockedClaim = await request("/v1/tasks/claim-next", {
+    method: "POST",
+    body: JSON.stringify(selector),
+  });
+  expect(blockedClaim.status).toBe(200);
+  expect(await blockedClaim.json()).toMatchObject({ task: null });
+
+  const resumed = await request(`/v1/tasks/${task.id}/owner-control`, {
+    method: "POST",
+    body: JSON.stringify({ action: "resume" }),
+  }, ownerToken);
+  expect(resumed.status).toBe(200);
+  expect((await resumed.json<{ task: { id: string; status: string; owner_approved: boolean } }>()).task)
+    .toMatchObject({ id: task.id, status: "queued", owner_approved: true });
+
+  const reclaimed = await request("/v1/tasks/claim-next", {
+    method: "POST",
+    body: JSON.stringify(selector),
+  });
+  expect(reclaimed.status).toBe(200);
+  expect((await reclaimed.json<{ task: { id: string; status: string } }>()).task)
+    .toMatchObject({ id: task.id, status: "running" });
+
+  const journalResponse = await request(`/v1/tasks/${task.id}/steps`);
+  expect(journalResponse.status).toBe(200);
+  expect(await journalResponse.json()).toMatchObject({
+    task_id: task.id,
+    completed_steps: 1,
+    steps: [{
+      step_key: completedStep.step_key,
+      summary: completedStep.summary,
+      evidence_refs: completedStep.evidence_refs,
+    }],
+  });
+
+  const duplicateRetry = await request(`/v1/tasks/${task.id}/steps`, {
+    method: "POST",
+    body: JSON.stringify(completedStep),
+  });
+  expect(duplicateRetry.status).toBe(200);
+  expect(await duplicateRetry.json()).toMatchObject({
+    stored: true, duplicate: true, completed_steps: 1,
+  });
+});
