@@ -44,8 +44,8 @@ export function buildSvgPosterCollectionPackage({ packageId, productId, createdA
     listing_draft: {
       target_marketplace: "undecided",
       title: specification.title,
-      description: specification.subtitle + " A coordinated collection of original, cheerful vector character posters for personal display and decor.",
-      tags: ["kids wall art", "nursery decor", "playroom posters", "cute character art", "printable wall art", "vector poster"],
+      description: specification.subtitle + " Original vector character poster artwork for personal display and decor.",
+      tags: ["original wall art", "character poster", "printable poster", "vector artwork", "decorative print", "original illustration"],
       suggested_price: {
         amount: "0",
         currency: "USD",
@@ -53,8 +53,8 @@ export function buildSvgPosterCollectionPackage({ packageId, productId, createdA
         status: "hypothesis_only",
       },
       usage_instructions: [
-        "Unzip the archive and use each file in the posters folder as an individual 18x24-inch (3:4) vector print.",
-        "Use collection-preview.svg as a contact sheet only.",
+        "Unzip the archive and use the SVG file or files in the posters folder as individual 18x24-inch (3:4) vector prints.",
+        "Use collection-preview.svg as a contact sheet only; for a single-poster package, it previews the one poster.",
         "Ask the chosen print provider to confirm SVG acceptance or convert the vector files to its required print format before listing.",
       ],
       limitations: [
