@@ -5,7 +5,7 @@ import { validateProductPackage } from "./product-package-policy.mjs";
 
 const GENERATOR_ID = "svg-poster-collection";
 const GENERATOR_VERSION = "1.0.0";
-const FILENAME = "original-kids-poster-collection.zip";
+const FILENAME = "original-poster-artwork.zip";
 const MEDIA_TYPE = "application/zip";
 const UNAVAILABLE_NEURON_NOTE = "unavailable: package creation has no trustworthy provider-side Neurons before/after meter; no actual Neurons usage is claimed.";
 
@@ -18,9 +18,9 @@ export function buildSvgPosterCollectionPackage({ packageId, productId, createdA
     created_at: createdAt,
     status: "draft",
     opportunity: {
-      niche: "Original children's bedroom wall art",
-      intended_user: "Parents and caregivers choosing cheerful bedroom or playroom decor",
-      problem_statement: "Provide a cohesive set of playful, original character posters in a print-friendly vector format.",
+      niche: "Original printable character wall art",
+      intended_user: "Owners choosing original, playful wall art",
+      problem_statement: "Provide original character artwork as one poster or a coordinated printable collection.",
       feasibility_summary: "A deterministic SVG scene generator creates individual 18x24-inch vector posters, a collection preview, and a verified ZIP using built-in runtime capabilities.",
       unknowns: [
         "Customer demand and willingness to pay have not been independently validated.",
@@ -44,7 +44,7 @@ export function buildSvgPosterCollectionPackage({ packageId, productId, createdA
     listing_draft: {
       target_marketplace: "undecided",
       title: specification.title,
-      description: specification.subtitle + " A coordinated collection of original, cheerful vector character posters for children's bedrooms and playrooms.",
+      description: specification.subtitle + " A coordinated collection of original, cheerful vector character posters for personal display and decor.",
       tags: ["kids wall art", "nursery decor", "playroom posters", "cute character art", "printable wall art", "vector poster"],
       suggested_price: {
         amount: "0",
