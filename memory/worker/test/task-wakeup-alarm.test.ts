@@ -348,6 +348,12 @@ describe("Durable Object task wake-up alarm", () => {
     });
     expect(blocked.status).toBe(200);
     expect((await blocked.json()).task).toBeNull();
+    const blockedTask = await request(`/v1/tasks/${dependent.id}`);
+    const blockedTaskRecord = (await blockedTask.json<{ task: { next_run_at: string } }>()).task;
+    const wakeupEligibility = await request(
+      `/v1/internal/wakeup-status?task_id=${dependent.id}&next_run_at=${encodeURIComponent(blockedTaskRecord.next_run_at)}`,
+    );
+    expect(await wakeupEligibility.json()).toMatchObject({ eligible: false });
 
     const claimedParent = await request("/v1/tasks/claim-next", {
       method: "POST", body: JSON.stringify({ task_id: prerequisite.id, ...selector }),
