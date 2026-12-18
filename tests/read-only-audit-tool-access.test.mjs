@@ -47,3 +47,15 @@ test("a task proposal requires its own exact authorization and cannot be inferre
   assert.equal(canUseTaskLifecycleTools(context), false);
   assert.equal(canUseTaskProposalTools(context), false);
 });
+
+test("scheduled work-loop prompt forbids unauthorized QA tasks and repeated continuation polling", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { fileURLToPath } = await import("node:url");
+  const prompt = await readFile(
+    fileURLToPath(new URL("../agent/prompts/owner-approved-work-loop.ts", import.meta.url)),
+    "utf8",
+  );
+  assert.match(prompt, /read-only audit must never create, propose, claim, or launch a QA task/i);
+  assert.match(prompt, /do not poll, wait repeatedly, or request repeated continuation approvals/i);
+  assert.match(prompt, /end the invocation so the durable scheduler or owner can decide the next step/i);
+});
