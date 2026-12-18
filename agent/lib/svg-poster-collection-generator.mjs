@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 const MEDIA_TYPE = "application/zip";
-const FILENAME = "original-kids-poster-collection.zip";
+const FILENAME = "original-poster-artwork.zip";
 const MAX_ZIP_BYTES = 8 * 1024 * 1024;
 const SHAPES = new Set(["blob", "cloud", "star", "flower", "mushroom", "jelly", "capsule", "ghost"]);
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -27,8 +27,8 @@ function validateSpecification(input) {
   }
   const title = cleanText(input.title, 100, "title");
   const subtitle = cleanText(input.subtitle, 160, "subtitle");
-  if (!Array.isArray(input.posters) || input.posters.length < 5 || input.posters.length > 8) {
-    throw new TypeError("posters must contain 5–8 original poster designs.");
+  if (!Array.isArray(input.posters) || input.posters.length < 1 || input.posters.length > 8) {
+    throw new TypeError("posters must contain 1–8 original poster designs.");
   }
   const slugs = new Set();
   const posters = input.posters.map((poster, index) => {
