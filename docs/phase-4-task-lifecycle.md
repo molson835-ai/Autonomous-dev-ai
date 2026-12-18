@@ -30,3 +30,12 @@ A running task may instead become paused, succeeded, failed, or cancelled. Queue
 ## Verification
 
 Pure lifecycle tests validate both exact goal authorizations and state transitions. Worker integration tests validate task creation, rejection of out-of-scope goals, claim, and scheduled wake-up eligibility. CI remains the required full verification before merge. No production behavior changes until a separately approved Worker deployment.
+
+
+## Prerequisite-aware execution
+
+Approved-goal task proposals may include `depends_on_task_ids`: an ordered list of at most 10 existing task IDs. Every prerequisite must be an authorized task in the same approved goal and project scope. The Worker persists this list with the task and binds it to the task idempotency key.
+
+A dependent task is claimable only after every prerequisite is in the terminal-success state (`succeeded`). Missing, malformed, failed, cancelled, or otherwise incomplete prerequisites keep the task blocked. Scheduled alarm selection and the internal wake-up eligibility check apply the same prerequisite gate, so blocked work does not start a model session or consume a task attempt. Completing a prerequisite causes the Worker to recalculate the next eligible wake-up.
+
+This first version intentionally supports same-goal dependencies only; cross-goal dependencies, automatic failure propagation, and parallel execution are not enabled.

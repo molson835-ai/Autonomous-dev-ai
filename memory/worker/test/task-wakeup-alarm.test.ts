@@ -313,11 +313,107 @@ describe("Durable Object task wake-up alarm", () => {
     expect((await stillQueued.json()).task).toMatchObject({ status: "queued", next_run_at: resumedTask.next_run_at });
   });
 
+
+  it("holds a dependent task until every prerequisite succeeds", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2042-07-23T12:00:00.000Z"));
+    const selector = {
+      goal_id: "eve-digital-product-pipeline",
+      scope_id: "eve_digital_product_pipeline",
+      project_path: "products/digital-products/",
+    };
+    const create = async (title: string, dependsOn?: string[]) => {
+      const response = await request("/v1/tasks", {
+        method: "POST",
+        body: JSON.stringify({
+          idempotency_key: `TASK-DEPENDENCY-${crypto.randomUUID()}`,
+          task_type: "development",
+          title,
+          goal: "Verify prerequisite-aware task execution",
+          approved_scope: "products/digital-products/",
+          goal_id: "eve-digital-product-pipeline",
+          ...(dependsOn ? { depends_on_task_ids: dependsOn } : {}),
+        }),
+      });
+      expect(response.status).toBe(201);
+      return (await response.json<{ task: { id: string; depends_on_task_ids: string[] } }>()).task;
+    };
+
+    const prerequisite = await create("Prerequisite task");
+    const dependent = await create("Dependent task", [prerequisite.id]);
+    expect(dependent.depends_on_task_ids).toEqual([prerequisite.id]);
+
+    const blocked = await request("/v1/tasks/claim-next", {
+      method: "POST", body: JSON.stringify({ task_id: dependent.id, ...selector }),
+    });
+    expect(blocked.status).toBe(200);
+    expect((await blocked.json()).task).toBeNull();
+    const blockedTask = await request(`/v1/tasks/${dependent.id}`);
+    const blockedTaskRecord = (await blockedTask.json<{ task: { next_run_at: string } }>()).task;
+    const wakeupEligibility = await request(
+      `/v1/internal/wakeup-status?task_id=${dependent.id}&next_run_at=${encodeURIComponent(blockedTaskRecord.next_run_at)}`,
+    );
+    expect(await wakeupEligibility.json()).toMatchObject({ eligible: false });
+
+    const claimedParent = await request("/v1/tasks/claim-next", {
+      method: "POST", body: JSON.stringify({ task_id: prerequisite.id, ...selector }),
+    });
+    expect((await claimedParent.json<{ task: { id: string } }>()).task.id).toBe(prerequisite.id);
+
+    const completedParent = await request(`/v1/tasks/${prerequisite.id}/transition`, {
+      method: "POST",
+      body: JSON.stringify({
+        status: "succeeded",
+        result_summary: "Prerequisite completed.",
+        evidence_refs: ["test-fixture:prerequisite-complete"],
+      }),
+    });
+    expect(completedParent.status).toBe(200);
+
+    const claimedChild = await request("/v1/tasks/claim-next", {
+      method: "POST", body: JSON.stringify({ task_id: dependent.id, ...selector }),
+    });
+    expect((await claimedChild.json<{ task: { id: string; status: string } }>()).task)
+      .toMatchObject({ id: dependent.id, status: "running" });
+  });
+
+  it("rejects dependencies outside the same approved goal", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2042-07-24T12:00:00.000Z"));
+    const parentResponse = await request("/v1/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: `TASK-DEPENDENCY-OTHER-${crypto.randomUUID()}`,
+        task_type: "development",
+        title: "Other goal prerequisite",
+        goal: "Create an eBay scoped task",
+        approved_scope: "Modify and test files only under products/ebay-inventory-audit/.",
+        goal_id: "ebay-inventory-audit-development",
+      }),
+    });
+    expect(parentResponse.status).toBe(201);
+    const { task: parent } = await parentResponse.json<{ task: { id: string } }>();
+    const child = await request("/v1/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: `TASK-DEPENDENCY-CROSS-GOAL-${crypto.randomUUID()}`,
+        task_type: "development",
+        title: "Cross-goal dependent task",
+        goal: "Must reject cross-goal dependency",
+        approved_scope: "products/digital-products/",
+        goal_id: "eve-digital-product-pipeline",
+        depends_on_task_ids: [parent.id],
+      }),
+    });
+    expect(child.status).toBe(409);
+    expect(await child.json()).toMatchObject({ reason_code: "task_dependency_scope_mismatch" });
+  });
+
 });
 
   it("recovers an interrupted goal task in a fresh claim while preserving its completed-step journal", async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2042-07-22T12:00:00.000Z"));
+    vi.setSystemTime(new Date("2042-07-25T12:00:00.000Z"));
 
     const created = await request("/v1/tasks", {
       method: "POST",

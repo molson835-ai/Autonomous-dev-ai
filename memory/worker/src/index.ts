@@ -29,7 +29,7 @@ type MemoryRow = {
   id: string; kind: string; content: string; source: string;
   confidence: number; status: string; created_at: string; updated_at: string;
 };
-type TaskRow = { retry_of_task_id: string | null; id: string; idempotency_key: string; task_type: string; title: string; goal: string; approved_scope: string; scope_id: string; goal_id: string | null; status: string; owner_approved: number; mission_authorized: number; created_at: string; updated_at: string; attempt_count: number; max_attempts: number; step_count: number; max_steps: number; next_run_at: string | null; checkpoint_summary: string | null; result_summary: string | null; evidence_refs: string; started_at: string | null; finished_at: string | null; };
+type TaskRow = { depends_on_task_ids: string; retry_of_task_id: string | null; id: string; idempotency_key: string; task_type: string; title: string; goal: string; approved_scope: string; scope_id: string; goal_id: string | null; status: string; owner_approved: number; mission_authorized: number; created_at: string; updated_at: string; attempt_count: number; max_attempts: number; step_count: number; max_steps: number; next_run_at: string | null; checkpoint_summary: string | null; result_summary: string | null; evidence_refs: string; started_at: string | null; finished_at: string | null; };
 type ResourceRow = { id: string; resource_json: string; trust_state: string; created_at: string; updated_at: string; reviewer: string | null; reviewed_at: string | null; review_evidence: string; };
 type ExperienceRow = {
   id: string; external_id: string | null; task: string; outcome: string; result: string;
@@ -38,8 +38,13 @@ type ExperienceRow = {
 
 function taskFromRow(row: TaskRow) {
   let evidenceRefs: string[] = [];
+  let dependsOnTaskIds: string[] | null = null;
+  try {
+    const parsed: unknown = JSON.parse(row.depends_on_task_ids ?? "null");
+    if (Array.isArray(parsed) && parsed.every(item => typeof item === "string")) dependsOnTaskIds = parsed;
+  } catch { /* Keep malformed dependency metadata blocked (null is not claimable). */ }
   try { const parsed: unknown = JSON.parse(row.evidence_refs); if (Array.isArray(parsed) && parsed.every(item => typeof item === "string")) evidenceRefs = parsed; } catch { /* Fail closed on malformed evidence metadata. */ }
-  return { ...row, owner_approved: row.owner_approved === 1, mission_authorized: row.mission_authorized === 1, evidence_refs: evidenceRefs };
+  return { ...row, owner_approved: row.owner_approved === 1, mission_authorized: row.mission_authorized === 1, evidence_refs: evidenceRefs, depends_on_task_ids: dependsOnTaskIds };
 }
 
 const json = (data: unknown, status = 200) =>
@@ -129,6 +134,9 @@ export class MemoryStore extends DurableObject<Env> {
       if (!taskColumns.some(column => column.name === "retry_of_task_id")) {
         ctx.storage.sql.exec("ALTER TABLE tasks ADD COLUMN retry_of_task_id TEXT");
       }
+      if (!taskColumns.some(column => column.name === "depends_on_task_ids")) {
+        ctx.storage.sql.exec("ALTER TABLE tasks ADD COLUMN depends_on_task_ids TEXT NOT NULL DEFAULT '[]'");
+      }
       ctx.storage.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS tasks_retry_parent ON tasks(retry_of_task_id) WHERE retry_of_task_id IS NOT NULL");
       // Revoke all legacy mission authorization until trusted owner delegation exists.
       // Preserve history; stop every nonterminal unapproved task by returning it to proposed.
@@ -187,7 +195,7 @@ export class MemoryStore extends DurableObject<Env> {
       return;
     }
     const next = this.ctx.storage.sql.exec<{ next_run_at: string }>(
-      "SELECT MIN(t.next_run_at) AS next_run_at FROM tasks t WHERE t.status IN ('queued','waiting') AND t.mission_authorized=0 AND (t.owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (t.goal_id='ebay-inventory-audit-development' AND t.scope_id='ebay_inventory_audit_development' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/ebay-inventory-audit/%') OR (t.goal_id='eve-digital-product-pipeline' AND t.scope_id='eve_digital_product_pipeline' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/digital-products/%')) AND t.attempt_count<t.max_attempts AND t.step_count<t.max_steps AND t.next_run_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM task_wakeup_attempts w WHERE w.task_id=t.id AND w.next_run_at=t.next_run_at)"
+      "SELECT MIN(t.next_run_at) AS next_run_at FROM tasks t WHERE t.status IN ('queued','waiting') AND t.mission_authorized=0 AND (t.owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (t.goal_id='ebay-inventory-audit-development' AND t.scope_id='ebay_inventory_audit_development' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/ebay-inventory-audit/%') OR (t.goal_id='eve-digital-product-pipeline' AND t.scope_id='eve_digital_product_pipeline' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/digital-products/%')) AND t.attempt_count<t.max_attempts AND t.step_count<t.max_steps AND t.next_run_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(t.depends_on_task_ids) THEN t.depends_on_task_ids ELSE '[]' END) d LEFT JOIN tasks dep ON dep.id=d.value WHERE dep.id IS NULL OR dep.status!='succeeded') AND NOT EXISTS (SELECT 1 FROM task_wakeup_attempts w WHERE w.task_id=t.id AND w.next_run_at=t.next_run_at)"
     ).toArray()[0];
     if (!next?.next_run_at) {
       await this.ctx.storage.deleteAlarm();
@@ -210,7 +218,7 @@ export class MemoryStore extends DurableObject<Env> {
       return;
     }
     const due = this.ctx.storage.sql.exec<TaskRow>(
-      "SELECT t.* FROM tasks t WHERE t.status IN ('queued','waiting') AND t.mission_authorized=0 AND (t.owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (t.goal_id='ebay-inventory-audit-development' AND t.scope_id='ebay_inventory_audit_development' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/ebay-inventory-audit/%') OR (t.goal_id='eve-digital-product-pipeline' AND t.scope_id='eve_digital_product_pipeline' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/digital-products/%')) AND t.attempt_count<t.max_attempts AND t.step_count<t.max_steps AND t.next_run_at IS NOT NULL AND t.next_run_at<=? AND NOT EXISTS (SELECT 1 FROM task_wakeup_attempts w WHERE w.task_id=t.id AND w.next_run_at=t.next_run_at) ORDER BY t.next_run_at ASC LIMIT 1",
+      "SELECT t.* FROM tasks t WHERE t.status IN ('queued','waiting') AND t.mission_authorized=0 AND (t.owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (t.goal_id='ebay-inventory-audit-development' AND t.scope_id='ebay_inventory_audit_development' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/ebay-inventory-audit/%') OR (t.goal_id='eve-digital-product-pipeline' AND t.scope_id='eve_digital_product_pipeline' AND t.task_type IN ('research','planning','development','testing','documentation','maintenance') AND t.approved_scope LIKE '%products/digital-products/%')) AND t.attempt_count<t.max_attempts AND t.step_count<t.max_steps AND t.next_run_at IS NOT NULL AND t.next_run_at<=? AND NOT EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(t.depends_on_task_ids) THEN t.depends_on_task_ids ELSE '[]' END) d LEFT JOIN tasks dep ON dep.id=d.value WHERE dep.id IS NULL OR dep.status!='succeeded') AND NOT EXISTS (SELECT 1 FROM task_wakeup_attempts w WHERE w.task_id=t.id AND w.next_run_at=t.next_run_at) ORDER BY t.next_run_at ASC LIMIT 1",
       now
     ).toArray()[0];
     if (!due) {
@@ -276,7 +284,15 @@ export class MemoryStore extends DurableObject<Env> {
       const dueAndAuthorized = control.queue_paused === 0 && running === 0 && !!task &&
         (task.status === "queued" || task.status === "waiting") && isTaskAuthorized(task) && task.mission_authorized === false &&
         task.attempt_count < task.max_attempts && task.step_count < task.max_steps &&
-        task.next_run_at === expectedNextRunAt && Date.parse(expectedNextRunAt) <= Date.parse(now);
+        task.next_run_at === expectedNextRunAt && Date.parse(expectedNextRunAt) <= Date.parse(now) && (() => {
+          const ids = task.depends_on_task_ids;
+          if (!Array.isArray(ids)) return false;
+          if (ids.length === 0) return true;
+          const parents = this.ctx.storage.sql.exec<{ id: string; status: string }>(
+            `SELECT id,status FROM tasks WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids
+          ).toArray();
+          return parents.length === ids.length && parents.every(parent => parent.status === "succeeded");
+        })();
       const approvedGoal = task?.goal_id ? getApprovedGoal(task.goal_id) : null;
       const claimSelector = task && task.goal_id === null
         ? { task_id: task.id }
@@ -679,16 +695,24 @@ export class MemoryStore extends DurableObject<Env> {
 
     if (request.method === "POST" && ["/v1/tasks", "/v1/owner/tasks"].includes(url.pathname)) {
       const body = await readBody(request);
-      const allowed = new Set(["idempotency_key", "task_type", "title", "goal", "approved_scope", "goal_id", "only_if_idle"]);
+      const allowed = new Set(["idempotency_key", "task_type", "title", "goal", "approved_scope", "goal_id", "only_if_idle", "depends_on_task_ids"]);
       if (!body || Object.keys(body).some(key => !allowed.has(key)) ||
           !isSafeMemoryText(body.idempotency_key, 200) || !isSafeMemoryText(body.task_type, 80) ||
           !isSafeMemoryText(body.title, 200) || !isSafeMemoryText(body.goal, 1000) ||
           !isSafeMemoryText(body.approved_scope, 2000) ||
           (body.goal_id !== undefined && typeof body.goal_id !== "string") ||
-          (body.only_if_idle !== undefined && typeof body.only_if_idle !== "boolean")) return json({ error: "Invalid task proposal." }, 400);
+          (body.only_if_idle !== undefined && typeof body.only_if_idle !== "boolean") ||
+          (body.depends_on_task_ids !== undefined && (!Array.isArray(body.depends_on_task_ids) || body.depends_on_task_ids.length > 10 || body.depends_on_task_ids.some(id => typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) || new Set(body.depends_on_task_ids).size !== body.depends_on_task_ids.length))) return json({ error: "Invalid task proposal." }, 400);
       const key = String(body.idempotency_key).trim();
       const existing = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE idempotency_key = ? LIMIT 1", key).toArray()[0];
-      if (existing) return json({ task: taskFromRow(existing), created: false });
+      if (existing) {
+        const priorDependencies = [...taskFromRow(existing).depends_on_task_ids].sort();
+        const requestedDependencies = [...((body.depends_on_task_ids ?? []) as string[])].sort();
+        if (JSON.stringify(priorDependencies) !== JSON.stringify(requestedDependencies)) {
+          return json({ error: "Task idempotency key was already used with different prerequisites.", reason_code: "task_dependency_idempotency_conflict" }, 409);
+        }
+        return json({ task: taskFromRow(existing), created: false });
+      }
       const goalId = body.goal_id === undefined ? null : String(body.goal_id);
       const approvedScope = String(body.approved_scope).trim();
       const matchesApprovedProjectWithoutGoal = goalId === null && [
@@ -748,10 +772,22 @@ export class MemoryStore extends DurableObject<Env> {
           return json({ task: null, created: false, skipped: true, reason_code: "queue_not_idle", running_tasks: running, pending_tasks: pending });
         }
       }
+      const dependencyIds = (body.depends_on_task_ids ?? []) as string[];
+      if (dependencyIds.length > 0) {
+        if (!approvedGoal) return json({ error: "Dependencies require a server-approved project goal.", reason_code: "task_dependency_goal_required" }, 400);
+        const parents = this.ctx.storage.sql.exec<TaskRow>(
+          `SELECT * FROM tasks WHERE id IN (${dependencyIds.map(() => "?").join(",")})`, ...dependencyIds
+        ).toArray();
+        if (parents.length !== dependencyIds.length || parents.some(parent => {
+          const p = taskFromRow(parent);
+          return !isTaskAuthorized(p) || p.mission_authorized || p.goal_id !== approvedGoal.id || p.scope_id !== approvedGoal.scope_id ||
+            !p.approved_scope.includes(approvedGoal.project_path) || ["failed","cancelled"].includes(p.status);
+        })) return json({ error: "Each dependency must be an existing task in the same approved goal and project scope, and must not have failed or been cancelled.", reason_code: "task_dependency_scope_mismatch" }, 409);
+      }
       const taskRecord = createTaskRecord({ id: crypto.randomUUID(), ...taskInput }, { now, missionAuthorized: false });
       const nextRunAt = approvedGoal ? now : null;
-      const task = { ...taskRecord, next_run_at: nextRunAt };
-      this.ctx.storage.sql.exec("INSERT INTO tasks (id,idempotency_key,task_type,title,goal,approved_scope,scope_id,goal_id,status,owner_approved,mission_authorized,created_at,updated_at,attempt_count,max_attempts,step_count,max_steps,next_run_at,checkpoint_summary,result_summary,evidence_refs,started_at,finished_at) VALUES (?,?,?,?,?,?,?,?,?,0,0,?,?,0,?,0,?,?,NULL,NULL,'[]',NULL,NULL)", task.id, task.idempotency_key, task.task_type, task.title, task.goal, task.approved_scope, task.scope_id, task.goal_id, task.status, task.created_at, task.updated_at, task.max_attempts, task.max_steps, nextRunAt);
+      const task = { ...taskRecord, next_run_at: nextRunAt, depends_on_task_ids: dependencyIds };
+      this.ctx.storage.sql.exec("INSERT INTO tasks (id,idempotency_key,task_type,title,goal,approved_scope,scope_id,goal_id,status,owner_approved,mission_authorized,created_at,updated_at,attempt_count,max_attempts,step_count,max_steps,next_run_at,checkpoint_summary,result_summary,evidence_refs,started_at,finished_at,depends_on_task_ids) VALUES (?,?,?,?,?,?,?,?,?,0,0,?,?,0,?,0,?,?,NULL,NULL,'[]',NULL,NULL,?)", task.id, task.idempotency_key, task.task_type, task.title, task.goal, task.approved_scope, task.scope_id, task.goal_id, task.status, task.created_at, task.updated_at, task.max_attempts, task.max_steps, nextRunAt, JSON.stringify(dependencyIds));
       await this.scheduleTaskWakeup();
       return json({ task, created: true, mission_authorized: false }, 201);
     }
@@ -1071,7 +1107,16 @@ export class MemoryStore extends DurableObject<Env> {
         `SELECT * FROM tasks WHERE mission_authorized=0 AND (owner_approved=1 AND approved_scope NOT LIKE '%products/ebay-inventory-audit/%' AND approved_scope NOT LIKE '%products/digital-products/%' OR (goal_id='ebay-inventory-audit-development' AND scope_id='ebay_inventory_audit_development' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/ebay-inventory-audit/%') OR (goal_id='eve-digital-product-pipeline' AND scope_id='eve_digital_product_pipeline' AND task_type IN ('research','planning','development','testing','documentation','maintenance') AND approved_scope LIKE '%products/digital-products/%'))${scopeFilter} AND attempt_count<max_attempts AND step_count<max_steps AND ((status='queued' AND (next_run_at IS NULL OR next_run_at<=?)) OR (status='waiting' AND next_run_at IS NOT NULL AND next_run_at<=?)) ORDER BY COALESCE(next_run_at,created_at) ASC LIMIT 500`,
         ...scopeFilterParams, now, now
       ).toArray();
-      const selected = selectNextTask(rows.map(taskFromRow), { now: Date.parse(now) });
+      const dependencyReady = (task: ReturnType<typeof taskFromRow>) => {
+        const ids = task.depends_on_task_ids;
+        if (!Array.isArray(ids)) return false;
+        if (ids.length === 0) return true;
+        const parents = this.ctx.storage.sql.exec<{ id: string; status: string }>(
+          `SELECT id,status FROM tasks WHERE id IN (${ids.map(() => "?").join(",")})`, ...ids
+        ).toArray();
+        return parents.length === ids.length && parents.every(parent => parent.status === "succeeded");
+      };
+      const selected = selectNextTask(rows.map(taskFromRow).filter(dependencyReady), { now: Date.parse(now) });
       if (!selected) return json({ task: null });
       const claimed = transitionTask(selected, "running", { now });
       const updated = this.ctx.storage.sql.exec<{ id: string }>(
