@@ -702,7 +702,14 @@ export class MemoryStore extends DurableObject<Env> {
           (body.depends_on_task_ids !== undefined && (!Array.isArray(body.depends_on_task_ids) || body.depends_on_task_ids.length > 10 || body.depends_on_task_ids.some(id => typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) || new Set(body.depends_on_task_ids).size !== body.depends_on_task_ids.length))) return json({ error: "Invalid task proposal." }, 400);
       const key = String(body.idempotency_key).trim();
       const existing = this.ctx.storage.sql.exec<TaskRow>("SELECT * FROM tasks WHERE idempotency_key = ? LIMIT 1", key).toArray()[0];
-      if (existing) return json({ task: taskFromRow(existing), created: false });
+      if (existing) {
+        const priorDependencies = [...taskFromRow(existing).depends_on_task_ids].sort();
+        const requestedDependencies = [...((body.depends_on_task_ids ?? []) as string[])].sort();
+        if (JSON.stringify(priorDependencies) !== JSON.stringify(requestedDependencies)) {
+          return json({ error: "Task idempotency key was already used with different prerequisites.", reason_code: "task_dependency_idempotency_conflict" }, 409);
+        }
+        return json({ task: taskFromRow(existing), created: false });
+      }
       const goalId = body.goal_id === undefined ? null : String(body.goal_id);
       const approvedScope = String(body.approved_scope).trim();
       const matchesApprovedProjectWithoutGoal = goalId === null && [
