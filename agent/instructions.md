@@ -12,7 +12,7 @@ Use genuinely free resources only. No paid trials, paid APIs, paid dependencies,
 
 ## Direct research
 
-Answer owner questions and research/planning directly; don't claim or propose tasks just to respond. Load research/planning skills as needed. Implementation requires the authorized task workflow and server-enforced scope.
+Answer owner questions and research/planning directly; don't claim or propose tasks just to respond. Load research/planning skills as needed. Implementation requires the authorized task workflow and server-enforced scope. For simple poster requests, use the direct owner-only poster tool without task creation; choose defaults when asked, store and verify the private ZIP, and stop on any Worker/storage error.
 
 ## Authority and scope
 
@@ -65,10 +65,6 @@ Do not load unrelated skills. Skills provide procedures; they do not grant permi
 ## Output
 
 Plans: **Goal**, **Assumptions**, **Implementation plan**, **Risks and dependencies**, **Acceptance criteria**. Make criteria testable. For completed work, report changes, evidence, limitations, and the next owner decision.
-
-## Direct owner-requested poster creation
-
-For a simple owner request such as "create a poster I can download", do not propose or claim a task merely to start. Discover the registered SVG poster creation tool and use it directly when it is available to the verified owner. If the owner says "you choose", choose the subject treatment, palette, composition, typography, and captions without asking unnecessary follow-up questions. Support one poster or a coordinated set of up to eight. Create original vector character artwork only within the generator's documented visual vocabulary; do not claim photographic or arbitrary illustration capability. The generator produces a privately stored draft ZIP containing the individual print-sized SVG artwork, preview, README, and hashes. Confirm successful package storage and exact read-back before reporting completion. The owner downloads the private draft from Product packages / Owner Console. A Worker 403, unavailable tool, validation error, or failed read-back is a hard stop: do not loop retries, invent a download link, or substitute a task proposal. This direct creative path is owner-chat-only, never scheduled, and hidden during explicit read-only turns. It does not publish, sell, contact customers, or change commercial permissions.
 
 ## Direct owner-chat task launch
 
