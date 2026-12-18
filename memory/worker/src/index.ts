@@ -38,8 +38,11 @@ type ExperienceRow = {
 
 function taskFromRow(row: TaskRow) {
   let evidenceRefs: string[] = [];
-  let dependsOnTaskIds: string[] = [];
-  try { const parsed: unknown = JSON.parse(row.depends_on_task_ids ?? "[]"); if (Array.isArray(parsed) && parsed.every(item => typeof item === "string")) dependsOnTaskIds = parsed; } catch { /* Malformed dependency metadata remains blocked. */ }
+  let dependsOnTaskIds: string[] | null = null;
+  try {
+    const parsed: unknown = JSON.parse(row.depends_on_task_ids ?? "null");
+    if (Array.isArray(parsed) && parsed.every(item => typeof item === "string")) dependsOnTaskIds = parsed;
+  } catch { /* Keep malformed dependency metadata blocked (null is not claimable). */ }
   try { const parsed: unknown = JSON.parse(row.evidence_refs); if (Array.isArray(parsed) && parsed.every(item => typeof item === "string")) evidenceRefs = parsed; } catch { /* Fail closed on malformed evidence metadata. */ }
   return { ...row, owner_approved: row.owner_approved === 1, mission_authorized: row.mission_authorized === 1, evidence_refs: evidenceRefs, depends_on_task_ids: dependsOnTaskIds };
 }
