@@ -314,3 +314,135 @@ describe("Durable Object task wake-up alarm", () => {
   });
 
 });
+
+  it("recovers an interrupted goal task in a fresh claim while preserving its completed-step journal", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2042-07-22T12:00:00.000Z"));
+
+    const created = await request("/v1/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        idempotency_key: `TASK-CLOSED-SESSION-RECOVERY-${crypto.randomUUID()}`,
+        task_type: "development",
+        title: "Closed-session recovery integration test",
+        goal: "Prove a fresh worker resumes from the durable completed-step journal",
+        approved_scope: "products/digital-products/",
+        goal_id: "eve-digital-product-pipeline",
+      }),
+    });
+    expect(created.status).toBe(201);
+    const { task } = await created.json<{ task: { id: string; status: string } }>();
+    expect(task.status).toBe("queued");
+
+    const selector = {
+      task_id: task.id,
+      goal_id: "eve-digital-product-pipeline",
+      scope_id: "eve_digital_product_pipeline",
+      project_path: "products/digital-products/",
+    };
+    const firstClaim = await request("/v1/tasks/claim-next", {
+      method: "POST",
+      body: JSON.stringify(selector),
+    });
+    expect(firstClaim.status).toBe(200);
+    expect((await firstClaim.json<{ task: { id: string; status: string } }>()).task)
+      .toMatchObject({ id: task.id, status: "running" });
+
+    const firstStep = {
+      step_key: "inspect-inputs",
+      idempotency_key: crypto.randomUUID(),
+      summary: "Inspected the task inputs and recorded the verified starting point.",
+      evidence_refs: ["test-fixture:verified-inputs"],
+    };
+    const recorded = await request(`/v1/tasks/${task.id}/steps`, {
+      method: "POST",
+      body: JSON.stringify(firstStep),
+    });
+    expect(recorded.status).toBe(201);
+    expect(await recorded.json()).toMatchObject({ stored: true, duplicate: false, completed_steps: 1 });
+
+    // Model a session ending after its durable checkpoint, before task closeout.
+    const dueAt = new Date(Date.now() - 1000).toISOString();
+    const interrupted = await request(`/v1/tasks/${task.id}/transition`, {
+      method: "POST",
+      body: JSON.stringify({
+        status: "waiting",
+        checkpoint_summary: "Session interrupted after the first durable step.",
+        next_run_at: dueAt,
+      }),
+    });
+    expect(interrupted.status).toBe(200);
+    expect((await interrupted.json<{ task: { status: string } }>()).task.status).toBe("waiting");
+
+    // A new worker/session claims the exact same approved task.
+    const freshClaim = await request("/v1/tasks/claim-next", {
+      method: "POST",
+      body: JSON.stringify(selector),
+    });
+    expect(freshClaim.status).toBe(200);
+    expect((await freshClaim.json<{ task: { id: string; status: string; step_count: number } }>()).task)
+      .toMatchObject({ id: task.id, status: "running", step_count: 2 });
+
+    const journalResponse = await request(`/v1/tasks/${task.id}/steps`);
+    expect(journalResponse.status).toBe(200);
+    const journal = await journalResponse.json<{
+      task_id: string;
+      completed_steps: number;
+      steps: Array<{ step_key: string; summary: string; evidence_refs: string[] }>;
+    }>();
+    expect(journal).toMatchObject({
+      task_id: task.id,
+      completed_steps: 1,
+      steps: [{
+        step_key: "inspect-inputs",
+        summary: firstStep.summary,
+        evidence_refs: firstStep.evidence_refs,
+      }],
+    });
+
+    // If the previous request's response was lost, retrying its exact
+    // idempotency tuple must return the existing journal row, not duplicate it.
+    const duplicateRetry = await request(`/v1/tasks/${task.id}/steps`, {
+      method: "POST",
+      body: JSON.stringify(firstStep),
+    });
+    expect(duplicateRetry.status).toBe(200);
+    expect(await duplicateRetry.json()).toMatchObject({ stored: true, duplicate: true, completed_steps: 1 });
+
+    const secondStep = await request(`/v1/tasks/${task.id}/steps`, {
+      method: "POST",
+      body: JSON.stringify({
+        step_key: "verify-output",
+        idempotency_key: crypto.randomUUID(),
+        summary: "Verified the resumed output and completed the remaining work.",
+        evidence_refs: ["test-fixture:verified-output"],
+      }),
+    });
+    expect(secondStep.status).toBe(201);
+    expect(await secondStep.json()).toMatchObject({ stored: true, duplicate: false, completed_steps: 2 });
+
+    const closeout = await request(`/v1/tasks/${task.id}/transition`, {
+      method: "POST",
+      body: JSON.stringify({
+        status: "succeeded",
+        result_summary: "Fresh-session recovery preserved prior work and completed the remaining step.",
+        evidence_refs: ["test-fixture:verified-inputs", "test-fixture:verified-output"],
+      }),
+    });
+    expect(closeout.status).toBe(200);
+    expect((await closeout.json<{ task: { status: string; result_summary: string } }>()).task)
+      .toMatchObject({
+        status: "succeeded",
+        result_summary: "Fresh-session recovery preserved prior work and completed the remaining step.",
+      });
+
+    const finalJournal = await request(`/v1/tasks/${task.id}/steps`);
+    expect(await finalJournal.json()).toMatchObject({
+      completed_steps: 2,
+      steps: [
+        { step_key: "inspect-inputs" },
+        { step_key: "verify-output" },
+      ],
+    });
+  });
+
