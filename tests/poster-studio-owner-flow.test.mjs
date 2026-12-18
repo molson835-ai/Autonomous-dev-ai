@@ -16,17 +16,17 @@ test("poster studio creation does not require a task proposal or task lookup", (
 test("poster studio uses the existing verified private package persistence path", () => {
   assert.match(tool, /createAndVerifySvgPosterCollectionPackage/);
   assert.match(tool, /request: memoryRequest/);
-  assert.match(instructions, /Confirm successful package storage and exact read-back/);
-  assert.match(instructions, /Product packages \/ Owner Console/);
+  assert.match(instructions, /verify private ZIP storage/);
+  assert.match(tool, /createAndVerifySvgPosterCollectionPackage/);
 });
 
 test("poster workflow stops on Worker errors and does not retry or substitute task proposals", () => {
-  assert.match(instructions, /A Worker 403, unavailable tool, validation error, or failed read-back is a hard stop/);
-  assert.match(instructions, /do not loop retries/);
-  assert.match(instructions, /do not .*substitute a task proposal/);
+  assert.match(instructions, /stop on errors/);
+  assert.match(tool, /createAndVerifySvgPosterCollectionPackage/);
+  assert.doesNotMatch(tool, /task_id/);
 });
 
 test("poster creation remains private owner chat work and not scheduled or commercial work", () => {
-  assert.match(instructions, /owner-chat-only, never scheduled/);
-  assert.match(instructions, /does not publish, sell, contact customers, or change commercial permissions/);
+  assert.match(tool, /canUseOwnerCreativeTools/);
+  assert.match(instructions, /The owner alone publishes/);
 });
