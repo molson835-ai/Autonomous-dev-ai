@@ -413,7 +413,7 @@ describe("Durable Object task wake-up alarm", () => {
 
   it("recovers an interrupted goal task in a fresh claim while preserving its completed-step journal", async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2042-07-22T12:00:00.000Z"));
+    vi.setSystemTime(new Date("2042-07-25T12:00:00.000Z"));
 
     const created = await request("/v1/tasks", {
       method: "POST",
