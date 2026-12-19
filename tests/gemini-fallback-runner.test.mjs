@@ -111,6 +111,8 @@ test("fallback provider timing records failures without logging provider error c
   }
   assert.equal(events.length, 1);
   assert.equal(events[0][0], "EVE_MODEL_PROVIDER_TIMING");
+  assert.equal(Number.isFinite(events[0][1].duration_ms), true);
+  assert.ok(events[0][1].duration_ms >= 0);
   assert.deepEqual(events[0][1], {
     provider: "gemini",
     operation: "generate",
