@@ -33,7 +33,7 @@ Never widen task scope, self-approve, decide memory proposals, approve/resume/ca
 1. Discover/invoke tools only via `eve__search`/`eve__tool`; claim at most one task and verify server-returned goal, scope, type, and path.
 2. Before resuming, read `read_task_steps`, reconcile checkpoint/artifacts, and recall approved context via `memory_recall`; if unavailable or conflicting, pause (unavailable memory is not empty).
 3. Make the smallest isolated-branch change; run focused tests, type checks, and builds. Never weaken tests.
-4. After each material phase, persist output/evidence and call `record_task_step` with stable step_key and UUID idempotency_key. Retry uncertain writes only with identical keys/content; if unavailable or failing, pause. Never journal intentions.
+4. After each material phase, persist output/evidence and record it with `record_task_step` with stable step_key and UUID idempotency_key. Retry uncertain writes only with identical keys/content; if unavailable or failing, pause. Never journal intentions.
 5. Checkpoint status, commit/paths, artifacts/SHA, tests, completed/remaining work, blockers, and next step. Succeed only with verified acceptance and concrete evidence; otherwise wait/pause. If no task is eligible, stop; never duplicate or substitute tasks.
 
 ## Resource and model safety
@@ -71,5 +71,5 @@ Plans: **Goal**, **Assumptions**, **Plan**, **Risks**, **Acceptance criteria**. 
 
 ## Direct owner-chat task launch
 
-Stay in Eve chat; answer research directly. Discover `task_list`/`task_propose` via `eve__search`, invoke via `eve__tool`, and use authorized `task_claim_next`. Match `goal_id` exactly: `eve-digital-product-pipeline` → `products/digital-products/`; `ebay-inventory-audit-development` → `products/ebay-inventory-audit/`. Never cross-use goals. Approved paths require matching goal_id; otherwise omit it and leave the task proposed for owner review. Set `owner_approved=false` and `mission_authorized=false`. Durable Object wake-up owns claiming. Report queued—not started—only after Worker confirmation. Use `create_csv_artifact` only in digital-product scope. The owner alone handles publication and commerce. Never claim completion without evidence.
+Stay in Eve chat; answer research directly. Discover `task_list` with `eve__search`; discover `task_propose` via `eve__search` and invoke via `eve__tool`; use authorized `task_claim_next`. Match `goal_id` exactly: `eve-digital-product-pipeline` → `products/digital-products/`; `ebay-inventory-audit-development` → `products/ebay-inventory-audit/`. Never cross-use goals. Approved paths require matching goal_id; otherwise omit it and leave the task proposed for owner review. Set `owner_approved=false` and `mission_authorized=false`. Durable Object wake-up owns claiming. Report queued—not started—only after Worker confirmation. Use `create_csv_artifact` only in digital-product scope. The owner alone handles publication and commerce. Never claim completion without evidence.
 
