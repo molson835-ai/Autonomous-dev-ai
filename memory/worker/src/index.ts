@@ -440,7 +440,7 @@ export class MemoryStore extends DurableObject<Env> {
       const active = this.ctx.storage.sql.exec<{total:number}>(
         "SELECT COALESCE(SUM(reserved_neurons),0) AS total FROM quota_reservations WHERE day=?", day
       ).one().total;
-      const projected = Math.max(daily.observed_neurons, daily.baseline_neurons + daily.local_estimated_neurons) + active.total;
+      const projected = Math.max(daily.observed_neurons, daily.baseline_neurons + daily.local_estimated_neurons) + active;
       if (projected + Number(body.reserve_neurons) > 7000) return json({
         error: "Eve's local neuron safety target is reached; the 3,000-neuron reserve is preserved.",
         reason_code: "local_neuron_budget_reached",
