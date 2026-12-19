@@ -367,6 +367,13 @@ describe("shared daily neuron quota coordinator", () => {
     vi.setSystemTime(new Date("2026-11-23T12:00:00.000Z"));
     const reserved = await quotaRequest();
     const { reservation_id } = await reserved.json<{ reservation_id: string }>();
+    const settled = await quotaControlRequest("/v1/quota/settle", {
+      reservation_id, actual_neurons: 42, input_tokens: 12000, output_tokens: 300,
+      accounting_source: "provider_usage", settlement_reason: "completed",
+    });
+    expect(settled.status).toBe(200);
+    const pending = await quotaRequest();
+    const { reservation_id: pendingId } = await pending.json<{ reservation_id: string }>();
     const status = await quotaControlRequest("/v1/quota/status");
     expect(status.status).toBe(200);
     expect(await status.json()).toMatchObject({
@@ -374,6 +381,11 @@ describe("shared daily neuron quota coordinator", () => {
       target_neurons: 7000,
       protected_reserve_neurons: 3000,
       active_reserved_neurons: 200,
+      active_reservation_count: 1,
+      settled_call_count: 1,
+      provider_usage_settlements: 1,
+      fallback_settlements: 0,
+      latest_settlement_at: "2026-11-23T12:00:00.000Z",
       model_calls_allowed: true,
     });
     const denied = await exports.default.fetch(new Request(new URL("/v1/quota/status", endpoint)));
@@ -382,8 +394,13 @@ describe("shared daily neuron quota coordinator", () => {
     expect(ownerDenied.status).toBe(401);
     const ownerStatus = await request("/v1/owner/quota/status", {}, ownerToken);
     expect(ownerStatus.status).toBe(200);
-    expect(await ownerStatus.json()).toMatchObject({ source: "local_model_estimate_not_provider_telemetry", target_neurons: 7000 });
-    expect((await quotaControlRequest("/v1/quota/settle", { reservation_id, actual_neurons: 0 })).status).toBe(200);
+    expect(await ownerStatus.json()).toMatchObject({
+      source: "local_model_estimate_not_provider_telemetry",
+      target_neurons: 7000,
+      active_reservation_count: 1,
+      settled_call_count: 1,
+    });
+    expect((await quotaControlRequest("/v1/quota/settle", { reservation_id: pendingId, actual_neurons: 0 })).status).toBe(200);
   });
 });
 

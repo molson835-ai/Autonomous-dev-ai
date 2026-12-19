@@ -50,6 +50,79 @@ test("stream uses Gemini once only after the exact local safety-target reservati
   assert.deepEqual(decision, { kind: "fallback", provider: "gemini", result });
 });
 
+test("fallback provider timing reports numeric setup duration without request content", async () => {
+  const originalNow = Date.now;
+  const originalInfo = console.info;
+  const events = [];
+  let clock = 100;
+  Date.now = () => clock;
+  console.info = (...args) => events.push(args);
+  const result = { stream: new ReadableStream() };
+  try {
+    const decision = await reserveOrRunWithGeminiFallback({
+      reserve: async () => { throw localBudgetError(); },
+      fallbackModel: {
+        doGenerate: async () => { throw new Error("unexpected generate call"); },
+        doStream: async () => { clock += 37; return result; },
+      },
+      params: {
+        prompt: [{ role: "user", content: "private prompt content" }],
+        tools: [{ name: "private_tool", description: "private schema content" }],
+      },
+      mode: "stream",
+    });
+    assert.equal(decision.result, result);
+  } finally {
+    Date.now = originalNow;
+    console.info = originalInfo;
+  }
+  assert.equal(events.length, 1);
+  assert.equal(events[0][0], "EVE_MODEL_PROVIDER_TIMING");
+  assert.deepEqual(events[0][1], {
+    provider: "gemini",
+    operation: "stream",
+    phase: "stream_setup",
+    duration_ms: 37,
+    outcome: "returned",
+  });
+  const serialized = JSON.stringify(events);
+  assert.equal(serialized.includes("private prompt content"), false);
+  assert.equal(serialized.includes("private schema content"), false);
+  assert.equal(serialized.includes("private_tool"), false);
+});
+
+test("fallback provider timing records failures without logging provider error content", async () => {
+  const originalWarn = console.warn;
+  const events = [];
+  console.warn = (...args) => events.push(args);
+  const providerError = new Error("private provider response");
+  try {
+    await assert.rejects(reserveOrRunWithGeminiFallback({
+      reserve: async () => { throw localBudgetError(); },
+      fallbackModel: {
+        doGenerate: async () => { throw providerError; },
+        doStream: async () => { throw new Error("unexpected stream call"); },
+      },
+      params: {},
+      mode: "generate",
+    }), error => error.name === "EVEGeminiFallbackError");
+  } finally {
+    console.warn = originalWarn;
+  }
+  assert.equal(events.length, 1);
+  assert.equal(events[0][0], "EVE_MODEL_PROVIDER_TIMING");
+  assert.equal(Number.isFinite(events[0][1].duration_ms), true);
+  assert.ok(events[0][1].duration_ms >= 0);
+  assert.deepEqual(events[0][1], {
+    provider: "gemini",
+    operation: "generate",
+    phase: "generate_complete",
+    duration_ms: events[0][1].duration_ms,
+    outcome: "failed",
+  });
+  assert.equal(JSON.stringify(events).includes("private provider response"), false);
+});
+
 test("successful Cloudflare reservation always remains primary", async () => {
   let geminiCalls = 0;
   const decision = await reserveOrRunWithGeminiFallback({
@@ -198,9 +271,9 @@ test("Groq preflight blocks oversized requests and reports numeric-only context 
     console.warn = originalWarn;
   }
   assert.equal(groqCalls, 0);
-  assert.equal(warnings.length, 1);
-  assert.equal(warnings[0][0], "EVE_GROQ_PREFLIGHT_BLOCKED");
-  const diagnostic = JSON.stringify(warnings[0][1]);
+  const preflightWarnings = warnings.filter(([event]) => event === "EVE_GROQ_PREFLIGHT_BLOCKED");
+  assert.equal(preflightWarnings.length, 1);
+  const diagnostic = JSON.stringify(preflightWarnings[0][1]);
   assert.match(diagnostic, /system_content_chars/);
   assert.match(diagnostic, /tool_schema_chars/);
   assert.equal(diagnostic.includes("private-system"), false);
@@ -249,9 +322,9 @@ test("tool-call turns expose numeric-only diagnostics when Groq preflight blocks
   }
 
   assert.equal(groqCalls, 0);
-  assert.equal(warnings.length, 1);
-  assert.equal(warnings[0][0], "EVE_GROQ_PREFLIGHT_BLOCKED");
-  const diagnostic = JSON.stringify(warnings[0][1]);
+  const preflightWarnings = warnings.filter(([event]) => event === "EVE_GROQ_PREFLIGHT_BLOCKED");
+  assert.equal(preflightWarnings.length, 1);
+  const diagnostic = JSON.stringify(preflightWarnings[0][1]);
   for (const field of [
     "estimated_request_tokens", "safe_request_token_budget", "serialized_request_chars",
     "system_content_chars", "conversation_content_chars", "tool_schema_chars",
