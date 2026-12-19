@@ -17,10 +17,11 @@ test("Eve's work loop keeps revenue primary while requiring evidence-based learn
 });
 
 test("free-resource autonomy excludes owner credentials, identity, and personal devices", () => {
-  assert.match(prompt, /FREE-RESOURCE AUTONOMY/);
-  assert.match(prompt, /Never install, download, execute, store, or cache software\/data on the owner's phone/);
-  assert.match(prompt, /Do not create or change accounts/);
+  assert.match(prompt, /Follow the canonical core operating instructions/);
+  assert.match(prompt, /WORKSPACE ISOLATION/);
   assert.match(policy, /isolated EVE-controlled workspace/);
+  assert.match(policy, /Never install, download, execute, store, or cache software or data on the owner's phone/);
+  assert.match(policy, /Do not create or change accounts/);
   assert.match(policy, /home address, or device details/);
 });
 
