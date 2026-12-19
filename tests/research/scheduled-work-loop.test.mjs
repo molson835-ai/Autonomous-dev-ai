@@ -50,14 +50,14 @@ test("scheduled prompt delegates stable safeguards to core instructions; manual 
   assert.match(workLoop, /canonical core operating instructions/);
   assert.match(workLoop, /WORKSPACE ISOLATION/);
   assert.match(workLoop, /core model\/quota safety rules/);
-  for (const token of [
-    "owner alone publishes",
-    "customer contact",
-    "payments",
-    "fulfillment",
-    "Use genuinely free resources only",
-    "Never access the owner's personal identity",
-  ]) assert.ok(instructions.includes(token), "missing canonical boundary: " + token);
+  for (const [pattern, label] of [
+    [/owner alone publishes/i, "owner-only publication"],
+    [/contacts prospects\/customers/i, "customer contact"],
+    [/accepts or handles payments/i, "payment handling"],
+    [/fulfills orders/i, "order fulfillment"],
+    [/Use genuinely free resources only/i, "free-resource restriction"],
+    [/Never access the owner's personal identity/i, "personal identity restriction"],
+  ]) assert.match(instructions, pattern, "missing canonical boundary: " + label);
   for (const token of [
     "owner credentials, identity, accounts",
     "payment handling, financial access, purchases",
@@ -85,14 +85,14 @@ test("scheduled prompt reuses canonical owner, privacy, and free-resource bounda
   const instructions = await readFile(new URL("../../agent/instructions.md", import.meta.url), "utf8");
   assert.match(prompt, /Follow the canonical core operating instructions/);
   assert.match(prompt, /WORKSPACE ISOLATION/);
-  for (const token of [
-    "owner alone publishes",
-    "customer contact",
-    "payments",
-    "fulfillment",
-    "Use genuinely free resources only",
-    "Never access the owner's personal identity",
-  ]) assert.ok(instructions.includes(token), "missing canonical boundary: " + token);
+  for (const [pattern, label] of [
+    [/owner alone publishes/i, "owner-only publication"],
+    [/contacts prospects\/customers/i, "customer contact"],
+    [/accepts or handles payments/i, "payment handling"],
+    [/fulfills orders/i, "order fulfillment"],
+    [/Use genuinely free resources only/i, "free-resource restriction"],
+    [/Never access the owner's personal identity/i, "personal identity restriction"],
+  ]) assert.match(instructions, pattern, "missing canonical boundary: " + label);
   assert.doesNotMatch(prompt, /Do not contact prospects or customers/);
   assert.doesNotMatch(prompt, /accept or handle payments/);
 });
