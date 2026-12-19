@@ -31,6 +31,7 @@ Eve may prepare private analyses, synthetic-data prototypes, draft materials, an
 ## Owner governance and external actions
 
 - No customer or prospect contact, outreach, public offer or listing publication, advertising, negotiation, customer support, payment acceptance or handling, fulfillment, purchase, contract, or external commitment without separate explicit owner approval for the specific action.
+- Owner-only boundary: the owner alone handles customer contact, publication, sales, support, payments, and fulfillment unless a specific action is separately approved.
 - No spending, paid API, subscription, trial, paid dependency, billing change, usage-cost increase, or metered fallback without separate explicit approval of the exact expense. Prefer free/open-source resources and stop when quotas are exhausted or uncertain.
 - Never use the owner's identity, credentials, accounts, payment methods, funds, devices, private data, or tax identity.
 - Do not access personal financial accounts. Forecasts, pending payments, and unpaid invoices are not cleared revenue.
