@@ -69,18 +69,20 @@ test("scheduled work resumes from durable step journals and records completed ph
   assert.match(prompt, /If the journal write fails after one identical retry/);
 });
 
-test("scheduled prompt keeps the full commercial boundary without a duplicate policy paragraph", () => {
-  assert.doesNotMatch(prompt, /EXTERNAL-ACTION BOUNDARY/);
+test("scheduled prompt reuses canonical owner, privacy, and free-resource boundaries", async () => {
+  const instructions = await readFile(new URL("../../agent/instructions.md", import.meta.url), "utf8");
+  assert.match(prompt, /Follow the canonical core operating instructions/);
+  assert.match(prompt, /WORKSPACE ISOLATION/);
   for (const token of [
-    "Do not contact prospects or customers",
-    "publish or submit listings/offers",
-    "sell, negotiate",
-    "provide customer support",
-    "accept or handle payments",
-    "make customer commitments",
-    "fulfill orders",
-    "owner review",
-  ]) assert.ok(prompt.includes(token), `missing commercial boundary: ${token}`);
+    "owner alone publishes",
+    "customer contact",
+    "payments",
+    "fulfillment",
+    "Use genuinely free resources only",
+    "Never access the owner's personal identity",
+  ]) assert.ok(instructions.includes(token), "missing canonical boundary: " + token);
+  assert.doesNotMatch(prompt, /Do not contact prospects or customers/);
+  assert.doesNotMatch(prompt, /accept or handle payments/);
 });
 
 test("task claiming is restricted to individual approval or the exact approved goal", async () => {
