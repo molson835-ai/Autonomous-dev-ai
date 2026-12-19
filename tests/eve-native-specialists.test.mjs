@@ -47,6 +47,7 @@ test("only AI Intelligence receives public research tools and QA receives artifa
   assert.deepEqual(tools.sort(), [
     "assess_service_opportunity.ts",
     "evaluate_opportunity.ts",
+    "public_market_data.ts",
     "repository_readonly.ts",
     "research_opportunity_evidence.ts",
     "research_revenue_opportunity.ts",
