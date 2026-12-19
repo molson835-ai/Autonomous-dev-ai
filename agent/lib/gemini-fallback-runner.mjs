@@ -160,12 +160,32 @@ export async function reserveOrRunWithGeminiFallback({
       }
       const estimatedTokens = estimateRequestTokens(params);
       if (estimatedTokens === null || estimatedTokens > GROQ_SAFE_REQUEST_TOKEN_BUDGET) {
+        const profile = summarizeModelInput(params);
+        const serializedChars = (() => {
+          try { return JSON.stringify(params ?? {}).length; }
+          catch { return null; }
+        })();
+        // Numeric-only diagnostics: never log prompt text, tool names/descriptions,
+        // schemas, arguments, signatures, or user/tool-result content.
+        console.warn("EVE_GROQ_PREFLIGHT_BLOCKED", {
+          estimated_request_tokens: estimatedTokens,
+          safe_request_token_budget: GROQ_SAFE_REQUEST_TOKEN_BUDGET,
+          serialized_request_chars: serializedChars,
+          ...profile,
+          ...turnProfile,
+        });
+        const breakdown = " [system_chars=" + profile.system_content_chars
+          + ", conversation_chars=" + profile.conversation_content_chars
+          + ", tools=" + profile.tool_count
+          + ", tool_schema_chars=" + profile.tool_schema_chars
+          + ", assistant_tool_calls=" + turnProfile.assistantToolCalls
+          + ", signed_assistant_tool_calls=" + turnProfile.signedAssistantToolCalls + "]";
         throw createPausedError(
           estimatedTokens === null
-            ? "EVE paused before Groq because the request size could not be measured safely. No Groq request was sent."
+            ? "EVE paused before Groq because the request size could not be measured safely." + breakdown + " No Groq request was sent."
             : "EVE paused before Groq because the request is estimated at " + estimatedTokens
               + " tokens, above the safe " + GROQ_SAFE_REQUEST_TOKEN_BUDGET
-              + "-token request budget. No Groq request was sent.",
+              + "-token request budget." + breakdown + " No Groq request was sent.",
           error,
         );
       }
