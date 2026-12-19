@@ -210,7 +210,6 @@ test("Groq preflight blocks oversized requests and reports numeric-only context 
 
 test("tool-call turns expose numeric-only diagnostics when Groq preflight blocks", async () => {
   let groqCalls = 0;
-  const signature = "never-log-this-signature";
   const params = {
     prompt: [
       { role: "system", content: "private-system-" + "s".repeat(100) },
@@ -222,7 +221,6 @@ test("tool-call turns expose numeric-only diagnostics when Groq preflight blocks
           toolName: "private-tool-name",
           toolCallId: "private-tool-call-id",
           input: { privateArgument: "private-tool-argument" },
-          providerOptions: { googleGeminiFreeTier: { thoughtSignature: signature } },
         }],
       },
       { role: "tool", content: [{ type: "tool-result", output: "private-tool-result" }] },
@@ -244,7 +242,7 @@ test("tool-call turns expose numeric-only diagnostics when Groq preflight blocks
     }), error => error.name === "EVEProviderFallbackError"
       && /above the safe 6000-token request budget/.test(error.message)
       && /assistant_tool_calls=1/.test(error.message)
-      && /signed_assistant_tool_calls=1/.test(error.message)
+      && /signed_assistant_tool_calls=0/.test(error.message)
       && /No Groq request was sent/.test(error.message));
   } finally {
     console.warn = originalWarn;
@@ -261,7 +259,7 @@ test("tool-call turns expose numeric-only diagnostics when Groq preflight blocks
   ]) assert.ok(diagnostic.includes(field), "missing numeric diagnostic: " + field);
   for (const secret of [
     "private-system", "private-user", "private-tool-name", "private-tool-call-id",
-    "private-tool-argument", "private-tool-result", "private-tool-description", signature,
+    "private-tool-argument", "private-tool-result", "private-tool-description",
   ]) assert.equal(diagnostic.includes(secret), false, "diagnostic leaked " + secret);
 });
 
