@@ -1,6 +1,7 @@
 export const REPOSITORY_READONLY_LIMITS: Readonly<{
   maxFilesPerCall: number;
   maxTreeEntries: number;
+  maxWorkflowRuns: number;
   maxFileBytes: number;
   maxFileChars: number;
   maxResponseBytes: number;
@@ -8,9 +9,10 @@ export const REPOSITORY_READONLY_LIMITS: Readonly<{
 }>;
 
 export interface RepositoryReadOnlyInput {
-  action: "metadata" | "tree" | "read_files" | "commit";
+  action: "metadata" | "tree" | "read_files" | "commit" | "workflow_runs";
   paths?: string[];
   commitSha?: string;
+  maxRuns?: number;
 }
 
 export function runRepositoryReadOnly(

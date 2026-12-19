@@ -3,12 +3,14 @@ const API_HOST = "api.github.com";
 const REQUEST_TIMEOUT_MS = 8_000;
 const MAX_RESPONSE_BYTES = 1_000_000;
 const MAX_TREE_ENTRIES = 500;
+const MAX_WORKFLOW_RUNS = 20;
 const MAX_FILE_BYTES = 64 * 1024;
 const MAX_FILE_CHARS = 20_000;
 
 export const REPOSITORY_READONLY_LIMITS = Object.freeze({
   maxFilesPerCall: 5,
   maxTreeEntries: MAX_TREE_ENTRIES,
+  maxWorkflowRuns: MAX_WORKFLOW_RUNS,
   maxFileBytes: MAX_FILE_BYTES,
   maxFileChars: MAX_FILE_CHARS,
   maxResponseBytes: MAX_RESPONSE_BYTES,
@@ -141,6 +143,57 @@ function safeCommit(commit) {
   };
 }
 
+function safeGithubUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "github.com" && !url.username && !url.password
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeWorkflowRun(run) {
+  return {
+    id: Number.isSafeInteger(run?.id) ? run.id : null,
+    name: String(run?.name ?? "").slice(0, 120),
+    displayTitle: String(run?.display_title ?? run?.name ?? "").slice(0, 160),
+    event: String(run?.event ?? "").slice(0, 40),
+    status: String(run?.status ?? "").slice(0, 40),
+    conclusion: typeof run?.conclusion === "string" ? run.conclusion.slice(0, 40) : null,
+    branch: String(run?.head_branch ?? "").slice(0, 120),
+    headSha: typeof run?.head_sha === "string" && /^[a-f0-9]{40}$/i.test(run.head_sha) ? run.head_sha : null,
+    runNumber: Number.isSafeInteger(run?.run_number) ? run.run_number : null,
+    createdAt: typeof run?.created_at === "string" ? run.created_at.slice(0, 40) : null,
+    updatedAt: typeof run?.updated_at === "string" ? run.updated_at.slice(0, 40) : null,
+    url: safeGithubUrl(run?.html_url),
+  };
+}
+
+async function readWorkflowRuns(maxRuns, fetchImpl) {
+  const repository = await getJson("", fetchImpl);
+  assertPublicRepository(repository);
+  const branch = encodeURIComponent(repository.default_branch);
+  const result = await getJson(`/actions/runs?branch=${branch}&per_page=${maxRuns}`, fetchImpl);
+  if (!Array.isArray(result?.workflow_runs)) {
+    throw new RepositoryReadError("workflow-runs-unavailable");
+  }
+  const workflowRuns = result.workflow_runs.slice(0, maxRuns).map(safeWorkflowRun);
+  const totalCount = Number.isSafeInteger(result.total_count) && result.total_count >= 0
+    ? result.total_count
+    : workflowRuns.length;
+  return {
+    repository: repository.full_name,
+    branch: repository.default_branch,
+    totalCount,
+    returnedCount: workflowRuns.length,
+    truncated: totalCount > workflowRuns.length,
+    workflowRuns,
+  };
+}
+
 function validatePath(path) {
   if (typeof path !== "string" || path.length < 1 || path.length > 240 ||
       path.startsWith("/") || path.includes("\\") ||
@@ -185,13 +238,24 @@ async function readOneFile(path, sha, fetchImpl) {
 export async function runRepositoryReadOnly(input, fetchImpl = fetch) {
   try {
     const action = input?.action;
-    if (!["metadata", "tree", "read_files", "commit"].includes(action)) {
+    if (!["metadata", "tree", "read_files", "commit", "workflow_runs"].includes(action)) {
       throw new RepositoryReadError("unsupported-action");
     }
 
     if ((action === "commit" || action === "read_files") && input.commitSha !== undefined &&
         (typeof input.commitSha !== "string" || !/^[a-f0-9]{40}$/i.test(input.commitSha))) {
       throw new RepositoryReadError("invalid-commit-sha");
+    }
+
+    if (action === "workflow_runs") {
+      const maxRuns = input.maxRuns ?? 10;
+      if (!Number.isInteger(maxRuns) || maxRuns < 1 || maxRuns > MAX_WORKFLOW_RUNS) {
+        throw new RepositoryReadError("invalid-workflow-run-limit");
+      }
+      return await readWorkflowRuns(maxRuns, fetchImpl);
+    }
+    if (input.maxRuns !== undefined) {
+      throw new RepositoryReadError("workflow-run-limit-only-valid-for-workflow-runs");
     }
 
     if (action === "read_files") {
