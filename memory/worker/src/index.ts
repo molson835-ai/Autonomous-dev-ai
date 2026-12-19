@@ -381,12 +381,18 @@ export class MemoryStore extends DurableObject<Env> {
         day: string; baseline_neurons: number; observed_neurons: number;
         observed_at: string; local_estimated_neurons: number; circuit_open: number; updated_at: string;
       }>("SELECT * FROM quota_daily WHERE day=? LIMIT 1", day).toArray()[0];
-      const active = this.ctx.storage.sql.exec<{ total: number }>(
-        "SELECT COALESCE(SUM(reserved_neurons),0) AS total FROM quota_reservations WHERE day=?", day
-      ).one().total;
+      const active = this.ctx.storage.sql.exec<{ total: number; count: number }>(
+        "SELECT COALESCE(SUM(reserved_neurons),0) AS total, COUNT(*) AS count FROM quota_reservations WHERE day=?", day
+      ).one();
+      const settlements = this.ctx.storage.sql.exec<{
+        count: number; provider_usage_count: number; fallback_count: number; latest_settlement_at: string | null;
+      }>(
+        "SELECT COUNT(*) AS count, SUM(CASE WHEN accounting_source='provider_usage' THEN 1 ELSE 0 END) AS provider_usage_count, SUM(CASE WHEN accounting_source='fallback' THEN 1 ELSE 0 END) AS fallback_count, MAX(settled_at) AS latest_settlement_at FROM quota_call_ledger WHERE day=?",
+        day
+      ).one();
       const projected = daily
         ? Math.max(daily.observed_neurons, daily.baseline_neurons + daily.local_estimated_neurons) + active
-        : active;
+         : active.total;
       return json({
         day,
         source: "local_model_estimate_not_provider_telemetry",
@@ -395,7 +401,12 @@ export class MemoryStore extends DurableObject<Env> {
         observed_neurons: daily?.observed_neurons ?? null,
         observed_at: daily?.observed_at ?? null,
         local_estimated_neurons: daily?.local_estimated_neurons ?? 0,
-        active_reserved_neurons: active,
+        active_reserved_neurons: active.total,
+        active_reservation_count: active.count,
+        settled_call_count: settlements.count,
+        provider_usage_settlements: settlements.provider_usage_count ?? 0,
+        fallback_settlements: settlements.fallback_count ?? 0,
+        latest_settlement_at: settlements.latest_settlement_at,
         projected_neurons: projected,
         remaining_to_target: Math.max(0, 7000 - projected),
         circuit_open: daily?.circuit_open === 1,
@@ -429,7 +440,7 @@ export class MemoryStore extends DurableObject<Env> {
       const active = this.ctx.storage.sql.exec<{total:number}>(
         "SELECT COALESCE(SUM(reserved_neurons),0) AS total FROM quota_reservations WHERE day=?", day
       ).one().total;
-      const projected = Math.max(daily.observed_neurons, daily.baseline_neurons + daily.local_estimated_neurons) + active;
+      const projected = Math.max(daily.observed_neurons, daily.baseline_neurons + daily.local_estimated_neurons) + active.total;
       if (projected + Number(body.reserve_neurons) > 7000) return json({
         error: "Eve's local neuron safety target is reached; the 3,000-neuron reserve is preserved.",
         reason_code: "local_neuron_budget_reached",
