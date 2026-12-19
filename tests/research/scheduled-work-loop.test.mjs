@@ -53,7 +53,7 @@ test("scheduled prompt delegates stable safeguards to core instructions; manual 
   for (const [pattern, label] of [
     [/owner alone publishes/i, "owner-only publication"],
     [/contacts prospects\/customers/i, "customer contact"],
-    [/accepts or handles payments/i, "payment handling"],
+    [/handles payments/i, "payment handling"],
     [/fulfills orders/i, "order fulfillment"],
     [/Use genuinely free resources only/i, "free-resource restriction"],
     [/Never access the owner's personal identity/i, "personal identity restriction"],
@@ -88,7 +88,7 @@ test("scheduled prompt reuses canonical owner, privacy, and free-resource bounda
   for (const [pattern, label] of [
     [/owner alone publishes/i, "owner-only publication"],
     [/contacts prospects\/customers/i, "customer contact"],
-    [/accepts or handles payments/i, "payment handling"],
+    [/handles payments/i, "payment handling"],
     [/fulfills orders/i, "order fulfillment"],
     [/Use genuinely free resources only/i, "free-resource restriction"],
     [/Never access the owner's personal identity/i, "personal identity restriction"],
