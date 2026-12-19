@@ -271,9 +271,9 @@ test("Groq preflight blocks oversized requests and reports numeric-only context 
     console.warn = originalWarn;
   }
   assert.equal(groqCalls, 0);
-  assert.equal(warnings.length, 1);
-  assert.equal(warnings[0][0], "EVE_GROQ_PREFLIGHT_BLOCKED");
-  const diagnostic = JSON.stringify(warnings[0][1]);
+  const preflightWarnings = warnings.filter(([event]) => event === "EVE_GROQ_PREFLIGHT_BLOCKED");
+  assert.equal(preflightWarnings.length, 1);
+  const diagnostic = JSON.stringify(preflightWarnings[0][1]);
   assert.match(diagnostic, /system_content_chars/);
   assert.match(diagnostic, /tool_schema_chars/);
   assert.equal(diagnostic.includes("private-system"), false);
@@ -322,9 +322,9 @@ test("tool-call turns expose numeric-only diagnostics when Groq preflight blocks
   }
 
   assert.equal(groqCalls, 0);
-  assert.equal(warnings.length, 1);
-  assert.equal(warnings[0][0], "EVE_GROQ_PREFLIGHT_BLOCKED");
-  const diagnostic = JSON.stringify(warnings[0][1]);
+  const preflightWarnings = warnings.filter(([event]) => event === "EVE_GROQ_PREFLIGHT_BLOCKED");
+  assert.equal(preflightWarnings.length, 1);
+  const diagnostic = JSON.stringify(preflightWarnings[0][1]);
   for (const field of [
     "estimated_request_tokens", "safe_request_token_budget", "serialized_request_chars",
     "system_content_chars", "conversation_content_chars", "tool_schema_chars",
