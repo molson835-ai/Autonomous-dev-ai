@@ -4,6 +4,8 @@ const REQUEST_TIMEOUT_MS = 8_000;
 const MAX_RESPONSE_BYTES = 1_000_000;
 const MAX_TREE_ENTRIES = 500;
 const MAX_WORKFLOW_RUNS = 20;
+const MAX_WORKFLOW_JOBS = 20;
+const MAX_WORKFLOW_STEPS = 50;
 const MAX_FILE_BYTES = 64 * 1024;
 const MAX_FILE_CHARS = 20_000;
 
@@ -11,6 +13,8 @@ export const REPOSITORY_READONLY_LIMITS = Object.freeze({
   maxFilesPerCall: 5,
   maxTreeEntries: MAX_TREE_ENTRIES,
   maxWorkflowRuns: MAX_WORKFLOW_RUNS,
+  maxWorkflowJobs: MAX_WORKFLOW_JOBS,
+  maxWorkflowSteps: MAX_WORKFLOW_STEPS,
   maxFileBytes: MAX_FILE_BYTES,
   maxFileChars: MAX_FILE_CHARS,
   maxResponseBytes: MAX_RESPONSE_BYTES,
@@ -172,6 +176,54 @@ function safeWorkflowRun(run) {
   };
 }
 
+function safeWorkflowStep(step) {
+  return {
+    number: Number.isSafeInteger(step?.number) ? step.number : null,
+    name: String(step?.name ?? "").slice(0, 160),
+    status: String(step?.status ?? "").slice(0, 40),
+    conclusion: typeof step?.conclusion === "string" ? step.conclusion.slice(0, 40) : null,
+    startedAt: typeof step?.started_at === "string" ? step.started_at.slice(0, 40) : null,
+    completedAt: typeof step?.completed_at === "string" ? step.completed_at.slice(0, 40) : null,
+  };
+}
+
+function safeWorkflowJob(job) {
+  const allSteps = Array.isArray(job?.steps) ? job.steps : [];
+  return {
+    id: Number.isSafeInteger(job?.id) && job.id > 0 ? job.id : null,
+    name: String(job?.name ?? "").slice(0, 160),
+    status: String(job?.status ?? "").slice(0, 40),
+    conclusion: typeof job?.conclusion === "string" ? job.conclusion.slice(0, 40) : null,
+    startedAt: typeof job?.started_at === "string" ? job.started_at.slice(0, 40) : null,
+    completedAt: typeof job?.completed_at === "string" ? job.completed_at.slice(0, 40) : null,
+    url: safeGithubUrl(job?.html_url),
+    totalSteps: allSteps.length,
+    stepsTruncated: allSteps.length > MAX_WORKFLOW_STEPS,
+    steps: allSteps.slice(0, MAX_WORKFLOW_STEPS).map(safeWorkflowStep),
+  };
+}
+
+async function readWorkflowJobs(runId, fetchImpl) {
+  const repository = await getJson("", fetchImpl);
+  assertPublicRepository(repository);
+  const result = await getJson(`/actions/runs/${runId}/jobs?per_page=100`, fetchImpl);
+  if (!Array.isArray(result?.jobs)) {
+    throw new RepositoryReadError("workflow-jobs-unavailable");
+  }
+  const jobs = result.jobs.slice(0, MAX_WORKFLOW_JOBS).map(safeWorkflowJob);
+  const totalCount = Number.isSafeInteger(result.total_count) && result.total_count >= 0
+    ? result.total_count
+    : jobs.length;
+  return {
+    repository: repository.full_name,
+    runId,
+    totalCount,
+    returnedCount: jobs.length,
+    truncated: totalCount > jobs.length,
+    jobs,
+  };
+}
+
 async function readWorkflowRuns(maxRuns, fetchImpl) {
   const repository = await getJson("", fetchImpl);
   assertPublicRepository(repository);
@@ -238,13 +290,25 @@ async function readOneFile(path, sha, fetchImpl) {
 export async function runRepositoryReadOnly(input, fetchImpl = fetch) {
   try {
     const action = input?.action;
-    if (!["metadata", "tree", "read_files", "commit", "workflow_runs"].includes(action)) {
+    if (!["metadata", "tree", "read_files", "commit", "workflow_runs", "workflow_jobs"].includes(action)) {
       throw new RepositoryReadError("unsupported-action");
     }
 
     if ((action === "commit" || action === "read_files") && input.commitSha !== undefined &&
         (typeof input.commitSha !== "string" || !/^[a-f0-9]{40}$/i.test(input.commitSha))) {
       throw new RepositoryReadError("invalid-commit-sha");
+    }
+
+    if (action === "workflow_jobs") {
+      const runId = input.runId;
+      if (!Number.isSafeInteger(runId) || runId < 1) {
+        throw new RepositoryReadError("invalid-workflow-run-id");
+      }
+      return await readWorkflowJobs(runId, fetchImpl);
+    }
+
+    if (input.runId !== undefined) {
+      throw new RepositoryReadError("workflow-run-id-only-valid-for-workflow-jobs");
     }
 
     if (action === "workflow_runs") {

@@ -202,3 +202,97 @@ test("workflow status rejects malformed API responses and untrusted run URLs", a
       : jsonResponse(repository));
   assert.equal(malformed.error, "workflow-runs-unavailable");
 });
+
+
+test("workflow job inspection returns bounded sanitized jobs and step summaries", async () => {
+  const calls = [];
+  const runId = 50434238731;
+  const jobId = 987654321;
+  const { fetchImpl } = mockFetch({
+    "https://api.github.com/repos/molson835-ai/Autonomous-dev-AI": jsonResponse(repository),
+    [`https://api.github.com/repos/molson835-ai/Autonomous-dev-AI/actions/runs/${runId}/jobs?per_page=100`]: jsonResponse({
+      total_count: 2,
+      jobs: [{
+        id: jobId,
+        name: "test-and-build",
+        status: "completed",
+        conclusion: "failure",
+        started_at: "2026-12-19T02:52:50Z",
+        completed_at: "2026-12-19T02:53:20Z",
+        html_url: "https://github.com/molson835-ai/Autonomous-dev-ai/actions/runs/50434238731/job/987654321",
+        steps: [
+          { number: 1, name: "Checkout", status: "completed", conclusion: "success" },
+          { number: 2, name: "Run tests", status: "completed", conclusion: "failure" },
+        ],
+        runner_name: "untrusted-runner-detail",
+        check_run_url: "https://attacker.example/check",
+      }],
+    }),
+  }, calls);
+
+  const result = await runRepositoryReadOnly({ action: "workflow_jobs", runId }, fetchImpl);
+  assert.equal(result.runId, runId);
+  assert.equal(result.totalCount, 2);
+  assert.equal(result.returnedCount, 1);
+  assert.equal(result.jobs[0].id, jobId);
+  assert.equal(result.jobs[0].conclusion, "failure");
+  assert.equal(result.jobs[0].steps[1].name, "Run tests");
+  assert.equal(result.jobs[0].steps[1].conclusion, "failure");
+  assert.equal(result.jobs[0].url, "https://github.com/molson835-ai/Autonomous-dev-ai/actions/runs/50434238731/job/987654321");
+  assert.equal(Object.hasOwn(result.jobs[0], "runner_name"), false);
+  assert.equal(Object.hasOwn(result.jobs[0], "check_run_url"), false);
+  assert.ok(calls.every(call => call.options.method === "GET"));
+  assert.ok(calls.every(call => !JSON.stringify(call.options.headers).toLowerCase().includes("authorization")));
+});
+
+test("workflow job and step summaries enforce job and step output bounds", async () => {
+  const runId = 77;
+  const jobs = Array.from({ length: REPOSITORY_READONLY_LIMITS.maxWorkflowJobs + 2 }, (_, index) => ({
+    id: index + 1,
+    name: `job-${index}`,
+    status: "completed",
+    conclusion: "success",
+    steps: Array.from({ length: REPOSITORY_READONLY_LIMITS.maxWorkflowSteps + 3 }, (_, step) => ({
+      number: step + 1,
+      name: `step-${step}`,
+      status: "completed",
+      conclusion: "success",
+    })),
+  }));
+  const { fetchImpl } = mockFetch({
+    "https://api.github.com/repos/molson835-ai/Autonomous-dev-AI": jsonResponse(repository),
+    [`https://api.github.com/repos/molson835-ai/Autonomous-dev-AI/actions/runs/${runId}/jobs?per_page=100`]: jsonResponse({
+      total_count: jobs.length,
+      jobs,
+    }),
+  });
+  const result = await runRepositoryReadOnly({ action: "workflow_jobs", runId }, fetchImpl);
+  assert.equal(result.jobs.length, REPOSITORY_READONLY_LIMITS.maxWorkflowJobs);
+  assert.equal(result.truncated, true);
+  assert.equal(result.jobs[0].steps.length, REPOSITORY_READONLY_LIMITS.maxWorkflowSteps);
+  assert.equal(result.jobs[0].totalSteps, REPOSITORY_READONLY_LIMITS.maxWorkflowSteps + 3);
+  assert.equal(result.jobs[0].stepsTruncated, true);
+});
+
+test("workflow job inspection rejects invalid or misplaced run IDs before network access", async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls += 1; throw new Error("should not fetch"); };
+  const missing = await runRepositoryReadOnly({ action: "workflow_jobs" }, fetchImpl);
+  const zero = await runRepositoryReadOnly({ action: "workflow_jobs", runId: 0 }, fetchImpl);
+  const unsafe = await runRepositoryReadOnly({ action: "workflow_jobs", runId: Number.MAX_SAFE_INTEGER + 1 }, fetchImpl);
+  const misplaced = await runRepositoryReadOnly({ action: "metadata", runId: 7 }, fetchImpl);
+  assert.equal(missing.error, "invalid-workflow-run-id");
+  assert.equal(zero.error, "invalid-workflow-run-id");
+  assert.equal(unsafe.error, "invalid-workflow-run-id");
+  assert.equal(misplaced.error, "workflow-run-id-only-valid-for-workflow-jobs");
+  assert.equal(calls, 0);
+});
+
+test("workflow job inspection rejects malformed API responses", async () => {
+  const runId = 88;
+  const result = await runRepositoryReadOnly({ action: "workflow_jobs", runId }, async (url) =>
+    String(url).endsWith(`/actions/runs/${runId}/jobs?per_page=100`)
+      ? jsonResponse({ total_count: 1, jobs: "not-an-array" })
+      : jsonResponse(repository));
+  assert.equal(result.error, "workflow-jobs-unavailable");
+});
