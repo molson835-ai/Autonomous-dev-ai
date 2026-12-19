@@ -391,8 +391,8 @@ export class MemoryStore extends DurableObject<Env> {
         day
       ).one();
       const projected = daily
-        ? Math.max(daily.observed_neurons, daily.baseline_neurons + daily.local_estimated_neurons) + active
-         : active.total;
+        ? Math.max(daily.observed_neurons, daily.baseline_neurons + daily.local_estimated_neurons) + active.total
+        : active.total;
       return json({
         day,
         source: "local_model_estimate_not_provider_telemetry",
