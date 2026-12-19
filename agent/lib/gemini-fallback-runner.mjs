@@ -104,6 +104,33 @@ function createPausedError(message, cause) {
   return error;
 }
 
+async function runProviderRequest({ provider, model, params, mode }) {
+  const startedAt = Date.now();
+  const phase = mode === "stream" ? "stream_setup" : "generate_complete";
+  try {
+    const result = mode === "generate"
+      ? await model.doGenerate(params)
+      : await model.doStream(params);
+    console.info("EVE_MODEL_PROVIDER_TIMING", {
+      provider,
+      operation: mode,
+      phase,
+      duration_ms: Math.max(0, Date.now() - startedAt),
+      outcome: "returned",
+    });
+    return result;
+  } catch (error) {
+    console.warn("EVE_MODEL_PROVIDER_TIMING", {
+      provider,
+      operation: mode,
+      phase,
+      duration_ms: Math.max(0, Date.now() - startedAt),
+      outcome: "failed",
+    });
+    throw error;
+  }
+}
+
 /**
  * Cloudflare remains primary. Gemini is the first free fallback, and Groq is
  * called once only after an eligible Gemini quota/transient failure. No loops.
@@ -134,9 +161,7 @@ export async function reserveOrRunWithGeminiFallback({
       ...turnProfile,
     });
     try {
-      const result = mode === "generate"
-        ? await fallbackModel.doGenerate(params)
-        : await fallbackModel.doStream(params);
+      const result = await runProviderRequest({ provider: "gemini", model: fallbackModel, params, mode });
       return { kind: "fallback", provider: "gemini", result };
     } catch (geminiError) {
       throw createGeminiFallbackError(geminiError);
@@ -195,9 +220,7 @@ export async function reserveOrRunWithGeminiFallback({
         from: "cloudflare",
       });
       try {
-        const result = mode === "generate"
-          ? await secondaryFallbackModel.doGenerate(params)
-          : await secondaryFallbackModel.doStream(params);
+        const result = await runProviderRequest({ provider: "groq", model: secondaryFallbackModel, params, mode });
         return { kind: "fallback", provider: "groq", result };
       } catch (groqError) {
         const groqFailure = providerFailureClass(groqError);
@@ -224,9 +247,7 @@ export async function reserveOrRunWithGeminiFallback({
     }
     let result;
     try {
-      result = mode === "generate"
-        ? await fallbackModel.doGenerate(params)
-        : await fallbackModel.doStream(params);
+      result = await runProviderRequest({ provider: "gemini", model: fallbackModel, params, mode });
       return { kind: "fallback", provider: "gemini", result };
     } catch (geminiError) {
       const failure = providerFailureClass(geminiError);
@@ -262,9 +283,7 @@ export async function reserveOrRunWithGeminiFallback({
       }
       onSecondaryFallback?.({ reason: failure, estimatedTokens });
       try {
-        result = mode === "generate"
-          ? await secondaryFallbackModel.doGenerate(params)
-          : await secondaryFallbackModel.doStream(params);
+        result = await runProviderRequest({ provider: "groq", model: secondaryFallbackModel, params, mode });
         return { kind: "fallback", provider: "groq", result };
       } catch (groqError) {
         const groqFailure = providerFailureClass(groqError);
