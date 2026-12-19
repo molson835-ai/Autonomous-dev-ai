@@ -4,12 +4,19 @@ import { env } from "node:process";
 import { createCloudflareNeuronGuard } from "./cloudflare-neuron-guard";
 import { isGeminiFreeTierFallbackEnabled, GEMINI_FREE_TIER_MODEL, isGroqFreeTierFallbackEnabled, GROQ_FREE_TIER_MODEL } from "./gemini-fallback-policy.mjs";
 import { stripGeminiUnsupportedReasoningContent, preserveGeminiLateThoughtSignatures, summarizeGeminiRequestSignatures } from "./gemini-request-compat.mjs";
+import { stripUnsupportedAssistantReasoningContent } from "./openai-compatible-request-compat.mjs";
 
 const cloudflare = createOpenAICompatible({
   name: "cloudflare-workers-ai",
   baseURL: `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID ?? "missing-account-id"}/ai/v1`,
   apiKey: env.CLOUDFLARE_API_TOKEN ?? "missing-api-token",
   includeUsage: true,
+  fetch: async (input, init) => {
+    const body = typeof init?.body === "string"
+      ? stripUnsupportedAssistantReasoningContent(init.body)
+      : init?.body;
+    return fetch(input, { ...init, body });
+  },
 });
 const geminiEnabled = isGeminiFreeTierFallbackEnabled({
   apiKey: env.GEMINI_API_KEY, enabled: env.GEMINI_FREE_TIER_ENABLED,
