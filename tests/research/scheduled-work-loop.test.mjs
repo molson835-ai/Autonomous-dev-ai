@@ -43,18 +43,30 @@ test("idle-only proposals cannot duplicate queued work or bypass queue pause", a
   assert.ok(worker.includes("next_run_at,checkpoint_summary"));
 });
 
-test("scheduled and manual prompts preserve owner-only commercial boundaries", () => {
-  for (const source of [workLoop, manualPrompt]) {
-    assert.match(source, /owner alone|owner-only/i);
-    assert.match(source, /must not perform|do not contact|do not .*publish/i);
-    assert.match(source, /drafts? .*owner review|owner review.*drafts?/i);
-    assert.match(source, /owner credentials|owner identity/i);
-    assert.match(source, /payment handling|payments/i);
-    assert.match(source, /purchases/i);
-    assert.match(source, /spending/i);
-    assert.match(source, /quota|billing/i);
-    assert.match(source, /legacy goal|legacy .*mission/i);
-  }
+test("scheduled prompt delegates stable safeguards to core instructions; manual prompt retains its full boundary", async () => {
+  const instructions = await readFile(new URL("../../agent/instructions.md", import.meta.url), "utf8");
+  assert.match(workLoop, /owner alone decides whether to publish/);
+  assert.match(workLoop, /owner review/);
+  assert.match(workLoop, /canonical core operating instructions/);
+  assert.match(workLoop, /WORKSPACE ISOLATION/);
+  assert.match(workLoop, /core model\/quota safety rules/);
+  for (const token of [
+    "owner alone publishes",
+    "customer contact",
+    "payments",
+    "fulfillment",
+    "Use genuinely free resources only",
+    "Never access the owner's personal identity",
+  ]) assert.ok(instructions.includes(token), "missing canonical boundary: " + token);
+  for (const token of [
+    "owner credentials, identity, accounts",
+    "payment handling, financial access, purchases",
+    "spending",
+    "quota or billing",
+    "owner alone decides whether to publish",
+  ]) assert.ok(manualPrompt.includes(token), "manual prompt missing boundary: " + token);
+  assert.doesNotMatch(workLoop, /Do not contact prospects or customers/);
+  assert.doesNotMatch(workLoop, /accept or handle payments/);
   assert.doesNotMatch(workLoop, /owner has delegated legitimate first-\$100 revenue activity/i);
   assert.doesNotMatch(manualPrompt, /owner has delegated legitimate customer-facing revenue activity/i);
 });
