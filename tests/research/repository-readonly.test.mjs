@@ -196,7 +196,9 @@ test("workflow status rejects malformed API responses and untrusted run URLs", a
   const result = await runRepositoryReadOnly({ action: "workflow_runs" }, fetchImpl);
   assert.equal(result.workflowRuns[0].url, null);
 
-  const malformed = await runRepositoryReadOnly({ action: "workflow_runs" }, async () =>
-    jsonResponse({ total_count: 1, workflow_runs: "not-an-array" }));
+  const malformed = await runRepositoryReadOnly({ action: "workflow_runs" }, async (url) =>
+    String(url).endsWith("/actions/runs?branch=main&per_page=10")
+      ? jsonResponse({ total_count: 1, workflow_runs: "not-an-array" })
+      : jsonResponse(repository));
   assert.equal(malformed.error, "workflow-runs-unavailable");
 });
