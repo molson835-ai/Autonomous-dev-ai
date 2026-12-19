@@ -43,18 +43,30 @@ test("idle-only proposals cannot duplicate queued work or bypass queue pause", a
   assert.ok(worker.includes("next_run_at,checkpoint_summary"));
 });
 
-test("scheduled and manual prompts preserve owner-only commercial boundaries", () => {
-  for (const source of [workLoop, manualPrompt]) {
-    assert.match(source, /owner alone|owner-only/i);
-    assert.match(source, /must not perform|do not contact|do not .*publish/i);
-    assert.match(source, /drafts? .*owner review|owner review.*drafts?/i);
-    assert.match(source, /owner credentials|owner identity/i);
-    assert.match(source, /payment handling|payments/i);
-    assert.match(source, /purchases/i);
-    assert.match(source, /spending/i);
-    assert.match(source, /quota|billing/i);
-    assert.match(source, /legacy goal|legacy .*mission/i);
-  }
+test("scheduled prompt delegates stable safeguards to core instructions; manual prompt retains its full boundary", async () => {
+  const instructions = await readFile(new URL("../../agent/instructions.md", import.meta.url), "utf8");
+  assert.match(workLoop, /owner alone decides whether to publish/);
+  assert.match(workLoop, /owner review/);
+  assert.match(workLoop, /canonical core operating instructions/);
+  assert.match(workLoop, /WORKSPACE ISOLATION/);
+  assert.match(workLoop, /core model\/quota safety rules/);
+  for (const [pattern, label] of [
+    [/owner alone publishes/i, "owner-only publication"],
+    [/contacts prospects\/customers/i, "customer contact"],
+    [/handles payments/i, "payment handling"],
+    [/fulfills orders/i, "order fulfillment"],
+    [/Use genuinely free resources only/i, "free-resource restriction"],
+    [/Never access the owner's personal identity/i, "personal identity restriction"],
+  ]) assert.match(instructions, pattern, "missing canonical boundary: " + label);
+  for (const [pattern, label] of [
+    [/Never use owner identity, credentials, accounts/i, "identity and credentials"],
+    [/payment handling, financial access, purchases/i, "payment and purchase restrictions"],
+    [/spending/i, "spending restriction"],
+    [/quota or billing/i, "quota and billing stop"],
+    [/owner alone decides whether to publish/i, "owner-only publication"],
+  ]) assert.match(manualPrompt, pattern, "manual prompt missing boundary: " + label);
+  assert.doesNotMatch(workLoop, /Do not contact prospects or customers/);
+  assert.doesNotMatch(workLoop, /accept or handle payments/);
   assert.doesNotMatch(workLoop, /owner has delegated legitimate first-\$100 revenue activity/i);
   assert.doesNotMatch(manualPrompt, /owner has delegated legitimate customer-facing revenue activity/i);
 });
@@ -69,18 +81,20 @@ test("scheduled work resumes from durable step journals and records completed ph
   assert.match(prompt, /If the journal write fails after one identical retry/);
 });
 
-test("scheduled prompt keeps the full commercial boundary without a duplicate policy paragraph", () => {
-  assert.doesNotMatch(prompt, /EXTERNAL-ACTION BOUNDARY/);
-  for (const token of [
-    "Do not contact prospects or customers",
-    "publish or submit listings/offers",
-    "sell, negotiate",
-    "provide customer support",
-    "accept or handle payments",
-    "make customer commitments",
-    "fulfill orders",
-    "owner review",
-  ]) assert.ok(prompt.includes(token), `missing commercial boundary: ${token}`);
+test("scheduled prompt reuses canonical owner, privacy, and free-resource boundaries", async () => {
+  const instructions = await readFile(new URL("../../agent/instructions.md", import.meta.url), "utf8");
+  assert.match(prompt, /Follow the canonical core operating instructions/);
+  assert.match(prompt, /WORKSPACE ISOLATION/);
+  for (const [pattern, label] of [
+    [/owner alone publishes/i, "owner-only publication"],
+    [/contacts prospects\/customers/i, "customer contact"],
+    [/handles payments/i, "payment handling"],
+    [/fulfills orders/i, "order fulfillment"],
+    [/Use genuinely free resources only/i, "free-resource restriction"],
+    [/Never access the owner's personal identity/i, "personal identity restriction"],
+  ]) assert.match(instructions, pattern, "missing canonical boundary: " + label);
+  assert.doesNotMatch(prompt, /Do not contact prospects or customers/);
+  assert.doesNotMatch(prompt, /accept or handle payments/);
 });
 
 test("task claiming is restricted to individual approval or the exact approved goal", async () => {
