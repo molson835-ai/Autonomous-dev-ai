@@ -208,6 +208,63 @@ test("Groq preflight blocks oversized requests and reports numeric-only context 
   assert.equal(diagnostic.includes("private-tool-description"), false);
 });
 
+test("tool-call turns expose numeric-only diagnostics when Groq preflight blocks", async () => {
+  let groqCalls = 0;
+  const signature = "never-log-this-signature";
+  const params = {
+    prompt: [
+      { role: "system", content: "private-system-" + "s".repeat(100) },
+      { role: "user", content: "private-user-" + "The quick brown fox jumps over the lazy dog. ".repeat(1_000) },
+      {
+        role: "assistant",
+        content: [{
+          type: "tool-call",
+          toolName: "private-tool-name",
+          toolCallId: "private-tool-call-id",
+          input: { privateArgument: "private-tool-argument" },
+          providerOptions: { googleGeminiFreeTier: { thoughtSignature: signature } },
+        }],
+      },
+      { role: "tool", content: [{ type: "tool-result", output: "private-tool-result" }] },
+    ],
+    tools: [{ name: "private-tool-schema-name", description: "private-tool-description", inputSchema: { type: "object" } }],
+  };
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+  try {
+    await assert.rejects(reserveOrRunWithGeminiFallback({
+      reserve: async () => { throw localBudgetError(); },
+      secondaryFallbackModel: {
+        doGenerate: async () => { groqCalls++; return {}; },
+        doStream: async () => { groqCalls++; return {}; },
+      },
+      params,
+      mode: "generate",
+    }), error => error.name === "EVEProviderFallbackError"
+      && /above the safe 6000-token request budget/.test(error.message)
+      && /assistant_tool_calls=1/.test(error.message)
+      && /signed_assistant_tool_calls=1/.test(error.message)
+      && /No Groq request was sent/.test(error.message));
+  } finally {
+    console.warn = originalWarn;
+  }
+
+  assert.equal(groqCalls, 0);
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0][0], "EVE_GROQ_PREFLIGHT_BLOCKED");
+  const diagnostic = JSON.stringify(warnings[0][1]);
+  for (const field of [
+    "estimated_request_tokens", "safe_request_token_budget", "serialized_request_chars",
+    "system_content_chars", "conversation_content_chars", "tool_schema_chars",
+    "assistantToolCalls", "signedAssistantToolCalls",
+  ]) assert.ok(diagnostic.includes(field), "missing numeric diagnostic: " + field);
+  for (const secret of [
+    "private-system", "private-user", "private-tool-name", "private-tool-call-id",
+    "private-tool-argument", "private-tool-result", "private-tool-description", signature,
+  ]) assert.equal(diagnostic.includes(secret), false, "diagnostic leaked " + secret);
+});
+
 test("request-size estimate uses the gpt-oss Harmony tokenizer and adds framing headroom", () => {
   const params = {
     prompt: [
