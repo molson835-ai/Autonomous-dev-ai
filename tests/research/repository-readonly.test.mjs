@@ -131,3 +131,72 @@ test("private repositories fail closed", async () => {
   const result = await runRepositoryReadOnly({ action: "metadata" }, fetchImpl);
   assert.equal(result.error, "repository-not-public");
 });
+
+
+test("workflow status returns a bounded sanitized view of default-branch Actions runs", async () => {
+  const calls = [];
+  const runs = [
+    {
+      id: 101, name: "CI", display_title: "Verify main", event: "push",
+      status: "completed", conclusion: "success", head_branch: "main",
+      head_sha: SHA, run_number: 42, created_at: "2026-12-18T12:00:00Z",
+      updated_at: "2026-12-18T12:01:00Z",
+      html_url: "https://github.com/molson835-ai/Autonomous-dev-ai/actions/runs/101",
+    },
+    {
+      id: 102, name: "Gemini regression", display_title: "Late stream check",
+      event: "push", status: "in_progress", conclusion: null, head_branch: "main",
+      head_sha: SHA, run_number: 9, created_at: "2026-12-18T12:02:00Z",
+      updated_at: "2026-12-18T12:03:00Z",
+      html_url: "https://github.com/molson835-ai/Autonomous-dev-ai/actions/runs/102",
+    },
+  ];
+  const { fetchImpl } = mockFetch({
+    "https://api.github.com/repos/molson835-ai/Autonomous-dev-AI": jsonResponse(repository),
+    "https://api.github.com/repos/molson835-ai/Autonomous-dev-AI/actions/runs?branch=main&per_page=2": jsonResponse({
+      total_count: 7, workflow_runs: runs,
+    }),
+  }, calls);
+
+  const result = await runRepositoryReadOnly({ action: "workflow_runs", maxRuns: 2 }, fetchImpl);
+  assert.equal(result.branch, "main");
+  assert.equal(result.totalCount, 7);
+  assert.equal(result.returnedCount, 2);
+  assert.equal(result.truncated, true);
+  assert.equal(result.workflowRuns[0].conclusion, "success");
+  assert.equal(result.workflowRuns[1].status, "in_progress");
+  assert.equal(result.workflowRuns[0].url, runs[0].html_url);
+  assert.ok(calls.every(call => call.options.method === "GET"));
+  assert.ok(calls.every(call => !JSON.stringify(call.options.headers).toLowerCase().includes("authorization")));
+});
+
+test("workflow status enforces a strict result limit before network access", async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls += 1; throw new Error("should not fetch"); };
+  const tooSmall = await runRepositoryReadOnly({ action: "workflow_runs", maxRuns: 0 }, fetchImpl);
+  const tooLarge = await runRepositoryReadOnly({ action: "workflow_runs", maxRuns: REPOSITORY_READONLY_LIMITS.maxWorkflowRuns + 1 }, fetchImpl);
+  const misplaced = await runRepositoryReadOnly({ action: "metadata", maxRuns: 2 }, fetchImpl);
+  assert.equal(tooSmall.error, "invalid-workflow-run-limit");
+  assert.equal(tooLarge.error, "invalid-workflow-run-limit");
+  assert.equal(misplaced.error, "workflow-run-limit-only-valid-for-workflow-runs");
+  assert.equal(calls, 0);
+});
+
+test("workflow status rejects malformed API responses and untrusted run URLs", async () => {
+  const { fetchImpl } = mockFetch({
+    "https://api.github.com/repos/molson835-ai/Autonomous-dev-AI": jsonResponse(repository),
+    "https://api.github.com/repos/molson835-ai/Autonomous-dev-AI/actions/runs?branch=main&per_page=10": jsonResponse({
+      total_count: 1,
+      workflow_runs: [{
+        id: 1, name: "Untrusted", status: "completed", conclusion: "failure",
+        html_url: "https://attacker.example/run",
+      }],
+    }),
+  });
+  const result = await runRepositoryReadOnly({ action: "workflow_runs" }, fetchImpl);
+  assert.equal(result.workflowRuns[0].url, null);
+
+  const malformed = await runRepositoryReadOnly({ action: "workflow_runs" }, async () =>
+    jsonResponse({ total_count: 1, workflow_runs: "not-an-array" }));
+  assert.equal(malformed.error, "workflow-runs-unavailable");
+});
