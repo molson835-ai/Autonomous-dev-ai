@@ -58,13 +58,13 @@ test("scheduled prompt delegates stable safeguards to core instructions; manual 
     [/Use genuinely free resources only/i, "free-resource restriction"],
     [/Never access the owner's personal identity/i, "personal identity restriction"],
   ]) assert.match(instructions, pattern, "missing canonical boundary: " + label);
-  for (const token of [
-    "owner credentials, identity, accounts",
-    "payment handling, financial access, purchases",
-    "spending",
-    "quota or billing",
-    "owner alone decides whether to publish",
-  ]) assert.ok(manualPrompt.includes(token), "manual prompt missing boundary: " + token);
+  for (const [pattern, label] of [
+    [/Never use owner identity, credentials, accounts/i, "identity and credentials"],
+    [/payment handling, financial access, purchases/i, "payment and purchase restrictions"],
+    [/spending/i, "spending restriction"],
+    [/quota or billing/i, "quota and billing stop"],
+    [/owner alone decides whether to publish/i, "owner-only publication"],
+  ]) assert.match(manualPrompt, pattern, "manual prompt missing boundary: " + label);
   assert.doesNotMatch(workLoop, /Do not contact prospects or customers/);
   assert.doesNotMatch(workLoop, /accept or handle payments/);
   assert.doesNotMatch(workLoop, /owner has delegated legitimate first-\$100 revenue activity/i);
